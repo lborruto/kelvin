@@ -4,7 +4,7 @@ version = "0.3.7"
 description = "Kelvin — self-hosted control for Sauter, Atlantic and Thermor radiators on Cozytouch, with Linky energy"
 requires-python = ">=3.13"
 dependencies = [
-  "fastapi>=0.162.7",
+  "fastapi>=0.163.2",
   "uvicorn[standard]>=0.54.0",
   "pyoverkiz==2.3.2",
   "certifi>=2026.10.23",
