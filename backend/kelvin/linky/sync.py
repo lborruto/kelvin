@@ -74,6 +74,9 @@ class Request:
     end: date  # exclusive
 
 
+TRIES_VERSION = 2
+
+
 @dataclass
 class SyncState:
     last_ok_at: float | None = None
@@ -89,6 +92,8 @@ class SyncState:
     not_before: str | None = None  # contract activation: Enedis has nothing earlier
     consent_expires: str | None = None
     token_fp: str | None = None  # SHA-256 of the token in use, never the token itself
+    # 2: tries counted before an Enedis 404 page was an error (it read as "no data") are void.
+    tries_v: int = TRIES_VERSION
 
 
 def _runs(days: list[date]) -> list[list[date]]:
@@ -145,7 +150,13 @@ class LinkySync:
     def _load(self) -> SyncState:
         raw = self.db.get_setting(STATE_KEY) or {}
         known = SyncState.__dataclass_fields__
-        return SyncState(**{k: v for k, v in raw.items() if k in known})
+        state = SyncState(**{k: v for k, v in raw.items() if k in known})
+        if raw and raw.get("tries_v", 1) < TRIES_VERSION:
+            # An outage read as "no data" gave real days up: re-arm every hole, once.
+            state.tries = {}
+            state.tries_v = TRIES_VERSION
+            self.db.set_setting(STATE_KEY, asdict(state))
+        return state
 
     def _save(self) -> None:
         self.db.set_setting(STATE_KEY, asdict(self.state))
