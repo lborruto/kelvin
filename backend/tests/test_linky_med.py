@@ -536,3 +536,81 @@ def test_curve_span_guard_is_shared():
         check_curve_span(date(2026, 10, 1), date(2026, 10, 9))
     with pytest.raises(ValueError):
         asyncio.run(FakeLinkySource().fetch_curve(date(2026, 10, 1), date(2026, 10, 9)))
+
+
+# --- off-peak hours from /pdl when the contract has none -------------------------------------
+# Seen on a real account (2026-12-06): the contract's `comptage` is null (the gateway has no
+# access to Enedis' comptage API), while /pdl still lists the account's off-peak hours.
+
+PDL_HOURS = (("14:20", "16:20"), ("00:50", "06:50"))
+
+
+def _no_comptage():
+    body = fixture("contract")
+    body["data"]["comptage"] = None
+    return body
+
+
+def _counting(contract_body):
+    seen: list[str] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen.append(req.url.path)
+        if req.url.path.endswith("/pdl"):
+            return httpx.Response(200, json=fixture("pdl"))
+        return httpx.Response(200, json=contract_body)
+
+    return seen, handler
+
+
+async def test_contract_without_comptage_takes_the_hours_check_already_read():
+    seen, handler = _counting(_no_comptage())
+    src = _source(handler)
+    await src.check()
+    c = await src.fetch_contract(spend=lambda: pytest.fail("no extra call: /pdl is known"))
+    assert c.offpeak == PDL_HOURS
+    assert [p.rsplit("/", 2)[-2] if "/contract/" in p else p.rsplit("/", 1)[-1] for p in seen] == [
+        "pdl",
+        "contract",
+    ]
+    await src.aclose()
+
+
+async def test_contract_without_comptage_asks_pdl_once_when_the_budget_allows():
+    seen, handler = _counting(_no_comptage())
+    src = _source(handler)
+    spent: list[int] = []
+    c = await src.fetch_contract(spend=lambda: spent.append(1) or True)
+    assert c.offpeak == PDL_HOURS and spent == [1]
+    assert sum(p.endswith("/pdl") for p in seen) == 1
+    await src.aclose()
+
+
+async def test_contract_without_comptage_and_no_budget_keeps_no_hours():
+    seen, handler = _counting(_no_comptage())
+    src = _source(handler)
+    c = await src.fetch_contract(spend=lambda: False)
+    assert c.offpeak == () and not any(p.endswith("/pdl") for p in seen)
+    c = await src.fetch_contract()  # no spend given: never an unbudgeted call
+    assert c.offpeak == () and not any(p.endswith("/pdl") for p in seen)
+    await src.aclose()
+
+
+async def test_contract_with_comptage_never_reads_pdl():
+    seen, handler = _counting(fixture("contract"))
+    src = _source(handler)
+    c = await src.fetch_contract(spend=lambda: pytest.fail("comptage has the hours"))
+    assert c.offpeak and not any(p.endswith("/pdl") for p in seen)
+    await src.aclose()
+
+
+async def test_a_failing_pdl_fallback_keeps_the_contract():
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.path.endswith("/pdl"):
+            return httpx.Response(504, text="<html>gateway timeout</html>")
+        return httpx.Response(200, json=_no_comptage())
+
+    src = _source(handler)
+    c = await src.fetch_contract(spend=lambda: True)
+    assert c.kva is not None and c.offpeak == ()
+    await src.aclose()

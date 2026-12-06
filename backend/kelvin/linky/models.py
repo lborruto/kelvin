@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from datetime import time as dtime
@@ -62,7 +63,10 @@ class LinkyThrottled(LinkyError):
 class LinkySource(Protocol):
     async def check(self) -> AccessStatus: ...
 
-    async def fetch_contract(self) -> Contract: ...
+    async def fetch_contract(self, spend: Callable[[], bool] | None = None) -> Contract:
+        """The contract. A source that needs a second call to complete it makes that call only
+        when `spend` (the MED budget) allows; without `spend` it makes none."""
+        ...
 
     async def fetch_daily(self, start: date, end: date) -> list[DailyReading]:
         """Wh per local day for [start, end)."""

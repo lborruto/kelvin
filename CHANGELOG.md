@@ -3,6 +3,16 @@
 What changes from one release to the next, in plain words. Versions follow
 [Semantic Versioning](https://semver.org/); the image for each one is tagged with its number.
 
+## 0.4.2
+
+- **Your off-peak hours come back from MyElectricalData.** The new MyElectricalData sends the
+  contract without its off-peak hours, so the Tarif form no longer suggested them. Kelvin now takes
+  them from your MyElectricalData account, which still lists them. Your tariff never changes by
+  itself: these hours are only a suggestion, and the « heures creuses changées » notice compares
+  against them again.
+- **The Énergie warning names the API secret**: « MyElectricalData refuse le secret d’API » with
+  « Coller le secret d’API », instead of the old token wording.
+
 ## 0.4.1
 
 (0.4.0 was tagged but never published: its image failed the security scan.)

@@ -175,7 +175,7 @@ class LinkyService:
             contract = None
             if self.sync.spend():
                 try:
-                    contract = await source.fetch_contract()
+                    contract = await source.fetch_contract(spend=self.sync.spend)
                 except LinkyAuthError:
                     raise
                 except LinkyError as e:  # the type only: a message could quote the PDL
@@ -207,7 +207,7 @@ class LinkyService:
         if source is None or self.tariffs.prefill() is not None or not self.sync.spend():
             return
         try:
-            contract = await source.fetch_contract()
+            contract = await source.fetch_contract(spend=self.sync.spend)
         except LinkyError as e:
             log.warning("linky contract fetch failed: %s", type(e).__name__)
             return

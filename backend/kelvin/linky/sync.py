@@ -393,7 +393,10 @@ class LinkySync:
                     elif req.kind == "curve":
                         self.store.upsert_curve(await self.source.fetch_curve(req.start, req.end))
                     else:
-                        contract = await self.source.fetch_contract()
+                        kind = self.priority(req, today)
+                        contract = await self.source.fetch_contract(
+                            spend=lambda kind=kind: self.spend(today, kind=kind)
+                        )
                         self.state.contract_month = today.strftime("%Y-%m")
                         if self.on_contract is not None:
                             self.on_contract(contract)

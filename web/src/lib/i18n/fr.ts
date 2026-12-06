@@ -854,9 +854,9 @@ export const fr = {
     retry: 'Réessayer',
     failedPeriod: (period: string, error: string) => `${period}${NB}: ${error}`,
     settings: 'Ouvrir Linky',
-    renew: 'Renouveler le jeton',
+    renew: 'Coller le secret d’API',
     statusFailed: 'État du Linky indisponible.',
-    auth: 'MyElectricalData refuse le jeton Linky.',
+    auth: 'MyElectricalData refuse le secret d’API.',
     syncFailed: 'Synchronisation Linky en échec.'
   },
   energyUi: {

@@ -821,9 +821,9 @@ export const en: Messages = {
     retry: 'Retry',
     failedPeriod: (period: string, error: string) => `${period}: ${error}`,
     settings: 'Open Linky',
-    renew: 'Renew the token',
+    renew: 'Paste the API secret',
     statusFailed: 'Linky status unavailable.',
-    auth: 'MyElectricalData rejected the Linky token.',
+    auth: 'MyElectricalData rejected the API secret.',
     syncFailed: 'Linky sync failed.'
   },
   energyUi: {

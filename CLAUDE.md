@@ -222,9 +222,9 @@ depends on.
   (`GET /api/auth/servers`). A stored password Cozytouch refuses stops every Overkiz call
   (`auth_rejected`); the pump tries it again only through `Gateway.retry_credentials` (after
   `AUTH_RETRY_FIRST_S`, then every `AUTH_RETRY_EVERY_S`), never poll after poll: an account can lock.
-- **Secrets:** the Cozytouch password and the MED token live only in env vars or
-  `$KELVIN_DATA/account.json` (0600): never in logs, API responses, the DB or git. The Linky
-  token is write-only; the PDL is never logged.
+- **Secrets:** the Cozytouch password and the MED API secret (V2 `client_secret`, stored as
+  `token`) live only in env vars or `$KELVIN_DATA/account.json` (0600): never in logs, API
+  responses, the DB or git. The secret is write-only; the PDL is never logged.
 - **Missing data is `null`, never 0**, in the API, and « — » in the UI.
 - **Programme days Kelvin cannot edit** (a slot ending at midnight, any shape it cannot parse or
   does not write: unsorted, not three entries) are locked: `plan_program` re-sends them exactly
