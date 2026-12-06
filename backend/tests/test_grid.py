@@ -2,7 +2,7 @@
 
 import json
 import logging
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -16,6 +16,7 @@ from kelvin.grid.client import (
     MAX_BYTES,
     MedPublicClient,
     parse_ecowatt,
+    parse_retry_at,
     parse_tempo,
     parse_tempo_prices,
 )
@@ -538,3 +539,28 @@ async def test_todays_ecowatt_comes_from_yesterdays_key_in_one_call():
     assert days[1]["level"] == 1 and days[1]["hours"] == []
     # yesterday (kept 30 days) is stored, but the view starts today
     assert svc.store.ecowatt(D - timedelta(days=1), D) == {}
+
+
+def test_retry_at_from_a_v1_429_body():
+    body = {
+        "detail": json.dumps(
+            {
+                "code": "900804",
+                "message": "Message throttled out",
+                "nextAccessTime": "2026-Oct-14 07:00:00+0000 UTC",
+            }
+        )
+    }
+    assert parse_retry_at(body) == datetime(2026, 10, 14, 7, 0, tzinfo=UTC).timestamp()
+    assert parse_retry_at({"detail": "nope"}) is None and parse_retry_at(None) is None
+    assert parse_retry_at({"detail": "2026-Feb-30 07:00:00+0000 UTC"}) is None
+
+
+async def test_grid_keeps_myelectricaldata_v1_host():
+    from kelvin.api.runtime import make_grid_source
+    from kelvin.config import Settings
+
+    src = make_grid_source(Settings(_env_file=None, kelvin_fake=False), simulator=False)
+    assert isinstance(src, MedPublicClient)
+    assert str(src._client.base_url).rstrip("/") == "https://www.myelectricaldata.fr"
+    await src.aclose()

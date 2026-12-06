@@ -1156,14 +1156,14 @@ export const en: Messages = {
     consent: (date: string) => `Enedis consent valid until ${date}`,
     calls: (n: number, budget: number) => `${int(n)} of ${int(budget)} calls today`,
     pdl: 'PDL (delivery point)',
-    token: 'MyElectricalData token',
+    token: 'MyElectricalData API secret',
     tokenPlaceholder: 'Saved',
-    keepToken: 'Leave empty to keep the token.',
+    keepToken: 'Leave empty to keep the secret.',
     testing: 'Testing…',
     saveTest: 'Save and test',
     help: () => ({
-      before: 'PDL: 14 digits, on your bill. Token: from',
-      after: 'after Enedis consent.'
+      before: 'PDL: 14 digits, on your bill. API secret: from',
+      after: 'after Enedis consent (the old site’s token no longer works).'
     })
   },
   login: {
@@ -1486,12 +1486,12 @@ export const en: Messages = {
     med_quota: () => 'Today’s MyElectricalData quota is used up: try again tomorrow.',
     tempo_prices_unavailable: () => 'Tempo prices are unavailable right now.',
     pdl_invalid: () => 'The PDL has 14 digits.',
-    token_missing: () => 'Paste your MyElectricalData token.',
+    token_missing: () => 'Paste your MyElectricalData API secret.',
     linky_quota: () => 'Today’s Linky quota is used up: try again tomorrow.',
-    linky_refused: () => 'MyElectricalData rejected this PDL or token.',
+    linky_refused: () => 'MyElectricalData rejected this PDL or secret.',
     linky_throttled: () => 'Enedis is limiting requests: try again later.',
     med_unreachable: () => 'Can’t reach MyElectricalData. Try again later.',
-    linky_status_auth: () => 'MyElectricalData rejected the token: renew it in Settings › Linky.',
+    linky_status_auth: () => 'MyElectricalData rejected the API secret: paste your account’s secret in Settings › Linky.',
     linky_status_quota: () => 'Today’s Linky quota is used up: resuming tomorrow.',
     linky_status_error: () => 'Linky sync failed.',
     linky_status_throttled: (p: ApiParams) => `Enedis is limiting requests: next try at ${p.at}.`,

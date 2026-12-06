@@ -6,7 +6,7 @@ import { ANCHORS, ROUTES } from '#lib/paths.js';
 import { roomName } from '#lib/setup.js';
 import { house } from '#lib/stores/house.svelte.js';
 
-const MED = 'https://www.myelectricaldata.fr/';
+const MED = 'https://www.v2.myelectricaldata.fr/';
 
 /** « 1er février » / « 3 décembre »; “1 February”. */
 export function fmtDayMonth(iso: string): string {

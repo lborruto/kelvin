@@ -1,8 +1,43 @@
-# MyElectricalData notes (verified with the real token)
+# MyElectricalData notes
 
-Date: 2026-10-14. Tool: `backend/scripts/med_capture.py` (5 read-only calls). Fixtures:
-`backend/tests/fixtures/med/` keep the real response shapes with synthetic values (PDL 12345678901234,
-customer id 0000000000).
+Kelvin's Linky source is the **V2 gateway** since 2026-12 (section below). The V1 sections after it
+are kept for history: V1 data routes have answered Enedis 404 pages since 2026-11-25 and MED will
+not fix them; only V1's public Tempo/EcoWatt routes are still used.
+
+## V2 gateway (from MED's source, 2026-12-06; to confirm on the real account)
+
+- Base `https://www.v2.myelectricaldata.fr/api` (`MED_BASE_URL`). Auth `Authorization: Bearer
+  <API secret>` (the account's `client_secret`, no OAuth exchange); Kelvin also sends
+  `X-MED-Format: 2026` (without it the gateway serves the deprecated v5 shape) and its User-Agent.
+- Envelope `{success, data, error: {code, message, retry_at?, reason?}}`. Quota and Enedis errors
+  arrive as **HTTP 200 with `success: false`**: `RATE_LIMIT_EXCEEDED` (account, daily) and
+  `ENEDIS_RATE_LIMITED` (Enedis' hourly budget, `reason: "load_curve_budget"` on curves, with
+  `retry_at`) → throttled; `ACCESS_DENIED` → auth; `ENEDIS_ERROR`, `ENEDIS_UNAVAILABLE`,
+  `DATE_TOO_OLD` → error. `PARTIAL_DATA` comes with `success: true` and real data. Their proxy can
+  answer 502/504 HTML (open issue #241).
+- Quota: 1000 calls a day with `use_cache=true` (Kelvin always sends it), 50 without. Kelvin keeps
+  its own 10-call day.
+- `GET /pdl` lists the account's PDLs (Kelvin's « test »: the PDL must be there). No consent end
+  date is exposed: Kelvin drops the V1 date it stored, so Réglages shows none and the consent
+  alert stays quiet.
+- Capture tool: `backend/scripts/med_capture.py` (4 read-only calls, V2).
+- `GET /enedis/consumption/daily/{pdl}?start&end&use_cache=true` (end exclusive, 3 years back) and
+  `.../consumption/detail/{pdl}` (7 days per call, 2 years back) answer Enedis' Data Connect 2026
+  format: `grandeur[]` with `grandeurMetier` `CONS`, `unite` `Wh`/`W`, `points[] {v, d, p?}`, values
+  as strings. **The gateway shifts curve points back by their step: `d` is the interval start**
+  (V1 dated the end).
+- `GET /enedis/contract/{pdl}`: `{situation_contrat: [...], synthese_contrat:
+  {consumption_last_activation_date}, comptage: {relais: {plageHeuresCreuses}} | null}`; with
+  self-consumption the consumption contract is the one that is not `GRD-A` / segment `P*`.
+- Known gateway issues (2026-12): curve hours often throttled by Enedis' budget (#249, #235), J-1
+  sometimes late (#250), regenerating the secret can time out and invalidate the old one (#257,
+  #241).
+
+## V1 (history)
+
+(Verified with the real token.)
+
+Date: 2026-10-14. Tool: the V1 version of `backend/scripts/med_capture.py` (5 read-only calls).
 
 - Base `https://www.myelectricaldata.fr`, header `Authorization: <token>`. Quota 50 calls/day,
   reset at 23:59:59 (`valid_access`). Kelvin's own budget is 10/day.

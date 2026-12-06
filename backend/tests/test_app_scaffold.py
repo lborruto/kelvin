@@ -23,7 +23,7 @@ def test_settings_read_secrets_and_linky_env(monkeypatch, tmp_path):
     assert s.cozy_pass.get_secret_value() == "pw" and "pw" not in repr(s)
     assert s.med_prm == "12345678901234"
     assert s.med_token.get_secret_value() == "tok-secret-9" and "tok-secret-9" not in repr(s)
-    assert s.med_base_url == "https://www.myelectricaldata.fr"
+    assert s.med_base_url == "https://www.v2.myelectricaldata.fr/api"
     assert s.kelvin_fake is False
 
 

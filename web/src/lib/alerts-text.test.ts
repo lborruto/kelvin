@@ -26,7 +26,7 @@ describe('alert texts', () => {
     expect(p.link).toEqual({ href: '/home/tariff', label: 'Ajouter les prix' });
     const c = alertText(a('consent_expiring', { date: '2026-12-03', days: 20 }))!;
     expect(c.text).toBe(`Le consentement Enedis expire le 3 décembre${NB}: renouvelez-le sur MyElectricalData.`);
-    expect(c.link?.href).toBe('https://www.myelectricaldata.fr/');
+    expect(c.link?.href).toBe('https://www.v2.myelectricaldata.fr/');
     expect(alertText(a('consent_expiring', { date: '2026-10-10', days: -4 }, 'bad'))!.text).toBe(
       `Le consentement Enedis a expiré le 10 octobre${NB}: renouvelez-le sur MyElectricalData.`
     );

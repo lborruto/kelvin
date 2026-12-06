@@ -1,0 +1,15 @@
+{
+  "success": true,
+  "data": [
+    {
+      "usage_point_id": "12345678901234",
+      "name": "Maison",
+      "subscribed_power": 9,
+      "offpeak_hours": "HC (22H00-6H00)",
+      "activation_date": "2025-01-15",
+      "oldest_available_data_date": "2025-01-15",
+      "is_active": true
+    }
+  ],
+  "error": null
+}

@@ -242,7 +242,7 @@ def make_grid_source(
     """The simulator's grid, or MyElectricalData's public endpoints (no token, dates only)."""
     if settings.kelvin_fake or simulator:
         return FakeGridSource(tz=settings.tz, wall=wall)
-    return MedPublicClient(base_url=settings.med_base_url, tz=settings.tz)
+    return MedPublicClient(tz=settings.tz)  # its own V1 host (grid/client.py MED_BASE_URL)
 
 
 def make_weather_source(

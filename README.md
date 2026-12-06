@@ -45,7 +45,7 @@
 ## Get started
 
 **You need:** Docker with Compose v2 (amd64 or arm64) and the email and password of your
-Cozytouch app. For energy and costs, also a free [MyElectricalData](https://www.myelectricaldata.fr)
+Cozytouch app. For energy and costs, also a free [MyElectricalData](https://www.v2.myelectricaldata.fr)
 account (optional).
 
 ```bash
@@ -66,10 +66,11 @@ takes a while on a small machine: `docker compose up -d --build`.
    Everyone in the household then uses the same account. Not on Sauter? Choose **Changer** under
    the server name to pick Atlantic or Thermor before that first login.
 3. **Add Linky (optional):**
-   - on [myelectricaldata.fr](https://www.myelectricaldata.fr), enter your meter number (PDL: the
-     14 digits on your electricity bill) and accept the Enedis consent; the site then gives you a
-     token;
-   - in Kelvin, open **Réglages › Linky** and enter the PDL and the token, then set your prices in
+   - on [v2.myelectricaldata.fr](https://www.v2.myelectricaldata.fr), create an account, add your
+     meter number (PDL: the 14 digits on your electricity bill) and accept the Enedis consent; the
+     site then gives you an API secret. The old myelectricaldata.fr site and its tokens stopped
+     working in November 2026;
+   - in Kelvin, open **Réglages › Linky** and enter the PDL and the API secret, then set your prices in
      **Réglages › Tarif**. The first data arrives at the next sync (08:00 or 14:00).
 
 **Reach it from your other devices:** in `.env`, set `KELVIN_BIND` to this machine's LAN address
@@ -156,7 +157,7 @@ Claude Desktop setup, the available prompts and tools, and the security details:
   drive (water heaters, heat pumps…) are shown read-only, never hidden.
   [Full compatibility table](backend/README.md#device-compatibility).
 - **Linky data is a day behind.** Enedis publishes yesterday's figures; Kelvin syncs at 08:00 and
-  14:00 and uses at most 10 of MyElectricalData's 50 daily calls. The daily history arrives at
+  14:00 and uses at most 10 MyElectricalData calls a day. The daily history arrives at
   the first sync; the half-hour detail fills in over the following days.
 - **Your data stays at home.** Everything is stored in Kelvin's own data volume. It only talks to
   Cozytouch and MyElectricalData (for Tempo and EcoWatt it asks for dates only, nothing about you),
@@ -179,7 +180,7 @@ git pull && docker compose pull && docker compose up -d
 `docker compose pull` fetches the published image of the latest release; nothing is built on your
 machine. If you build the image yourself, update with `git pull && docker compose up -d --build`.
 
-The data volume holds your Cozytouch password and Linky token: treat a backup like a password
+The data volume holds your Cozytouch password and MyElectricalData API secret: treat a backup like a password
 store. This writes it to your home directory, outside the checkout (so `git add` can never pick
 it up), readable only by you:
 

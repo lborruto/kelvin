@@ -1,6 +1,6 @@
 """Synthetic Linky for the simulator and tests (KELVIN_FAKE=1).
 
-It builds MyElectricalData-shaped payloads and reads them back through the real parsers, so the
+It builds MyElectricalData V2-shaped payloads and reads them back through the real parsers, so the
 simulator exercises them too. The figures are demo values, never presented as real consumption.
 """
 
@@ -25,6 +25,18 @@ from kelvin.linky.models import (
 )
 
 DEMO_PRM = "00000000000000"
+
+
+def _measure(start: date, end: date, step: str, unit: str, points: list[Any]) -> dict[str, Any]:
+    return {
+        "idPrm": DEMO_PRM,
+        "etapeMetier": "BRUT",
+        "periode": {"dateDebut": str(start), "dateFin": str(end)},
+        "pas": step,
+        "grandeur": [
+            {"grandeurMetier": "CONS", "grandeurPhysique": "EA", "unite": unit, "points": points}
+        ],
+    }
 
 
 def _weight(hour: int) -> float:
@@ -112,28 +124,16 @@ class FakeLinkySource:
         return [d for d in days if d not in self.missing and d >= self.activation]
 
     def daily_payload(self, start: date, end: date) -> dict[str, Any]:
-        items = [
-            {"value": str(self.day_wh(d)), "date": d.isoformat()}
-            for d in self._published(start, end)
+        """The V2 gateway's daily measure (Data Connect 2026 format)."""
+        points = [
+            {"v": str(self.day_wh(d)), "d": d.isoformat()} for d in self._published(start, end)
         ]
-        return {
-            "meter_reading": {
-                "usage_point_id": DEMO_PRM,
-                "start": str(start),
-                "end": str(end),
-                "quality": "BRUT",
-                "reading_type": {
-                    "measurement_kind": "energy",
-                    "measuring_period": "P1D",
-                    "unit": "Wh",
-                    "aggregate": "sum",
-                },
-                "interval_reading": items,
-            }
-        }
+        return _measure(start, end, "P1D", "Wh", points)
 
     def curve_payload(self, start: date, end: date) -> dict[str, Any]:
-        items: list[dict[str, str]] = []
+        """The V2 gateway's load curve: mean W per half-hour, each point dated at the START of
+        its interval (naive local time, the autumn DST hour repeats)."""
+        points: list[dict[str, str]] = []
         for d in self._published(start, end):
             a, b = day_bounds(d, self.tz)
             starts = list(range(a, b, 1800))
@@ -145,50 +145,33 @@ class FakeLinkySource:
                 # the demo never shows radiators above the meter.
                 rad = halves[i] if halves is not None else heating * w / total
                 watts = (base * w / total + rad) * 2  # Wh over 30 min → mean W
-                end_stamp = datetime.fromtimestamp(s + 1800, self.tz).strftime("%Y-%m-%d %H:%M:%S")
-                items.append(
-                    {
-                        "value": f"{watts:.0f}",
-                        "date": end_stamp,
-                        "interval_length": "PT30M",
-                        "measure_type": "B",
-                    }
-                )
-        return {
-            "meter_reading": {
-                "usage_point_id": DEMO_PRM,
-                "start": str(start),
-                "end": str(end),
-                "quality": "BRUT",
-                "reading_type": {"measurement_kind": "power", "unit": "W", "aggregate": "average"},
-                "interval_reading": items,
-            }
-        }
+                stamp = datetime.fromtimestamp(s, self.tz).strftime("%Y-%m-%d %H:%M:%S")
+                points.append({"v": f"{watts:.0f}", "d": stamp, "p": "PT30M", "n": "B"})
+        return _measure(start, end, "PT30M", "W", points)
 
     async def check(self) -> AccessStatus:
         self.calls.append("check")
         self._raise("check")
-        return AccessStatus(True, "2029-10-14T00:00:00", False, False)
+        return AccessStatus(True, None, False, False)  # V2 exposes no consent date
 
     async def fetch_contract(self) -> Contract:
         self.calls.append("contract")
         self._raise("contract")
         return parse_contract(
             {
-                "customer": {
-                    "customer_id": "0000000000",
-                    "usage_points": [
-                        {
-                            "usage_point": {"usage_point_id": DEMO_PRM},
-                            "contracts": {
-                                "subscribed_power": "9 kVA",
-                                "offpeak_hours": self.contract_offpeak,
-                                "last_activation_date": f"{self.activation}+01:00",
-                                "distribution_tariff": "BTINFCU4",
-                            },
-                        }
-                    ],
-                }
+                "situation_contrat": [
+                    {
+                        "contract_type": "CONTRAT UNIQUE",
+                        "segment": "C5",
+                        "distribution_tariff": "BTINFCU4",
+                        "contract_status": "SERVC",
+                        "subscribed_power": {"value": "9", "unit": "kVA"},
+                    }
+                ],
+                "synthese_contrat": {
+                    "consumption_last_activation_date": f"{self.activation}+01:00"
+                },
+                "comptage": {"relais": {"plageHeuresCreuses": self.contract_offpeak}},
             }
         )
 
@@ -201,7 +184,7 @@ class FakeLinkySource:
         check_curve_span(start, end)
         self.calls.append(f"curve:{start}:{end}")
         self._raise("curve")
-        return parse_curve(self.curve_payload(start, end), self.tz)
+        return parse_curve(self.curve_payload(start, end), self.tz, date_is_start=True)
 
     async def aclose(self) -> None:
         return None

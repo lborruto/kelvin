@@ -185,8 +185,9 @@ class LinkySync:
             st.retry_at = None
         if not_before is not None:
             self.state.not_before = not_before.isoformat()
-        if consent_expires is not None:
-            self.state.consent_expires = consent_expires
+        # The access check that came with this source is the truth: MED V2 exposes no consent
+        # date, so a date stored from V1 must not linger (nor drive the consent alert).
+        self.state.consent_expires = consent_expires
         self._save()
         self.wake()
 

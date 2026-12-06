@@ -134,13 +134,14 @@ TEMPLATES: dict[str, str] = {
     "med_quota": "Quota MyElectricalData du jour atteint : réessayez demain.",
     "tempo_prices_unavailable": "Prix Tempo indisponibles pour le moment.",
     "pdl_invalid": "Le PDL compte 14 chiffres.",
-    "token_missing": "Collez le jeton MyElectricalData.",
+    "token_missing": "Collez le secret d’API MyElectricalData.",
     "linky_quota": "Quota Linky du jour atteint : réessayez demain.",
-    "linky_refused": "MyElectricalData refuse ce PDL ou ce jeton.",
+    "linky_refused": "MyElectricalData n’accepte pas ce PDL ou ce secret d’API.",
     "linky_throttled": "Enedis limite les requêtes : réessayez plus tard.",
     "med_unreachable": "MyElectricalData injoignable. Réessayez plus tard.",
     "linky_status_auth": (
-        "MyElectricalData refuse le jeton : renouvelez-le dans Réglages › Linky."
+        "MyElectricalData refuse le secret d’API : "
+        "collez celui de votre compte dans Réglages › Linky."
     ),
     "linky_status_quota": "Quota Linky du jour atteint : reprise demain.",
     "linky_status_error": "Synchronisation Linky en échec.",

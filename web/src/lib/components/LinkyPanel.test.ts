@@ -29,10 +29,10 @@ describe('LinkyPanel', () => {
 
   it('shows the sync problem in words', () => {
     render(LinkyPanel, {
-      status: { ...base, state: 'auth', message: 'MyElectricalData refuse le jeton : renouvelez-le dans Réglages › Linky.' },
+      status: { ...base, state: 'auth', message: 'MyElectricalData refuse le secret d’API : collez celui de votre compte dans Réglages › Linky.' },
       onsaved: vi.fn()
     });
-    expect(screen.getByRole('alert')).toHaveTextContent('MyElectricalData refuse le jeton');
+    expect(screen.getByRole('alert')).toHaveTextContent('MyElectricalData refuse le secret d’API');
   });
 
   it('quota is a neutral line, not a problem', () => {
@@ -55,11 +55,11 @@ describe('LinkyPanel', () => {
     vi.mocked(api.putLinky).mockResolvedValue(base);
     const onsaved = vi.fn();
     render(LinkyPanel, { status: base, onsaved });
-    const token = screen.getByLabelText('Jeton MyElectricalData') as HTMLInputElement;
+    const token = screen.getByLabelText('Secret d’API MyElectricalData') as HTMLInputElement;
     expect(token.type).toBe('password');
     expect(token.value).toBe('');
     expect(token.placeholder).toBe('Enregistré');
-    expect(document.getElementById(token.getAttribute('aria-describedby')!)).toHaveTextContent('Laissez vide pour garder le jeton.');
+    expect(document.getElementById(token.getAttribute('aria-describedby')!)).toHaveTextContent('Laissez vide pour garder le secret.');
     await fireEvent.click(screen.getByRole('button', { name: 'Enregistrer et tester' }));
     expect(api.putLinky).toHaveBeenCalledWith('12345678901234', undefined);
     await fireEvent.input(token, { target: { value: 'tok-new-123456' } });
@@ -77,13 +77,13 @@ describe('LinkyPanel', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Le PDL compte 14 chiffres.');
     await fireEvent.input(screen.getByLabelText('PDL (point de livraison)'), { target: { value: '12345678901234' } });
     await fireEvent.click(screen.getByRole('button', { name: 'Enregistrer et tester' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Collez le jeton MyElectricalData.');
+    expect(screen.getByRole('alert')).toHaveTextContent('Collez le secret d’API MyElectricalData.');
     expect(api.putLinky).not.toHaveBeenCalled();
   });
 
   it('uses new-password so browsers do not offer to save the token', () => {
     render(LinkyPanel, { status: base, onsaved: vi.fn() });
-    expect(screen.getByLabelText('Jeton MyElectricalData')).toHaveAttribute('autocomplete', 'new-password');
+    expect(screen.getByLabelText('Secret d’API MyElectricalData')).toHaveAttribute('autocomplete', 'new-password');
   });
 
   it('keeps « synchro il y a » ticking', () => {
@@ -114,9 +114,9 @@ describe('LinkyPanel in English', () => {
   it('a rejected token reads in English whatever the server sent', () => {
     applyLocale('en');
     render(LinkyPanel, {
-      status: { ...base, state: 'auth', message: 'MyElectricalData refuse le jeton : renouvelez-le dans Réglages › Linky.' },
+      status: { ...base, state: 'auth', message: 'MyElectricalData refuse le secret d’API : collez celui de votre compte dans Réglages › Linky.' },
       onsaved: vi.fn()
     });
-    expect(screen.getByRole('alert')).toHaveTextContent('MyElectricalData rejected the token: renew it in Settings › Linky.');
+    expect(screen.getByRole('alert')).toHaveTextContent('MyElectricalData rejected the API secret: paste your account’s secret in Settings › Linky.');
   });
 });

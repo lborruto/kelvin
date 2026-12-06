@@ -365,8 +365,8 @@ async def test_auth_error_stops_until_a_new_source(env):
     await sync.run_once()
     assert sync.status()["state"] == "auth"
     assert (
-        sync.status()["message"]
-        == "MyElectricalData refuse le jeton : renouvelez-le dans Réglages › Linky."
+        sync.status()["message"] == "MyElectricalData refuse le secret d’API : "
+        "collez celui de votre compte dans Réglages › Linky."
     )
     clock.advance(86400)
     fake.calls.clear()
@@ -530,3 +530,12 @@ def test_tries_counted_before_the_upstream_404_fix_are_dropped_once():
     sync._save()
     again = LinkySync(LinkyStore(db), db, FakeLinkySource(wall=clock), wall=clock)
     assert again.state.tries == {"daily:2026-11-26": 3}  # once only
+
+
+async def test_a_source_without_consent_date_clears_the_stored_one(env):
+    """MED V2 exposes no consent date: one stored from V1 must not linger or raise an alert."""
+    clock, _, _, _, sync = env
+    sync.set_source(FakeLinkySource(wall=clock), consent_expires="2029-01-15T12:00:00")
+    assert sync.status()["consent_expires"] == "2029-01-15T12:00:00"
+    sync.set_source(FakeLinkySource(wall=clock), consent_expires=None)
+    assert sync.status()["consent_expires"] is None
