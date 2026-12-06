@@ -3,6 +3,23 @@
 What changes from one release to the next, in plain words. Versions follow
 [Semantic Versioning](https://semver.org/); the image for each one is tagged with its number.
 
+## 0.4.0
+
+- **Linky works again, through MyElectricalData V2.** Since 25 November, Enedis has refused every
+  request from the old MyElectricalData site, so Linky showed no new day; MyElectricalData will not
+  fix the old site. Kelvin now uses the new one. **What to do:** create an account on
+  [v2.myelectricaldata.fr](https://www.v2.myelectricaldata.fr), give the Enedis consent there, then
+  paste its API secret in **Réglages › Linky** (the old token no longer works; until then Linky
+  says « MyElectricalData refuse le secret d’API »). The days missed since 25 November come back at
+  the next syncs.
+- **An outage no longer loses days for good.** Kelvin read the old site's error as « not published
+  yet » and, after three tries, stopped asking for those days. An error is now an error: nothing is
+  given up while MyElectricalData is down, and the days given up during this outage are asked for
+  again.
+- **No more consent end date in Réglages.** The new MyElectricalData does not give it, so Kelvin no
+  longer shows it nor warns before it ends.
+- Tempo colours and EcoWatt still come from the old site's public pages, which still answer.
+
 ## 0.3.7
 
 - **A password Cozytouch refuses by mistake no longer stops Kelvin for good.** Cozytouch can refuse a
