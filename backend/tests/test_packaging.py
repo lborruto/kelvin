@@ -40,6 +40,13 @@ def test_the_virtualenv_ships_no_world_writable_lock_file():
     assert "rm -f /app/.venv/.lock" in backend[last_sync:]
 
 
+def test_the_final_image_takes_debian_fixes_and_ships_no_pip():
+    final = _final_stage(_read("Dockerfile"))
+    assert "apt-get upgrade -y" in final and "rm -rf /var/lib/apt/lists/*" in final
+    assert "/usr/local/lib/python3.13/site-packages/pip " in final
+    assert "/usr/local/bin/pip " in final
+
+
 def test_the_healthcheck_uses_python_not_curl():
     final = _final_stage(_read("Dockerfile"))
     health = re.search(r"^HEALTHCHECK .*?(?=^\S)", final, re.M | re.S).group(0)

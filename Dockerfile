@@ -17,7 +17,7 @@ COPY web/static ./static
 RUN npm run build
 
 # --- backend: a locked, non-editable virtualenv -----------------------------------------
-FROM python:3.13-slim-trixie@sha256:70729b46c69b4f1e97c4822c1af3df53a1476cf5ddc6c087c0c10bc3a5678c2f AS backend
+FROM python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS backend
 COPY --from=ghcr.io/astral-sh/uv:0.12.18@sha256:3adc3706091ce7c2fe595e669628caedd6d951551b92b258b7e7dbe06d9440bc /uv /bin/uv
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
@@ -35,10 +35,19 @@ RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev --no-edi
  && rm -f /app/.venv/.lock
 
 # --- runtime ------------------------------------------------------------------------------
-FROM python:3.13-slim-trixie@sha256:70729b46c69b4f1e97c4822c1af3df53a1476cf5ddc6c087c0c10bc3a5678c2f
+FROM python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
 LABEL org.opencontainers.image.title="Kelvin" \
       org.opencontainers.image.description="Self-hosted control for Sauter, Atlantic and Thermor radiators on Cozytouch (Overkiz), with Linky energy" \
       org.opencontainers.image.licenses="MIT"
+# Debian's security fixes published after the base image (the release's Trivy scan fails on any
+# fixed HIGH/CRITICAL), and no pip at runtime: Kelvin runs from its own venv, and pip's vendored
+# certifi, urllib3 and msgpack only bring their CVEs into the image.
+RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
+ && rm -rf /var/lib/apt/lists/* \
+ && rm -rf /usr/local/lib/python3.13/site-packages/pip /usr/local/lib/python3.13/site-packages/pip-* \
+      /usr/local/lib/python3.13/site-packages/setuptools /usr/local/lib/python3.13/site-packages/setuptools-* \
+      /usr/local/bin/pip /usr/local/bin/pip3 /usr/local/bin/pip3.13
 RUN groupadd --system --gid 10001 kelvin \
  && useradd --system --uid 10001 --gid 10001 --no-create-home --home-dir /nonexistent \
       --shell /usr/sbin/nologin kelvin \
