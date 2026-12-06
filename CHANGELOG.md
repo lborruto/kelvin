@@ -3,7 +3,9 @@
 What changes from one release to the next, in plain words. Versions follow
 [Semantic Versioning](https://semver.org/); the image for each one is tagged with its number.
 
-## 0.4.0
+## 0.4.1
+
+(0.4.0 was tagged but never published: its image failed the security scan.)
 
 - **Linky works again, through MyElectricalData V2.** Since 25 November, Enedis has refused every
   request from the old MyElectricalData site, so Linky showed no new day; MyElectricalData will not
@@ -19,6 +21,8 @@ What changes from one release to the next, in plain words. Versions follow
 - **No more consent end date in Réglages.** The new MyElectricalData does not give it, so Kelvin no
   longer shows it nor warns before it ends.
 - Tempo colours and EcoWatt still come from the old site's public pages, which still answer.
+- **The image takes Debian's latest security fixes and no longer ships pip**, which Kelvin never
+  used.
 
 ## 0.3.7
 
