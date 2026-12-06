@@ -75,7 +75,7 @@ Read this before installing.
 ## In scope
 
 The backend API, the login and session handling, the login throttle, the handling of
-secrets (`account.json`, the Cozytouch password and the Linky token), the web app, the Docker
+secrets (`account.json`, the Cozytouch password and the MyElectricalData API secret), the web app, the Docker
 image and the example compose file, and the GitHub workflows.
 
 ## Out of scope

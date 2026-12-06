@@ -208,5 +208,5 @@ résultat inconnu. Vérifiez la pièce. » → “Connection lost: result unknow
 Buttons and links are infinitives in French (« Renseigner le tarif », « Ouvrir Linky ») and plain
 imperatives in English (“Add your tariff”, “Open Linky”).
 
-French uses « vous » and imperatives (« Collez le jeton »). English uses plain imperatives (“Paste
-your token”) and contractions in sentences (“can’t”, “isn’t”), not in labels. Both use sentence case.
+French uses « vous » and imperatives (« Collez le secret d’API »). English uses plain imperatives (“Paste
+your API secret”) and contractions in sentences (“can’t”, “isn’t”), not in labels. Both use sentence case.

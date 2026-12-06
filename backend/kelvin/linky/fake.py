@@ -154,7 +154,7 @@ class FakeLinkySource:
         self._raise("check")
         return AccessStatus(True, None, False, False)  # V2 exposes no consent date
 
-    async def fetch_contract(self) -> Contract:
+    async def fetch_contract(self, spend: Callable[[], bool] | None = None) -> Contract:
         self.calls.append("contract")
         self._raise("contract")
         return parse_contract(

@@ -4,7 +4,7 @@ Kelvin's Linky source is the **V2 gateway** since 2026-12 (section below). The V
 are kept for history: V1 data routes have answered Enedis 404 pages since 2026-11-25 and MED will
 not fix them; only V1's public Tempo/EcoWatt routes are still used.
 
-## V2 gateway (from MED's source, 2026-12-06; to confirm on the real account)
+## V2 gateway (from MED's source, 2026-12-06; checked on the real account the same day)
 
 - Base `https://www.v2.myelectricaldata.fr/api` (`MED_BASE_URL`). Auth `Authorization: Bearer
   <API secret>` (the account's `client_secret`, no OAuth exchange); Kelvin also sends
@@ -29,6 +29,14 @@ not fix them; only V1's public Tempo/EcoWatt routes are still used.
 - `GET /enedis/contract/{pdl}`: `{situation_contrat: [...], synthese_contrat:
   {consumption_last_activation_date}, comptage: {relais: {plageHeuresCreuses}} | null}`; with
   self-consumption the consumption contract is the one that is not `GRD-A` / segment `P*`.
+- **Real account, 2026-12-06** (read-only probe, 4 calls): `GET /pdl` 200 with the PDL, so the
+  test passes; daily returned every day up to D-1, the V1 outage days included; the curve answered
+  200 `success: false` `ENEDIS_RATE_LIMITED`, `reason: "load_curve_budget"`, `retry_at` the next
+  full hour (Kelvin waits for it). The contract had `situation_contrat` (power `{value, unit}`,
+  a long `distribution_tariff` label, not a code) and `synthese_contrat`, but **`comptage: null`**:
+  no off-peak hours. `/pdl` still lists them (`offpeak_hours: ["14:20-16:20", "00:50-06:50"]`),
+  so `MedSource.fetch_contract` falls back to that entry (the one `check` read, else one more
+  budgeted call). Curve point dating (start vs end) is still to confirm once the curve answers.
 - Known gateway issues (2026-12): curve hours often throttled by Enedis' budget (#249, #235), J-1
   sometimes late (#250), regenerating the secret can time out and invalidate the old one (#257,
   #241).

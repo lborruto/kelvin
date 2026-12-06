@@ -5,7 +5,10 @@
       "usage_point_id": "12345678901234",
       "name": "Maison",
       "subscribed_power": 9,
-      "offpeak_hours": "HC (22H00-6H00)",
+      "offpeak_hours": [
+        "14:20-16:20",
+        "00:50-06:50"
+      ],
       "activation_date": "2025-01-15",
       "oldest_available_data_date": "2025-01-15",
       "is_active": true

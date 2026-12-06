@@ -7,6 +7,7 @@ what has been verified on real data.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import logging
 import math
@@ -45,6 +46,8 @@ V2_CURVE_DATE_IS_START = True
 MAX_BYTES = 2_000_000
 THROTTLED_CODES = frozenset({"RATE_LIMIT_EXCEEDED", "ENEDIS_RATE_LIMITED"})
 AUTH_CODES = frozenset({"ACCESS_DENIED"})
+
+log = logging.getLogger(__name__)
 
 # httpx logs request URLs at INFO, and MED URLs carry the PDL: keep those lines out of the logs.
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -269,6 +272,9 @@ class MedSource:
         self._token = token
         self._tz = ZoneInfo(tz)
         self._client = client or httpx.AsyncClient(base_url=base_url, timeout=60.0)
+        # This PDL's /pdl entry, as the last read gave it: its off-peak hours stand in for a
+        # contract whose `comptage` is null (the gateway has no access to Enedis' comptage).
+        self._pdl_entry: dict[str, Any] | None = None
 
     def __repr__(self) -> str:
         return "MedSource(<hidden>)"
@@ -338,14 +344,28 @@ class MedSource:
         data = await self._get("pdl")
         if not isinstance(data, list):
             raise LinkyError("unexpected payload")
-        valid = any(isinstance(p, dict) and p.get("usage_point_id") == self._prm for p in data)
+        self._pdl_entry = next(
+            (p for p in data if isinstance(p, dict) and p.get("usage_point_id") == self._prm), None
+        )
+        valid = self._pdl_entry is not None
         return AccessStatus(valid=valid, consent_expires=None, quota_reached=False, banned=False)
 
-    async def fetch_contract(self) -> Contract:
+    async def fetch_contract(self, spend: Callable[[], bool] | None = None) -> Contract:
+        """The contract; with no off-peak hours in it, those of the account's /pdl entry: the
+        one `check` read, else one more call, made only when `spend` (the MED budget) allows."""
         data = await self._get(f"enedis/contract/{self._prm}")
         if data is None:
             raise LinkyError("no contract")
-        return parse_contract(data)
+        contract = parse_contract(data)
+        if contract.offpeak:
+            return contract
+        if self._pdl_entry is None and spend is not None and spend():
+            try:
+                await self.check()
+            except LinkyError as e:  # the contract stands without the hours
+                log.warning("linky /pdl read failed: %s", type(e).__name__)
+        hours = parse_offpeak((self._pdl_entry or {}).get("offpeak_hours"))
+        return dataclasses.replace(contract, offpeak=hours) if hours else contract
 
     async def fetch_daily(self, start: date, end: date) -> list[DailyReading]:
         if end <= start:

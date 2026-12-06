@@ -36,7 +36,7 @@
   costs (for the home and each room), what the next 7 days and the month end should cost
   (forecasts from Météo-France, then ECMWF).
 - **Alerts.** A red Tempo day tomorrow, an EcoWatt warning, a radiator that went
-  offline, new regulated prices, a Linky consent about to expire.
+  offline, new regulated prices, Linky without new data for days.
 - **French or English**, switched in Settings without a reload.
 - **Works on your phone like an app** (installable, one dark theme, big touch targets).
 - **MCP server.** Claude and other MCP clients can read your data and suggest ways to

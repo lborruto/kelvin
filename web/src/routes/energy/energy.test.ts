@@ -745,8 +745,8 @@ describe('Énergie', () => {
   it('Linky auth is an error with a way to renew the token', async () => {
     vi.mocked(api.linkyStatus).mockResolvedValue({ ...linkyOk, state: 'auth', message: null });
     const { container } = render(Page);
-    expect(await screen.findByRole('link', { name: 'Renouveler le jeton' })).toHaveAttribute('href', '/home/linky');
-    expect(container.querySelector('.callout.bad')).toHaveTextContent('MyElectricalData refuse le jeton Linky.');
+    expect(await screen.findByRole('link', { name: 'Coller le secret d’API' })).toHaveAttribute('href', '/home/linky');
+    expect(container.querySelector('.callout.bad')).toHaveTextContent('MyElectricalData refuse le secret d’API.');
   });
 
   it('a failed Linky status is not hidden, and the page still loads', async () => {
