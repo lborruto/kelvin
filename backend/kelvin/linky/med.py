@@ -171,6 +171,12 @@ def parse_contract(payload: Any) -> Contract:
         raise LinkyError("unexpected contract payload") from None
 
 
+def _is_html_error(body: Any, raw: bytes) -> bool:
+    """A 404 carrying an HTML page (as MED's `detail` or as the body itself)."""
+    text = body.get("detail") if isinstance(body, dict) else (raw[:512].decode("utf-8", "replace"))
+    return isinstance(text, str) and "<html" in text[:512].lower()
+
+
 class MedSource:
     def __init__(
         self,
@@ -219,6 +225,10 @@ class MedSource:
         if status in (401, 403):
             raise LinkyAuthError(f"HTTP {status}")
         if status in NO_DATA_STATUSES:
+            if _is_html_error(body, raw):
+                # Enedis' own gateway error page relayed by MED (seen from 2026-11-25 while
+                # valid_access answered 200): an outage, never a day not published yet.
+                raise LinkyError(f"HTTP {status} from Enedis")
             return None
         if status >= 400 or body is None:
             raise LinkyError(f"HTTP {status}")

@@ -358,3 +358,30 @@ async def test_a_non_object_json_body_is_a_linky_error(body):
         with pytest.raises(LinkyError):
             await call()
     await src.aclose()
+
+
+ENEDIS_404_PAGE = (
+    '<!doctype html><html lang="en"><head><title>HTTP Status 404 – Not Found</title></head>'
+    "<body><h1>HTTP Status 404 – Not Found</h1></body></html>"
+)
+
+
+async def test_enedis_gateway_404_page_is_an_error_not_an_unpublished_day():
+    # Seen from 2026-11-25: valid_access answers 200, but every data route answers 404 with
+    # Enedis' Tomcat error page as `detail`. That is an outage, never "not published yet".
+    responses = iter(
+        [
+            httpx.Response(404, json={"detail": ENEDIS_404_PAGE}),
+            httpx.Response(404, text=ENEDIS_404_PAGE),
+            httpx.Response(404, json={"detail": ENEDIS_404_PAGE}),
+        ]
+    )
+    src = _source(lambda req: next(responses))
+    with pytest.raises(LinkyError) as err:
+        await src.fetch_daily(date(2026, 11, 22), date(2026, 12, 6))
+    assert not isinstance(err.value, LinkyNetworkError)
+    with pytest.raises(LinkyError):
+        await src.fetch_curve(date(2026, 12, 1), date(2026, 12, 2))
+    with pytest.raises(LinkyError):
+        await src.fetch_contract()
+    await src.aclose()

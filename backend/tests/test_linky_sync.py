@@ -515,3 +515,18 @@ def test_a_stored_auth_error_is_cleared_by_a_new_token_at_start():
     assert fresh.sync.state.error is None
     dump = "\n".join(db.conn.iterdump())
     assert "token-a" not in dump and "token-b" not in dump
+
+
+def test_tries_counted_before_the_upstream_404_fix_are_dropped_once():
+    # Before tries_v 2, an Enedis 404 page read as "no data" counted a try for every missing
+    # day, so an outage gave up real days for good. Those counts are dropped once.
+    clock = ManualClock(at(2026, 12, 6))
+    db = Database(":memory:")
+    db.set_setting("linky_sync", {"tries": {"daily:2026-11-26": 3, "curve:2026-11-27": 3}})
+    sync = LinkySync(LinkyStore(db), db, FakeLinkySource(wall=clock), wall=clock)
+    assert sync.state.tries == {}
+    assert db.get_setting("linky_sync")["tries"] == {}
+    sync.state.tries = {"daily:2026-11-26": 3}
+    sync._save()
+    again = LinkySync(LinkyStore(db), db, FakeLinkySource(wall=clock), wall=clock)
+    assert again.state.tries == {"daily:2026-11-26": 3}  # once only

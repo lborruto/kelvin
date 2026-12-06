@@ -71,3 +71,14 @@ customer id 0000000000).
   Tempo only with a Tempo price row, normally once at 11:15).
 - Contract re-read (first sync of the month): not yet confirmed on a real installation
   (expected: one call beyond the daily and curve requests).
+
+## Enedis gateway outage (from 2026-11-25)
+
+- `valid_access` still answers 200 (`valid: true`, consent valid), but `contracts`,
+  `daily_consumption` (and the other data routes) answer **404 with Enedis' Tomcat error page**
+  as `detail` (`<!doctype html>… HTTP Status 404 – Not Found`). Regenerating the MED token does
+  not help: the failure is between MED and Enedis (MyElectricalData issues #229, #646).
+- Kelvin used to read every 404 as "not published yet", so each run counted a try for every
+  missing day and gave days older than `ALWAYS_RETRY_DAYS` up after `GIVE_UP_AFTER` runs. An
+  HTML 404 is now a `LinkyError` (an outage: nothing is given up), and the tries counted before
+  the fix are dropped once (`SyncState.tries_v` 2), so the missing days come back when MED does.
