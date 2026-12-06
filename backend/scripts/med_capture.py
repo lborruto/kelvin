@@ -1,12 +1,16 @@
-"""MANUAL, against your own Linky: capture MyElectricalData response shapes.
+"""MANUAL, against your own Linky: capture MyElectricalData V2 response shapes.
 
-Reads MED_TOKEN and MED_PRM from the environment (a repo-root .env, never committed). Makes at
-most 5 calls of the 50/day quota. Writes backend/captures/med/*.json (gitignored) with the PDL
-and the customer id replaced, and refuses to write a file that still contains the PDL, the
-customer id or the token. The values are still your household's consumption: copy shapes into
-tests/fixtures/med by hand with synthetic values, never these files.
+Reads MED_TOKEN (the V2 account's API secret) and MED_PRM from the environment (a repo-root .env,
+never committed). Makes 4 calls (`use_cache=true`: the gateway's 1000/day quota). Writes
+backend/captures/med/*.json (gitignored) with the PDL replaced, and refuses to write a file that
+still contains the PDL or the secret. The values are still your household's consumption: copy
+shapes into tests/fixtures/med by hand with synthetic values, never these files.
 
     cd backend && set -a && . ../.env && set +a && uv run python scripts/med_capture.py
+
+What to read in the summary (docs/linky-notes.md, V2): the curve's first point of a day should be
+dated 00:00:00 (the gateway dates the interval START; kelvin.linky.med.V2_CURVE_DATE_IS_START),
+each point should carry `p` (PT30M), and the daily sum should match the curve's Wh.
 """
 
 from __future__ import annotations
@@ -21,91 +25,85 @@ from typing import Any
 
 import httpx
 
-BASE = "https://www.myelectricaldata.fr"
+BASE = "https://www.v2.myelectricaldata.fr/api"
 OUT = Path(__file__).resolve().parents[1] / "captures" / "med"
 FAKE_PRM = "12345678901234"
-FAKE_CUSTOMER = "0000000000"
 
 
-def scrub(value: Any, replace: dict[str, str]) -> Any:
+def scrub(value: Any, real: str) -> Any:
     if isinstance(value, dict):
-        return {
-            k: (FAKE_CUSTOMER if k == "customer_id" else scrub(v, replace))
-            for k, v in value.items()
-        }
+        return {k: scrub(v, real) for k, v in value.items()}
     if isinstance(value, list):
-        return [scrub(v, replace) for v in value]
+        return [scrub(v, real) for v in value]
     if isinstance(value, str):
-        for real, fake in replace.items():
-            value = value.replace(real, fake)
+        return value.replace(real, FAKE_PRM)
     return value
 
 
 def summary(body: Any) -> str:
-    reading = body.get("meter_reading") if isinstance(body, dict) else None
-    if isinstance(reading, dict) and isinstance(reading.get("interval_reading"), list):
-        items = reading["interval_reading"]
-        if not items:
-            return "0 readings"
-        return (
-            f"{len(items)} readings, {items[0].get('date')} … {items[-1].get('date')}, "
-            f"unit={reading.get('reading_type', {}).get('unit')}, "
-            f"interval={items[0].get('interval_length')}, quality={reading.get('quality')}"
-        )
-    return json.dumps(body, ensure_ascii=False)[:300]
+    if not isinstance(body, dict):
+        return json.dumps(body, ensure_ascii=False)[:300]
+    head = f"success={body.get('success')} error={body.get('error')}"
+    data = body.get("data")
+    measures = data if isinstance(data, list) else [data]
+    for m in measures:
+        if not isinstance(m, dict) or not isinstance(m.get("grandeur"), list):
+            continue
+        for g in m["grandeur"]:
+            pts = g.get("points") or []
+            if not pts:
+                return f"{head} · {g.get('grandeurMetier')}: 0 points"
+            return (
+                f"{head} · {g.get('grandeurMetier')} unit={g.get('unite')} pas={m.get('pas')} "
+                f"{len(pts)} points, first={pts[0]} last={pts[-1]}"
+            )
+    return f"{head} · {json.dumps(data, ensure_ascii=False)[:300]}"
 
 
 async def main() -> int:
     token = os.environ.get("MED_TOKEN", "")
     prm = os.environ.get("MED_PRM", "")
     if not token or not prm:
-        print("MED_TOKEN and MED_PRM must be set (repo-root .env)")
+        print("MED_TOKEN (V2 API secret) and MED_PRM must be set (repo-root .env)")
         return 2
     today = date.today()
+    rng = lambda days: {  # noqa: E731
+        "start": str(today - timedelta(days=days)),
+        "end": str(today),
+        "use_cache": "true",
+    }
     calls = [
-        ("valid_access", f"valid_access/{prm}"),
-        ("contracts", f"contracts/{prm}"),
-        ("daily", f"daily_consumption/{prm}/start/{today - timedelta(days=8)}/end/{today}"),
-        ("daily_today", f"daily_consumption/{prm}/start/{today}/end/{today + timedelta(days=1)}"),
-        (
-            "curve",
-            f"consumption_load_curve/{prm}/start/{today - timedelta(days=2)}/end/{today}",
-        ),
+        ("pdl", "pdl", None),
+        ("contract", f"enedis/contract/{prm}", None),
+        ("daily", f"enedis/consumption/daily/{prm}", rng(8)),
+        ("curve", f"enedis/consumption/detail/{prm}", rng(2)),
     ]
     OUT.mkdir(parents=True, exist_ok=True)
-    replace = {prm: FAKE_PRM}
-    secrets = {token, prm}
-    async with httpx.AsyncClient(
-        base_url=BASE,
-        timeout=60,
-        headers={"Authorization": token, "Accept": "application/json"},
-    ) as client:
-        for name, path in calls:
-            r = await client.get(f"/{path}")
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/json",
+        "X-MED-Format": "2026",
+        "User-Agent": "Kelvin-capture",
+    }
+    async with httpx.AsyncClient(base_url=BASE, timeout=60, headers=headers) as client:
+        for name, path, params in calls:
+            r = await client.get(f"/{path}", params=params)
             try:
                 body = r.json()
             except ValueError:
                 body = {"_text": r.text[:2000]}
-            if name == "contracts" and isinstance(body, dict):
-                cid = (body.get("customer") or {}).get("customer_id")
-                if cid:
-                    replace[str(cid)] = FAKE_CUSTOMER
-                    secrets.add(str(cid))
             record = {
                 "status": r.status_code,
                 "request": path.replace(prm, FAKE_PRM),
-                "body": scrub(body, replace),
+                "params": params,
+                "body": scrub(body, prm),
             }
             text = json.dumps(record, ensure_ascii=False, indent=2)
-            if any(s and s in text for s in secrets):
+            if prm in text or token in text:
                 print(f"{name}: a secret survived scrubbing; NOT written")
                 return 1
-            target = "med_429" if r.status_code == 429 else name
-            (OUT / f"{target}.json").write_text(text + "\n")
+            (OUT / f"v2_{name}.json").write_text(text + "\n")
             print(f"{name}: HTTP {r.status_code} · {summary(record['body'])}")
-            if r.status_code == 429:
-                print("throttled by Enedis: re-run the remaining calls after nextAccessTime")
-                return 3
     return 0
 
 

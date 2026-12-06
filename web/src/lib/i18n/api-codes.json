@@ -117,11 +117,11 @@
       "params": {}
     },
     "linky_refused": {
-      "fr": "MyElectricalData refuse ce PDL ou ce jeton.",
+      "fr": "MyElectricalData n’accepte pas ce PDL ou ce secret d’API.",
       "params": {}
     },
     "linky_status_auth": {
-      "fr": "MyElectricalData refuse le jeton : renouvelez-le dans Réglages › Linky.",
+      "fr": "MyElectricalData refuse le secret d’API : collez celui de votre compte dans Réglages › Linky.",
       "params": {}
     },
     "linky_status_error": {
@@ -496,7 +496,7 @@
       "params": {}
     },
     "token_missing": {
-      "fr": "Collez le jeton MyElectricalData.",
+      "fr": "Collez le secret d’API MyElectricalData.",
       "params": {}
     },
     "too_many_attempts": {

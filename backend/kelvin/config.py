@@ -22,7 +22,9 @@ class Settings(BaseSettings):
     cozy_server: str = "sauter_cozytouch"
     med_prm: str = ""
     med_token: SecretStr = SecretStr("")
-    med_base_url: str = "https://www.myelectricaldata.fr"
+    # Linky only: MED's V2 gateway (V1 data routes are gone since 2026-11-25). Tempo/EcoWatt
+    # keep V1's public routes on their own host (grid/client.py MED_BASE_URL).
+    med_base_url: str = "https://www.v2.myelectricaldata.fr/api"
     # Open-Meteo (Plan 14): fixed public hosts; the environment overrides them for tests only.
     open_meteo_forecast_url: str = "https://api.open-meteo.com"
     open_meteo_historical_url: str = "https://historical-forecast-api.open-meteo.com"

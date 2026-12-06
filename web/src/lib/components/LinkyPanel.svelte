@@ -104,7 +104,7 @@
   </form>
   <p class="muted small">
     {help.before}
-    <a href="https://www.myelectricaldata.fr" target="_blank" rel="noopener noreferrer">myelectricaldata.fr</a>
+    <a href="https://www.v2.myelectricaldata.fr" target="_blank" rel="noopener noreferrer">v2.myelectricaldata.fr</a>
     {help.after}
   </p>
 </div>

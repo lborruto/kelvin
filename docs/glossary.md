@@ -111,7 +111,7 @@ English is en-GB: 24 h clock, `13 October 2026`, metric units, €. A new term g
 | modifié (jour) | edited | An unsent day in the Programme week |
 | Comment modifier ? | How to edit | Programme help disclosure |
 | Programme modifié ailleurs | Schedule changed elsewhere | « Recharger » → “Reload”, « Remplacer quand même » → “Replace anyway” |
-| Jeton MyElectricalData | MyElectricalData token | |
+| Secret d’API MyElectricalData | MyElectricalData API secret | The V2 account’s secret (`client_secret`); replaced the V1 « jeton » in 2026-12 |
 | PDL (point de livraison) | PDL (delivery point) | |
 | Relié / Non relié | Connected / Not connected | Linky |
 | Synchro / Synchroniser / Synchronisations : 1 sur 3 en 24 h | Sync / Sync / Syncs: 1 of 3 in 24 h | A full read of the Cozytouch setup; « lecture complète » left the UI |

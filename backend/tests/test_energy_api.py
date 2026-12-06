@@ -282,13 +282,14 @@ async def test_linky_settings_errors_are_french(api, caplog):
     caplog.set_level(logging.DEBUG)
     rt.linky.sync.state.calls = 0  # the fixture's sync took 9 of 10: these tries need 3
     r = await c.put("/api/settings/linky", json={"prm": PRM})
-    assert r.status_code == 422 and r.json()["detail"] == "Collez le jeton MyElectricalData."
+    assert r.status_code == 422 and r.json()["detail"] == "Collez le secret d’API MyElectricalData."
     refused = FakeLinkySource()
     refused.fail["check"] = LinkyAuthError("HTTP 401")
     rt.linky.make_source = lambda prm, token: refused
     r = await c.put("/api/settings/linky", json={"prm": PRM, "token": TOKEN})
     assert (
-        r.status_code == 422 and r.json()["detail"] == "MyElectricalData refuse ce PDL ou ce jeton."
+        r.status_code == 422
+        and r.json()["detail"] == "MyElectricalData n’accepte pas ce PDL ou ce secret d’API."
     )
     refused.fail["check"] = LinkyError("HTTP 500")
     r = await c.put("/api/settings/linky", json={"prm": PRM, "token": TOKEN})

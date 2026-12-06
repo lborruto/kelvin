@@ -1,0 +1,26 @@
+{
+  "success": true,
+  "data": {
+    "situation_contrat": [
+      {
+        "contract_type": "CONTRAT UNIQUE",
+        "segment": "C5",
+        "distribution_tariff": "BTINFMU4",
+        "contract_status": "SERVC",
+        "subscribed_power": {
+          "value": "9",
+          "unit": "kVA"
+        }
+      }
+    ],
+    "synthese_contrat": {
+      "consumption_last_activation_date": "2025-01-15+01:00"
+    },
+    "comptage": {
+      "relais": {
+        "plageHeuresCreuses": "HC (22H00-6H00)"
+      }
+    }
+  },
+  "error": null
+}

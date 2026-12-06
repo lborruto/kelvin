@@ -1193,14 +1193,14 @@ export const fr = {
     calls: (n: number, budget: number) =>
       `${int(n)} ${plural(n, { one: 'appel', other: 'appels' })} sur ${int(budget)} aujourd’hui`,
     pdl: 'PDL (point de livraison)',
-    token: 'Jeton MyElectricalData',
+    token: 'Secret d’API MyElectricalData',
     tokenPlaceholder: 'Enregistré',
-    keepToken: 'Laissez vide pour garder le jeton.',
+    keepToken: 'Laissez vide pour garder le secret.',
     testing: 'Test en cours…',
     saveTest: 'Enregistrer et tester',
     help: () => ({
-      before: `PDL${NB}: 14 chiffres, sur votre facture. Jeton${NB}: sur`,
-      after: 'après l’accord Enedis.'
+      before: `PDL${NB}: 14 chiffres, sur votre facture. Secret d’API${NB}: sur`,
+      after: 'après l’accord Enedis (le jeton de l’ancien site ne marche plus).'
     })
   },
   login: {
@@ -1534,12 +1534,12 @@ export const fr = {
     med_quota: () => `Quota MyElectricalData du jour atteint${NB}: réessayez demain.`,
     tempo_prices_unavailable: () => 'Prix Tempo indisponibles pour le moment.',
     pdl_invalid: () => 'Le PDL compte 14 chiffres.',
-    token_missing: () => 'Collez le jeton MyElectricalData.',
+    token_missing: () => 'Collez le secret d’API MyElectricalData.',
     linky_quota: () => `Quota Linky du jour atteint${NB}: réessayez demain.`,
-    linky_refused: () => 'MyElectricalData refuse ce PDL ou ce jeton.',
+    linky_refused: () => 'MyElectricalData n’accepte pas ce PDL ou ce secret d’API.',
     linky_throttled: () => `Enedis limite les requêtes${NB}: réessayez plus tard.`,
     med_unreachable: () => 'MyElectricalData injoignable. Réessayez plus tard.',
-    linky_status_auth: () => `MyElectricalData refuse le jeton${NB}: renouvelez-le dans Réglages › Linky.`,
+    linky_status_auth: () => `MyElectricalData refuse le secret d’API${NB}: collez celui de votre compte dans Réglages › Linky.`,
     linky_status_quota: () => `Quota Linky du jour atteint${NB}: reprise demain.`,
     linky_status_error: () => 'Synchronisation Linky en échec.',
     linky_status_throttled: (p: ApiParams) => `Enedis limite les requêtes${NB}: nouvel essai à ${p.at}.`,

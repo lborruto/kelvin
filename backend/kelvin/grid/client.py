@@ -16,7 +16,7 @@ import logging
 import re
 import time
 from collections.abc import Callable
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from importlib.metadata import PackageNotFoundError, version
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -25,10 +25,10 @@ import httpx
 
 from kelvin.billing.pricing import COLOURS
 from kelvin.grid.models import EcowattDay, GridError, GridThrottled
-from kelvin.linky.med import parse_retry_at
 
 log = logging.getLogger(__name__)
 
+# Tempo and EcoWatt stay on MED's V1 public routes (no token); Linky moved to the V2 gateway.
 MED_BASE_URL = "https://www.myelectricaldata.fr"
 TIMEOUT_S = 10.0
 MAX_BYTES = 1_000_000
@@ -41,6 +41,40 @@ _TEMPO = {
     "ROUGE": "red",
 }
 _PRICE_KEY = re.compile(r"(blue|white|red)_(hc|hp)", re.IGNORECASE)
+
+
+_NEXT_ACCESS = re.compile(r"(\d{4})-([A-Za-z]{3})-(\d{2}) (\d{2}):(\d{2}):(\d{2})([+-]\d{4})")
+_MONTHS = {
+    m: i
+    for i, m in enumerate(
+        ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], 1
+    )
+}
+
+
+def parse_retry_at(body: Any) -> float | None:
+    """nextAccessTime of a V1 429. It sits in a JSON *string* in `detail`:
+    '2026-Oct-14 07:00:00+0000 UTC' → epoch seconds."""
+    if body is None:
+        return None
+    m = _NEXT_ACCESS.search(json.dumps(body))
+    if not m or m[2].title() not in _MONTHS:
+        return None
+    sign = 1 if m[7][0] == "+" else -1
+    offset = sign * timedelta(hours=int(m[7][1:3]), minutes=int(m[7][3:5]))
+    try:
+        dt = datetime(
+            int(m[1]),
+            _MONTHS[m[2].title()],
+            int(m[3]),
+            int(m[4]),
+            int(m[5]),
+            int(m[6]),
+            tzinfo=timezone(offset),
+        )
+    except ValueError:
+        return None
+    return dt.timestamp()
 
 
 def user_agent() -> str:

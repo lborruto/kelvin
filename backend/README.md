@@ -87,7 +87,7 @@ Kelvin keeps both in `account.json` (0600) in its data volume.
 | `TZ` | `Europe/Paris` | Time zone for schedules, energy days and the Linky sync |
 | `COZY_SERVER` | `sauter_cozytouch` | The home's Overkiz server (`atlantic_cozytouch`, `thermor_cozytouch`, or an experimental server id); read only when `COZY_USER`/`COZY_PASS` create the account file |
 | `COZY_USER`, `COZY_PASS` | — | Advanced, unattended setup only: create the account file on the first start instead of the first login (Compose interpolates `$`: write it as `$$`) |
-| `MED_PRM`, `MED_TOKEN` | — | Advanced: fallback Linky PDL and token; Réglages › Linky wins |
+| `MED_PRM`, `MED_TOKEN` | — | Advanced: fallback Linky PDL and MyElectricalData V2 API secret; Réglages › Linky wins |
 | `KELVIN_DATA` | `/data` | SQLite database and `account.json` |
 | `KELVIN_WEB` | `/app/web` | The built web app served next to the API |
 | `KELVIN_HOST`, `KELVIN_PORT` | `0.0.0.0`, `8080` | Bind address inside the container (outside Docker: `127.0.0.1`, `8000`); not Compose's `KELVIN_PORT` above |
@@ -97,7 +97,7 @@ Kelvin keeps both in `account.json` (0600) in its data volume.
 | `KELVIN_FAKE` | `0` | `1` runs the simulator |
 | `KELVIN_FAKE_HOUSE` | — | Simulator only: `sauter`, `atlantic`, `thermor` or `experimental` shows another invented house (pilot-wire heaters, towel dryers, a water heater, a heat pump…); empty, the house follows the server chosen at login |
 | `KELVIN_DEBUG` | `0` | `1` serves the API docs at `/docs` |
-| `MED_BASE_URL` | `https://www.myelectricaldata.fr` | MyElectricalData API base |
+| `MED_BASE_URL` | `https://www.v2.myelectricaldata.fr/api` | MyElectricalData V2 gateway (Linky). Tempo and EcoWatt still use V1's public routes at `https://www.myelectricaldata.fr` |
 
 `GET /api/health` (open, used by the healthcheck) answers `{"status": …}`:
 - `ok`: running;
@@ -158,8 +158,8 @@ servers' homes: Kelvin refuses (« Ce dossier de données appartient à une mais
 |---|---|---|
 | COZY_USER / COZY_PASS | — | Optional bootstrap of the account file |
 | COZY_SERVER | sauter_cozytouch | The home's Overkiz server: `atlantic_cozytouch`, `thermor_cozytouch`, or an experimental server id from `kelvin/overkiz/servers.py`. Read only when `COZY_USER`/`COZY_PASS` create `account.json`, which stores it |
-| MED_PRM / MED_TOKEN | — | Optional fallback for the Linky PDL and token |
-| MED_BASE_URL | https://www.myelectricaldata.fr | MyElectricalData API base; also serves the public Tempo and EcoWatt endpoints (tests only) |
+| MED_PRM / MED_TOKEN | — | Optional fallback for the Linky PDL and V2 API secret |
+| MED_BASE_URL | https://www.v2.myelectricaldata.fr/api | MyElectricalData V2 gateway for Linky (tests only); the grid keeps V1's public routes |
 | OPEN_METEO_FORECAST_URL / _HISTORICAL_URL / _ARCHIVE_URL / _GEOCODING_URL | https://api.open-meteo.com, https://historical-forecast-api.open-meteo.com, https://archive-api.open-meteo.com, https://geocoding-api.open-meteo.com | Open-Meteo hosts for the outdoor weather (tests only) |
 | KELVIN_DATA | ./data | SQLite and runtime files |
 | KELVIN_WEB | — | Built SPA directory to serve |
@@ -400,10 +400,10 @@ lists them. SDK-side refusals (an unknown tool, invalid arguments) are not audit
 
 ### Sync and budget
 
-Enter the PDL and the MyElectricalData token in Réglages › Linky (or set `MED_PRM`/`MED_TOKEN`). Kelvin
+Enter the PDL and the MyElectricalData V2 API secret in Réglages › Linky (or set `MED_PRM`/`MED_TOKEN`). Kelvin
 syncs at 08:00 and 14:00 (Europe/Paris), backfills a year of daily data and 30 days of 30-min
 curve, then extends the curve back to the contract start (at most 24 months) with spare calls,
-and never spends more than 10 calls a day (MyElectricalData allows 50), the PDL/token checks
+and never spends more than 10 calls a day (the V2 gateway allows 1000 with its cache), the PDL/token checks
 included. The simulator uses a synthetic Linky and a demo tariff. Verified behaviour:
 [`docs/linky-notes.md`](../docs/linky-notes.md).
 
@@ -448,4 +448,4 @@ Meter readings are written when a counter changes, at the time Kelvin learns it 
 - Commands are confirmed by device state, not by Overkiz execution status (see [`docs/overkiz-notes.md`](../docs/overkiz-notes.md)). Every Overkiz call times out after 30 s. A programme is compared by meaning (days in any order, slots sorted, empty `00:00–00:00` markers ignored, `HH:MM:SS` read as `HH:MM`). Before a command fails (90 s without its states, 10 s after a `COMPLETED` execution whose states do not match, 15 s after a `FAILED` one), Kelvin reads each unconfirmed device's states once (`GET /setup/devices/{url}/states`; never a full setup read or `states/refresh`) and judges from that. A programme the radiators changed to other times fails as soon as its execution is reported with `program_differs` (`params.days`, and `day`, `sent`, `kept`: the first time that differs, e.g. 17:45 sent, 17:00 kept); a failure (`no_confirmation`, `program_differs`, `radiator_refused`, `radiator_offline`) whose states arrive within 5 minutes, before a newer command takes the same states, turns `confirmed`. A command is judged radiator by radiator: one whose only missing states are on radiators reported `unavailable` (`core:StatusState`) is `confirmed` for the others, with those radiators in the pending's `offline` (« Confirmé · 1 hors ligne »); it fails with `radiator_offline` (« Hors ligne : la consigne n’a pas pu être transmise. ») only when every radiator it was for is offline. An away or boost restore keeps its offline radiators and retries them. Logs name the command's label, how it settled (event or read) and how long it took.
 - Kelvin reads the whole Cozytouch setup (`GET /setup/places`, `/setup/devices`, documented as one call a day) only at startup, after an outage and when the password changes, at most 3 times in any 24 h. One budget covers startup, background retries, logins and the poller, and its times are stored in the `overkiz_setup_reads` setting, so a restart cannot reset it (the simulator, which never calls Overkiz, keeps it in memory only). The poller resyncs after an outage with a full read only while two are left, otherwise device by device, so the last read stays for a restart. A start is never held up by the budget: when it is spent, Kelvin builds the house from the stored structure of the last full read (the `overkiz_setup` setting: places and devices, no states) and reads every device's states one by one; with nothing stored it reads the setup anyway, once per 24 h at most, and logs a warning. Every full read also refreshes rooms, device labels and placement. Besides startup and outages, Kelvin spends one for: a daily refresh at 04:30 (skipped after a recent read), the check after its own room and device changes, a room change made in the Cozytouch app, and « Synchroniser » (`POST /api/setup/sync`); none of them ever takes the last read of the 24 h, which stays for a restart. Device moves and renames made in the app arrive as events and cost nothing. Between those reads Kelvin follows events and re-reads one radiator's device states every 10 minutes. A device whose state read fails is skipped and retried less and less often, at most every 6 h; it never holds up the events.
 - Boost and away are managed by Kelvin and stored in SQLite; they survive restarts.
-- Scripts in `scripts/` talk to a live installation and write only to `captures/` (gitignored): `capture_fixture.py` is read-only, `med_capture.py` reads MyElectricalData, `overkiz_try.py` executes commands. `places_try.py` reads the shape of the place tree (counts and types only); with `--write --i-am-watching` it runs the temporary « Kelvin test » check (create, rename, delete a place; the owner watching, Kelvin stopped), the only script that writes to the Cozytouch setup. `sauter_golden.py` is the exception: simulator only; it recorded `tests/fixtures/sauter_commands.json` before the multi-brand command layer existed (re-recorded only in justified commits that state why). Do not re-run it to make a change pass.
+- Scripts in `scripts/` talk to a live installation and write only to `captures/` (gitignored): `capture_fixture.py` is read-only, `med_capture.py` reads MyElectricalData V2 (4 calls), `overkiz_try.py` executes commands. `places_try.py` reads the shape of the place tree (counts and types only); with `--write --i-am-watching` it runs the temporary « Kelvin test » check (create, rename, delete a place; the owner watching, Kelvin stopped), the only script that writes to the Cozytouch setup. `sauter_golden.py` is the exception: simulator only; it recorded `tests/fixtures/sauter_commands.json` before the multi-brand command layer existed (re-recorded only in justified commits that state why). Do not re-run it to make a change pass.
