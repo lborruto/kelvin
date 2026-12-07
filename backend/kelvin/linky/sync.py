@@ -1,5 +1,5 @@
-"""Daily MyElectricalData sync (spec §3.5): 08:00 with a 14:00 retry, resumable backfill,
-a budget far below the 50 calls/day quota, and Enedis 429 nextAccessTime honoured.
+"""Daily MyElectricalData sync (spec §3.5): 08:17 with a 14:17 retry (and 30 min after a gateway
+error), resumable backfill, a budget far below MED V2's 1000 calls/day, and throttles honoured.
 
 After the 30-day curve window, spare budget extends the curve backwards to the contract start,
 at most CURVE_EXTRA_CHUNKS_PER_DAY chunks per local day, queued last so they only use spare calls.
@@ -17,6 +17,7 @@ import asyncio
 import contextlib
 import hashlib
 import logging
+import re
 import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
@@ -48,11 +49,14 @@ DAILY_CHUNK_DAYS = 365
 GIVE_UP_AFTER = 3  # tries before an old missing day is left alone
 ALWAYS_RETRY_DAYS = 3  # the newest days are retried whatever (Enedis publishes D-1 late)
 TRIES_HORIZON_DAYS = DAILY_BACKFILL_DAYS + 30  # try counters kept at least this far back
-DAILY_BUDGET = 10  # calls per local day, every call included (MED allows 50)
+DAILY_BUDGET = 30  # calls per local day, every call included (MED V2 allows 1000 with its cache)
 GRID_DAILY_MAX = 4  # Tempo and EcoWatt calls a Paris day, inside DAILY_BUDGET
 Kind = Literal["essential", "backfill", "grid"]
-RUN_AT = (dtime(8, 0), dtime(14, 0))
+# Off the hour: MED's gateway answers 503/504 or nothing when every client syncs on the hour.
+RUN_AT = (dtime(8, 17), dtime(14, 17))
 THROTTLE_FALLBACK_S = 3600
+ERROR_RETRY_S = 1800  # after a gateway error (not a throttle), the next try
+ERROR_RETRIES_PER_DAY = 4  # then back to the fixed runs; the budget bounds them too
 STATE_KEY = "linky_sync"
 
 # The status message of each failed state: its error code (French text in kelvin/errors.py).
@@ -61,6 +65,20 @@ MESSAGE_CODES = {
     "quota": "linky_status_quota",
     "error": "linky_status_error",
 }
+
+
+# MedSource's own messages: an HTTP status, MED's error code, a network error's type. Anything
+# else (a message that could quote a URL, hence the PDL) is logged as its type only.
+_SAFE_REASON = re.compile(
+    r"(HTTP \d{3}( MED [A-Z][A-Z0-9_]{0,63})?|MED [A-Z][A-Z0-9_]{0,63}"
+    r"|network error: [A-Za-z]{1,40}|unexpected payload|no contract|response too large)"
+)
+
+
+def _reason(e: Exception) -> str:
+    """The error's type, with MedSource's message when it is one of the known safe shapes."""
+    msg = str(e)
+    return f"{type(e).__name__} ({msg})" if _SAFE_REASON.fullmatch(msg) else type(e).__name__
 
 
 class BudgetExceeded(LinkyError):
@@ -82,6 +100,9 @@ class SyncState:
     last_ok_at: float | None = None
     error: str | None = None  # "auth" | "throttled" | "quota" | "error"
     retry_at: float | None = None
+    error_retry_at: float | None = None  # a sooner try after a gateway error (not a throttle)
+    error_retry_day: str | None = None
+    error_retries: int = 0  # error retries scheduled on `error_retry_day`
     calls_day: str | None = None
     calls: int = 0
     extra_day: str | None = None  # local day of the `extra` counter
@@ -249,7 +270,7 @@ class LinkySync:
         return True
 
     def essential_ahead(self) -> int:
-        """1 while a later sync run is still to come today (14:00 after the 08:00 one): the
+        """1 while a later sync run is still to come today (14:17 after the 08:17 one): the
         runtime adds it to `reserve`, so a morning backfill leaves the afternoon's retry of the
         newest days a call."""
         now = datetime.fromtimestamp(self.wall(), self.tz)
@@ -369,6 +390,9 @@ class LinkySync:
         now = self.wall()
         if self.state.retry_at is not None and now < self.state.retry_at:
             return 0
+        if self.state.error_retry_at is not None and now < self.state.error_retry_at:
+            return 0
+        self.state.error_retry_at = None
         today = self.today()
         self.state.retry_at = None
         made = 0
@@ -414,14 +438,14 @@ class LinkySync:
                 except LinkyNetworkError as e:
                     # MED cannot be reached: every other request would wait for its timeout and
                     # spend a call for nothing. The next run tries again; nothing is given up.
-                    log.warning("linky %s sync failed: %s", req.kind, type(e).__name__)
+                    log.warning("linky %s sync failed: %s", req.kind, _reason(e))
                     self.state.error = "error"
                     failed = True
                     break
                 except LinkyError as e:
                     # The type only: a message could quote a URL holding the PDL. The run goes on
                     # with the other requests.
-                    log.warning("linky %s sync failed: %s", req.kind, type(e).__name__)
+                    log.warning("linky %s sync failed: %s", req.kind, _reason(e))
                     self.state.error = "error"
                     failed = True
                     broken.append(req)
@@ -438,9 +462,23 @@ class LinkySync:
             if not failed:
                 self.state.error = None
                 self.state.last_ok_at = now
+            elif self.state.error == "error":
+                self._schedule_error_retry(now, today)
         finally:
             self._save()
         return made
+
+    def _schedule_error_retry(self, now: float, today: date) -> None:
+        """A gateway error (MED down, a 503, a timeout): try again in ERROR_RETRY_S rather than at
+        the next fixed run, at most ERROR_RETRIES_PER_DAY times a day."""
+        st = self.state
+        day = today.isoformat()
+        if st.error_retry_day != day:
+            st.error_retry_day, st.error_retries = day, 0
+        if st.error_retries >= ERROR_RETRIES_PER_DAY:
+            return
+        st.error_retries += 1
+        st.error_retry_at = now + ERROR_RETRY_S
 
     def next_wake(self, now: float) -> float:
         today = datetime.fromtimestamp(now, self.tz).date()
@@ -452,6 +490,8 @@ class LinkySync:
         nxt = min(s for s in slots if s > now)
         if self.state.retry_at is not None and now < self.state.retry_at < nxt:
             nxt = self.state.retry_at
+        if self.state.error_retry_at is not None and now < self.state.error_retry_at < nxt:
+            nxt = self.state.error_retry_at
         return nxt
 
     def wake(self) -> None:

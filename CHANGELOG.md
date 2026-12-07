@@ -3,6 +3,17 @@
 What changes from one release to the next, in plain words. Versions follow
 [Semantic Versioning](https://semver.org/); the image for each one is tagged with its number.
 
+## 0.4.3
+
+- **Linky gets through when MyElectricalData has a bad moment.** Its gateway often fails at the top
+  of the hour, when every app syncs at once, and Kelvin then waited until the next sync, half a day
+  later. Kelvin now syncs at 08:17 and 14:17, and after a failure tries again half an hour later (up
+  to four times a day).
+- **Up to 30 MyElectricalData calls a day instead of 10.** The new MyElectricalData allows far more;
+  a long gap or a few failed tries no longer use up the day.
+- The log now says what MyElectricalData answered (« HTTP 503 », its error code), never your PDL
+  or secret.
+
 ## 0.4.2
 
 - **Your off-peak hours come back from MyElectricalData.** The new MyElectricalData sends the

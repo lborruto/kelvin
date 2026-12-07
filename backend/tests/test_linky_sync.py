@@ -336,17 +336,18 @@ async def test_budget_exhaustion_keeps_progress_and_resumes(env):
 
 async def test_throttled_waits_for_next_access_time(env):
     clock, _, store, fake, sync = env
+    clock.advance(3600)  # 09:00: the next fixed run (14:17) is after nextAccessTime
     fake.fail["curve"] = LinkyThrottled(retry_at=clock() + 1800)
     made = await sync.run_once()
     assert made == 2  # daily ok, first curve chunk throttled
     st = sync.status()
     assert st["state"] == "throttled" and st["retry_at"] == clock() + 1800
-    assert "nouvel essai à 08:30" in st["message"]
+    assert "nouvel essai à 09:30" in st["message"]
     assert len(store.daily()) == 365  # kept
     del fake.fail["curve"]
     clock.advance(600)
     assert await sync.run_once() == 0  # still before nextAccessTime
-    assert sync.next_wake(clock()) == clock() + 1200  # retry_at is before 14:00
+    assert sync.next_wake(clock()) == clock() + 1200  # retry_at is before 14:17
     clock.advance(1200)
     assert await sync.run_once() == 7  # five 30-day chunks and two extra ones
     assert sync.status()["state"] == "ok"
@@ -445,15 +446,15 @@ def test_state_survives_a_restart(env):
 @pytest.mark.parametrize(
     ("now", "expected"),
     [
-        (at(2026, 10, 14, 7), at(2026, 10, 14, 8)),
-        (at(2026, 10, 14, 9), at(2026, 10, 14, 14)),
-        (at(2026, 10, 14, 15), at(2026, 10, 15, 8)),
-        (at(2026, 3, 28, 15), at(2026, 3, 29, 8)),  # across the spring DST change
-        (at(2026, 10, 24, 15), at(2026, 10, 25, 8)),  # across the autumn DST change
-        (at(2026, 10, 25, 9), at(2026, 10, 25, 14)),  # on the 25-hour day itself
+        (at(2026, 10, 14, 7), at(2026, 10, 14, 8, 17)),
+        (at(2026, 10, 14, 9), at(2026, 10, 14, 14, 17)),
+        (at(2026, 10, 14, 15), at(2026, 10, 15, 8, 17)),
+        (at(2026, 3, 28, 15), at(2026, 3, 29, 8, 17)),  # across the spring DST change
+        (at(2026, 10, 24, 15), at(2026, 10, 25, 8, 17)),  # across the autumn DST change
+        (at(2026, 10, 25, 9), at(2026, 10, 25, 14, 17)),  # on the 25-hour day itself
     ],
 )
-def test_next_wake_at_8_and_14_local(env, now, expected):
+def test_next_wake_at_the_two_runs_local(env, now, expected):
     *_, sync = env
     assert sync.next_wake(now) == expected
 
@@ -539,3 +540,64 @@ async def test_a_source_without_consent_date_clears_the_stored_one(env):
     assert sync.status()["consent_expires"] == "2029-01-15T12:00:00"
     sync.set_source(FakeLinkySource(wall=clock), consent_expires=None)
     assert sync.status()["consent_expires"] is None
+
+
+# --- 0.4.3: retry soon after a gateway error, off-the-hour runs, V2 budget --------------------
+
+
+def test_runs_are_off_the_hour_and_the_budget_fits_v2():
+    from kelvin.linky.sync import DAILY_BUDGET, RUN_AT
+
+    assert all(t.minute != 0 for t in RUN_AT)  # every MED client syncs on the hour
+    assert DAILY_BUDGET == 30
+
+
+async def test_a_gateway_error_is_retried_half_an_hour_later(env):
+    from kelvin.linky.sync import ERROR_RETRY_S
+
+    clock, _, store, fake, sync = env
+    clock.advance(3600)  # 09:00: no fixed run before the retries
+    fake.fail["daily"] = LinkyNetworkError("down")
+    await sync.run_once()
+    assert sync.status()["state"] == "error"
+    now = clock()
+    assert sync.next_wake(now) == now + ERROR_RETRY_S
+    assert sync.status()["retry_at"] is None  # an error retry is not a throttle
+    del fake.fail["daily"]
+    clock.advance(ERROR_RETRY_S - 60)
+    assert await sync.run_once() == 0  # not before the retry time
+    clock.advance(60)
+    assert await sync.run_once() > 0
+    assert sync.status()["state"] == "ok"
+    assert store.daily(sync.today() - timedelta(days=3), sync.today())
+
+
+async def test_error_retries_stop_after_a_few_a_day(env):
+    from kelvin.linky.sync import ERROR_RETRIES_PER_DAY, ERROR_RETRY_S
+
+    clock, _, _, fake, sync = env
+    clock.advance(3600)  # 09:00: no fixed run before the retries
+    fake.fail["daily"] = LinkyNetworkError("down")
+    await sync.run_once()
+    for _ in range(ERROR_RETRIES_PER_DAY):
+        clock.advance(ERROR_RETRY_S)
+        await sync.run_once()
+    now = clock()
+    assert sync.next_wake(now) > now + ERROR_RETRY_S  # back to the fixed runs
+
+
+async def test_a_throttle_is_not_retried_early(env):
+    clock, _, _, fake, sync = env
+    clock.advance(3600)  # 09:00: no fixed run before the retries
+    fake.fail["daily"] = LinkyThrottled(clock() + 7200)
+    await sync.run_once()
+    assert sync.status()["state"] == "throttled"
+    assert sync.next_wake(clock()) == clock() + 7200
+
+
+async def test_the_log_carries_meds_code_not_just_the_type(env, caplog):
+    _, _, _, fake, sync = env
+    fake.fail["daily"] = LinkyError("HTTP 503 MED ENEDIS_UNAVAILABLE")
+    with caplog.at_level(logging.WARNING, logger="kelvin.linky.sync"):
+        await sync.run_once()
+    assert "ENEDIS_UNAVAILABLE" in caplog.text

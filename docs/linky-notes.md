@@ -37,6 +37,11 @@ not fix them; only V1's public Tempo/EcoWatt routes are still used.
   no off-peak hours. `/pdl` still lists them (`offpeak_hours: ["14:20-16:20", "00:50-06:50"]`),
   so `MedSource.fetch_contract` falls back to that entry (the one `check` read, else one more
   budgeted call). Curve point dating (start vs end) is still to confirm once the curve answers.
+- **Real account, 2026-12-07:** the 08:00 sync got no answer (timeout) and the 14:00 one an
+  immediate error for both daily and curve, while the same requests made off the hour succeeded.
+  From 0.4.3 Kelvin syncs at 08:17 and 14:17, retries a gateway error 30 min later (at most 4
+  times a day; a throttle waits for its `retry_at`), logs MED's code (« HTTP 503 MED … », never
+  the PDL or the secret) and spends at most 30 calls a day (`DAILY_BUDGET`, was 10).
 - Known gateway issues (2026-12): curve hours often throttled by Enedis' budget (#249, #235), J-1
   sometimes late (#250), regenerating the secret can time out and invalidate the old one (#257,
   #241).
