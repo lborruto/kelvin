@@ -71,7 +71,7 @@ takes a while on a small machine: `docker compose up -d --build`.
      site then gives you an API secret. The old myelectricaldata.fr site and its tokens stopped
      working in November 2026;
    - in Kelvin, open **Réglages › Linky** and enter the PDL and the API secret, then set your prices in
-     **Réglages › Tarif**. The first data arrives at the next sync (08:00 or 14:00).
+     **Réglages › Tarif**. The first data arrives at the next sync (08:17 or 14:17).
 
 **Reach it from your other devices:** in `.env`, set `KELVIN_BIND` to this machine's LAN address
 (or `0.0.0.0`) and list the names and addresses you will type in `KELVIN_ALLOWED_HOSTS`, then run
@@ -156,8 +156,9 @@ Claude Desktop setup, the available prompts and tools, and the security details:
   Smart Control, Hexaom HexaConnect, SIMU LiveIn2, Ubiwizz) are experimental. Devices Kelvin cannot
   drive (water heaters, heat pumps…) are shown read-only, never hidden.
   [Full compatibility table](backend/README.md#device-compatibility).
-- **Linky data is a day behind.** Enedis publishes yesterday's figures; Kelvin syncs at 08:00 and
-  14:00 and uses at most 10 MyElectricalData calls a day. The daily history arrives at
+- **Linky data is a day behind.** Enedis publishes yesterday's figures; Kelvin syncs at 08:17 and
+  14:17, retries half an hour later when MyElectricalData is down, and uses at most 30
+  MyElectricalData calls a day. The daily history arrives at
   the first sync; the half-hour detail fills in over the following days.
 - **Your data stays at home.** Everything is stored in Kelvin's own data volume. It only talks to
   Cozytouch and MyElectricalData (for Tempo and EcoWatt it asks for dates only, nothing about you),

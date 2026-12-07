@@ -268,8 +268,10 @@ depends on.
   daily reading. A v1 tariff setting is migrated on first read (`tariff_v1` keeps the original).
 - **MyElectricalData budget:** every MED call (Linky, the monthly contract re-read, the public
   Tempo/EcoWatt endpoints, the Tempo price prefill) goes through `LinkySync.spend(kind=…)`:
-  ≤ 10 a Paris day, grid ≤ 4, `backfill` yields to the grid calls still planned. The simulator's
-  budget is 14 (`SIMULATOR_EXTRA_CALLS`). Never add a MED call that bypasses it.
+  ≤ 30 a Paris day (`DAILY_BUDGET`; MED V2 allows 1000 with its cache), grid ≤ 4, `backfill` yields to
+  the grid calls still planned. The simulator's budget is 34 (`SIMULATOR_EXTRA_CALLS`). Never add a MED
+  call that bypasses it. Syncs run at 08:17 and 14:17 (off the hour, when MED's gateway is busy); a
+  gateway error (not a throttle) is retried 30 min later, at most 4 times a day (`ERROR_RETRY_S`).
 - **Grid signals:** a stored Tempo colour never changes (a different colour from MED is logged
   once and ignored: it prices the history). Tempo colours are shown and fetched only when the
   price row in force is Tempo (the API answers `tempo: null` otherwise); EcoWatt is for every

@@ -387,8 +387,8 @@ lists them. SDK-side refusals (an unknown tool, invalid arguments) are not audit
    shows the tariff in force; « Nouveau prix… » adds one from a date (the option, Base, HC/HP or
    Tempo, the prices, and for HC/HP the off-peak hours, which may differ by season) and « Corriger
    le tarif en vigueur » fixes the row in force. Existing HC/HP settings are carried over as they are.
-3. Kelvin syncs at 08:00 and 14:00 (Europe/Paris), backfills a year of daily data and 30 days
-   of 30-minute curve, and never spends more than 10 MyElectricalData calls a day (the V2 gateway allows 1000 with its cache)
+3. Kelvin syncs at 08:17 and 14:17 (Europe/Paris), backfills a year of daily data and 30 days
+   of 30-minute curve, and never spends more than 30 MyElectricalData calls a day (the V2 gateway allows 1000 with its cache)
    (4 a day at most for the grid signals; the simulator allows 14). Every MyElectricalData call
    counts in that budget, including the public Tempo and EcoWatt ones and a contract re-read once
    a month that tells you when Enedis moves your off-peak hours; Kelvin never changes your tariff
@@ -403,17 +403,18 @@ lists them. SDK-side refusals (an unknown tool, invalid arguments) are not audit
 ### Sync and budget
 
 Enter the PDL and the MyElectricalData V2 API secret in Réglages › Linky (or set `MED_PRM`/`MED_TOKEN`). Kelvin
-syncs at 08:00 and 14:00 (Europe/Paris), backfills a year of daily data and 30 days of 30-min
+syncs at 08:17 and 14:17 (Europe/Paris; a gateway error is retried 30 min later, at most 4 times a
+day), backfills a year of daily data and 30 days of 30-min
 curve, then extends the curve back to the contract start (at most 24 months) with spare calls,
-and never spends more than 10 calls a day (the V2 gateway allows 1000 with its cache), the PDL/token checks
+and never spends more than 30 calls a day (the V2 gateway allows 1000 with its cache), the PDL/secret checks
 included. The simulator uses a synthetic Linky and a demo tariff. Verified behaviour:
 [`docs/linky-notes.md`](../docs/linky-notes.md).
 
-MyElectricalData calls share one ledger: at most 10 a Paris day (`calls_today` / `budget` in
+MyElectricalData calls share one ledger: at most 30 a Paris day (`calls_today` / `budget` in
 `GET /api/settings/linky`), every endpoint included — Linky, the monthly contract re-read and
 the public Tempo/EcoWatt endpoints (`grid_calls_today`, at most 4). Older curve chunks wait while
 grid calls are still planned for the day. The contract is re-read once a month (normally the 1st
-at 08:00) to notice new off-peak hours; it never changes the tariff by itself. The grid's calls
+at 08:17) to notice new off-peak hours; it never changes the tariff by itself. The grid's calls
 are EcoWatt at 07:15 and 17:15 and, only while a Tempo row is in force or ahead, Tempo at 06:30
 if today's colour is missing and at 11:15 and 13:15 while tomorrow's is; the Tempo history rides
 in those calls, and a history day MyElectricalData never returns costs no call of its own (a
