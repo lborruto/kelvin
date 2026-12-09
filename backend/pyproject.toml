@@ -4,12 +4,12 @@ version = "0.4.3"
 description = "Kelvin — self-hosted control for Sauter, Atlantic and Thermor radiators on Cozytouch, with Linky energy"
 requires-python = ">=3.13"
 dependencies = [
-  "fastapi>=0.163.2",
+  "fastapi>=0.165.0",
   "uvicorn[standard]>=0.54.0",
   "pyoverkiz==2.3.2",
-  "certifi>=2026.10.23",
+  "certifi>=2026.11.20",
   "pydantic-settings>=2.16.3",
-  "sse-starlette>=3.7.0",
+  "sse-starlette>=3.7.1",
   "httpx>=0.27",
   "mcp==2.3.0",
 ]
@@ -19,8 +19,8 @@ dev = [
   "pytest>=9.2.0",
   "pytest-asyncio>=1.5.0",
   "asgi-lifespan>=2.1",
-  "ruff>=0.17.5",
-  "hypothesis==6.170.15",
+  "ruff>=0.17.6",
+  "hypothesis==6.170.17",
   "pytest-xdist>=3.8.0",
 ]
 
