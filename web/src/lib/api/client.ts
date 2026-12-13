@@ -8,12 +8,16 @@ import type {
   EnergyGroup,
   EnergyReport,
   HistoryPoint,
+  HolidayPrograms,
+  HolidayRoom,
+  HolidaySettings,
   LinkyStatus,
   McpAuditRow,
   McpCreated,
   McpTokenList,
   Me,
   PilotLevel,
+  ProgramKind,
   ServerList,
   RoomActivity,
   RoomEnergy,
@@ -247,6 +251,16 @@ export const api = {
   weatherSettings: () => call<WeatherSettings>('GET', '/settings/weather'),
   putWeather: (body: WeatherLocationBody) => call<WeatherSettings>('PUT', '/settings/weather', body, SLOW_MS),
   deleteWeather: () => call<void>('DELETE', '/settings/weather'),
+
+  // School holidays: the zone and its calendar, then each room's stored programme (the one its radiators do not run).
+  holidaySettings: () => call<HolidaySettings>('GET', '/settings/holidays'),
+  /** `zone` null turns the calendar off. */
+  putHolidayZone: (zone: string | null) => call<HolidaySettings>('PUT', '/settings/holidays', { zone }),
+  holidayPrograms: () => call<HolidayPrograms>('GET', '/holidays/programs'),
+  /** `which`: the programme the editor believes Kelvin keeps (409 `holiday_program_in_force` when a holiday began or ended meanwhile). All seven days. */
+  putHolidayProgram: (roomId: string, which: ProgramKind, week: WeekProgram) =>
+    call<{ radiators: HolidayRoom }>('PUT', `/rooms/${enc(roomId)}/holiday-program`, { which, ...week }),
+  deleteHolidayProgram: (roomId: string) => call<{ radiators: HolidayRoom }>('DELETE', `/rooms/${enc(roomId)}/holiday-program`),
 
   // « Météo et coût » (Plan 15, spec 2026-10-18 §8): `period` is the selected one, `to` exclusive.
   weatherCost: (period?: { from: string; to: string }) =>

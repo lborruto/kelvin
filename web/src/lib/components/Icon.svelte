@@ -12,7 +12,9 @@
     // Réglages (Tableau settings batch)
     | 'meter'
     // Plan 14: the outdoor temperature (Maison chip, Réglages › Météo)
-    | 'weather';
+    | 'weather'
+    // School holidays
+    | 'school';
 </script>
 
 <script lang="ts">
@@ -81,7 +83,9 @@
     // The Linky meter: a box with its display and a line (Réglages overview).
     meter: 'M6 3h12v18H6zM9 6.5h6v4H9zM9 14.5h6M9 17.5h3',
     // A thermometer: the outdoor temperature (Plan 14).
-    weather: 'M10 13.5V5a2 2 0 1 1 4 0v8.5a4 4 0 1 1-4 0zM12 9v7.5M17 6h3M17 10h3'
+    weather: 'M10 13.5V5a2 2 0 1 1 4 0v8.5a4 4 0 1 1-4 0zM12 9v7.5M17 6h3M17 10h3',
+    // A school satchel: the school holidays (Réglages › Vacances scolaires, Maison's chip).
+    school: 'M5 9h14v11H5zM9 9V6a3 3 0 0 1 6 0v3M5 13h14M10.5 13v3h3v-3'
   };
 </script>
 

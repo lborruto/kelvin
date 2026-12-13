@@ -39,10 +39,12 @@
     back?: Snippet;
     /** Shown between the header and the bar (the phone day view's temperatures). */
     below?: Snippet;
+    /** The copy sheet's last line, when the week is saved rather than sent (CopyDays `note`). */
+    copyNote?: string;
   }
   let {
     day, segs, today, nowMinute, room = '', edited = false, pending = false, locked = null, locks = {}, compact = false,
-    slotStep = DEFAULT_STEP, onchange, onprev, onnext, oncopy, back, below
+    slotStep = DEFAULT_STEP, onchange, onprev, onnext, oncopy, back, below, copyNote
   }: Props = $props();
   const uid = $props.id();
   let label = $derived(m.days[day]);
@@ -138,13 +140,13 @@
             aria-describedby={full ? `${uid}-max` : undefined} onclick={addFirstFree}><Icon name="plus" size={18} /><span class="x">{m.program.addPeriod}</span>
             {#if full}<span class="note" id="{uid}-max">{m.program.maxPeriods}</span>{/if}</button>
         </li>
-        <li class="li"><CopyDays source={day} {locks} disabled={pending} {oncopy} variant="row" /></li>
+        <li class="li"><CopyDays source={day} {locks} disabled={pending} {oncopy} note={copyNote} variant="row" /></li>
       </GroupedList>
     {:else}
       <div class="actions">
         <button type="button" class="btn btn-sm add" aria-disabled={pending || full} aria-label={m.program.addSlot(label)}
           aria-describedby={full ? `${uid}-max` : undefined} onclick={addFirstFree}><Icon name="plus" size={15} />{m.program.addPeriod}</button>
-        <CopyDays source={day} {locks} disabled={pending} {oncopy} />
+        <CopyDays source={day} {locks} disabled={pending} {oncopy} note={copyNote} />
       </div>
       <p class="note"><span id="{uid}-max">{m.program.maxPeriods}</span> · {m.program.stepNote(slotStep)}</p>
     {/if}

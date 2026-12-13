@@ -10,6 +10,13 @@ English is en-GB: 24 h clock, `13 October 2026`, metric units, €. A new term g
 |---|---|---|
 | Pièces / Pièce | Rooms / Room | The sidebar's « PIÈCES » section and the Maison tableau's « Pièces » area (no longer a nav item or a page title since Tableau) |
 | Sans pièce | No room | Énergie, unassigned radiators |
+| Vacances scolaires | School holidays | Réglages › Vacances scolaires (`/home/holidays`), the Maison chip « Vacances » → “Holidays”. A holiday's own name (« Vacances de Noël ») is data from the official calendar: shown as it is in both languages |
+| Zone scolaire | School zone | « Zone A », « Zone B », « Zone C », « Corse » and the overseas zones are data, never translated; « Aucune » → “None”; « Académies » → “Académies” (the French school districts keep their name) |
+| Programme habituel / Habituel | Usual schedule / Usual | The week a room follows outside the school holidays; the tab « Habituel » |
+| Programme vacances / Vacances | Holiday schedule / Holidays | The week a room follows during the school holidays; the tab « Vacances ». « Créer à partir du programme habituel » → “Create from the usual schedule”; « Supprimer le programme vacances » → “Delete the holiday schedule” |
+| En cours (programme) / en cours (vacances) | In use / now | The schedule the radiators hold now is “in use”; a holiday running reads “now”. « La reprise » → “when school resumes” |
+| Enregistrer (programme gardé par Kelvin) | Save | The schedule Kelvin keeps is saved, not sent: « Envoyer » stays for what goes to the radiators |
+| Calendrier scolaire | School calendar | The source (data.education.gouv.fr, Licence Ouverte → “Open Licence”) |
 | Programme (nav, page, mode) | Schedule | “Programme” is British for TV programmes; heating apps say schedule. Compact « Prog. » → “Sched.” |
 | Arrêt (mode and status) | Off | « Arrêté » left the UI: the status sentence says « Arrêt » |
 | Manuel | Manual | |

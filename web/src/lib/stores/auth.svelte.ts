@@ -7,6 +7,7 @@ import { house } from './house.svelte';
 import { dashboardEnergy } from './dashboardEnergy.svelte';
 import { resetRoomData } from './roomdata.svelte';
 import { weather } from './weather.svelte';
+import { holidays } from './holidays.svelte';
 
 export class AuthStore {
   email = $state<string | null>(null);
@@ -54,6 +55,7 @@ export class AuthStore {
     alerts.reset();
     grid.reset();
     weather.reset();
+    holidays.reset();
     dashboardEnergy.reset();
   }
 
