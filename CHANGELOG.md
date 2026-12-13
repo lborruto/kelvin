@@ -3,6 +3,13 @@
 What changes from one release to the next, in plain words. Versions follow
 [Semantic Versioning](https://semver.org/); the image for each one is tagged with its number.
 
+## 0.4.4
+
+- **Ending an absence gives each room its Confort back.** After « Terminer », rooms in programme
+  kept showing the absence temperature (17 °C) as their Confort, and it had to be set again by hand
+  in every room. Kelvin now puts back the Confort each room had before the absence. The same goes
+  for the end of a « chauffe temporaire ».
+
 ## 0.4.3
 
 - **Linky gets through when MyElectricalData has a bad moment.** Its gateway often fails at the top
