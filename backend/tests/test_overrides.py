@@ -82,6 +82,7 @@ async def test_restore_sends_target_before_mode_for_each_radiator(env):
     assert sent == [
         (h["9500003"], "setTargetTemperature", (20.0,)),
         (h["9500003"], "setOperatingMode", ("internal",)),
+        (h["9500003"], "setComfortTemperature", (20.0,)),  # back in programme: Confort named
         (h["9000022"], "setTargetTemperature", (16.5,)),
         (h["9000022"], "setOperatingMode", ("standby",)),
     ]
@@ -696,8 +697,10 @@ async def test_open_ended_away_runs_until_cancelled_and_restores(env):
     assert sent_restore == [  # the restore order: target, then mode (CLAUDE.md)
         (h["9500003"], "setTargetTemperature", (20.0,)),
         (h["9500003"], "setOperatingMode", ("internal",)),
+        (h["9500003"], "setComfortTemperature", (20.0,)),
         (h["9000011"], "setTargetTemperature", (19.0,)),
         (h["9000011"], "setOperatingMode", ("internal",)),
+        (h["9000011"], "setComfortTemperature", (19.0,)),
     ]
     await settle(clock, gw, house, svc)
     assert r.status == "confirmed"
@@ -785,7 +788,7 @@ async def test_a_dated_away_replaces_an_open_ended_one(env):
     await settle(clock, gw, house, svc)
     [v] = mgr.active()
     assert v["id"] == second.id and v["open_ended"] is False
-    assert second.previous["9500003"] == {"mode": "program", "target": 20.0}
+    assert second.previous["9500003"] == {"mode": "program", "target": 20.0, "comfort": 20.0}
     clock.advance(600)
     await mgr.tick()
     await settle(clock, gw, house, svc)
@@ -858,18 +861,22 @@ async def test_an_override_saves_the_radiator_state_read_fresh(env):
     gw.devices[url].states["core:ComfortRoomTemperatureState"] = 21.5
     assert house.radiators["9500003"].target == 20.0
     o, _ = await mgr.start("away", ["9500003"], 17.0, None, label="a")
-    assert o.previous["9500003"] == {"mode": "program", "target": 21.5}
+    assert o.previous["9500003"] == {"mode": "program", "target": 21.5, "comfort": 21.5}
     await settle(clock, gw, house, svc)
     await mgr.cancel(o.id)
     restore = [(c.name, c.parameters) for c in gw.executed[-1]]
-    assert restore == [("setTargetTemperature", (21.5,)), ("setOperatingMode", ("internal",))]
+    assert restore == [
+        ("setTargetTemperature", (21.5,)),
+        ("setOperatingMode", ("internal",)),
+        ("setComfortTemperature", (21.5,)),
+    ]
 
 
 async def test_a_failed_fresh_read_keeps_kelvins_copy(env):
     clock, gw, house, svc, _, mgr = env
     gw.broken_devices.add(house.radiators["9500003"].heater_url)
     o, p = await mgr.start("away", ["9500003"], 17.0, None, label="a")
-    assert o.previous["9500003"] == {"mode": "program", "target": 20.0}
+    assert o.previous["9500003"] == {"mode": "program", "target": 20.0, "comfort": 20.0}
     assert gw.failed_state_reads == 1
 
 
@@ -898,16 +905,70 @@ async def test_a_restored_room_stays_restoring_until_its_confort_is_read_back(en
     house.reload_device(url, await gw.device_states(url))
     assert r.comfort == 17.0
     await mgr.cancel(o.id)
-    # The restore puts Confort back on the radiator, which reports only the target and the mode.
-    gw.devices[url].states["core:ComfortRoomTemperatureState"] = comfort
     await settle(clock, gw, house, svc)
-    assert r.mode == "program" and r.comfort == 17.0  # Kelvin's copy is stale here
+    # Since 2026-12-13 the restore names Confort, so Kelvin's copy is right at once; the read
+    # back stays as the proof of the radiator's real states before the −/+ come back.
+    assert r.mode == "program" and r.comfort == comfort
     [view] = mgr.active()
     assert view["restoring"] is True  # so the room shows no −/+ to send it from
     reads = gw.state_reads
     await mgr.tick()
     assert gw.state_reads == reads + 1 and r.comfort == comfort
     assert mgr.active() == []
+
+
+async def test_an_away_puts_the_programmes_confort_back_itself(env):
+    """2026-12-13 on a real house (and 11-14, 11-29, 12-12): after « Terminer » every room in
+    programme still read « Confort 17 » (the away's setpoint), and the owner set Confort again by
+    hand in each room. The restore's target and mode were confirmed, yet no Confort state followed
+    and the read back brought the stale one. The restore now names Confort itself, so the radiator
+    reports it and the programme's Confort is what it was before the away."""
+    clock, gw, house, svc, _, mgr = env
+    r = house.radiators["9500003"]
+    url = r.heater_url
+    comfort = r.comfort
+    assert comfort is not None and r.mode == "program"
+    o, _ = await mgr.start("away", ["9500003"], 17.0, None, label="a")
+    assert o.previous["9500003"]["comfort"] == comfort
+    await settle(clock, gw, house, svc)
+    # During the away the manual setpoint is the Confort register, and a periodic read sees it.
+    gw.devices[url].states["core:ComfortRoomTemperatureState"] = 17.0
+    house.reload_device(url, await gw.device_states(url))
+    assert r.comfort == 17.0
+    await mgr.cancel(o.id)
+    restore = [(c.name, c.parameters) for c in gw.executed[-1]]
+    assert restore == [
+        ("setTargetTemperature", (20.0,)),
+        ("setOperatingMode", ("internal",)),
+        ("setComfortTemperature", (comfort,)),
+    ]
+    await settle(clock, gw, house, svc)
+    # No read back needed: the radiator itself said its Confort.
+    assert r.mode == "program" and r.comfort == comfort
+    await mgr.tick()
+    assert mgr.active() == [] and r.comfort == comfort
+
+
+async def test_a_restore_to_manual_or_off_sends_no_confort(env):
+    clock, gw, house, svc, _, mgr = env
+    await svc.submit("m", ("9500003",), plan_mode(house.radiators["9500003"], "manual"))
+    await settle(clock, gw, house, svc)
+    o, _ = await mgr.start("boost", ["9500003", "9000022"], 12.0, clock() + 60, label="b")
+    await settle(clock, gw, house, svc)
+    await mgr.cancel(o.id)
+    assert "setComfortTemperature" not in [c.name for c in gw.executed[-1]]
+
+
+async def test_an_override_stored_before_confort_was_saved_restores_its_target_as_confort(env):
+    clock, gw, house, svc, db, mgr = env
+    o, _ = await mgr.start("away", ["9500003"], 17.0, None, label="a")
+    await settle(clock, gw, house, svc)
+    del o.previous["9500003"]["comfort"]
+    await mgr.cancel(o.id)
+    assert [(c.name, c.parameters) for c in gw.executed[-1]][-1] == (
+        "setComfortTemperature",
+        (20.0,),
+    )
 
 
 async def _to_programme_by_hand(clock, gw, house, svc, ids):
@@ -1056,9 +1117,8 @@ async def _restored_awaiting_read_back(env):
     gw.devices[r.heater_url].states["core:ComfortRoomTemperatureState"] = 17.0
     house.reload_device(r.heater_url, await gw.device_states(r.heater_url))
     await mgr.cancel(o.id)
-    gw.devices[r.heater_url].states["core:ComfortRoomTemperatureState"] = comfort
     await settle(clock, gw, house, svc)
-    assert r.comfort == 17.0 and mgr.active()[0]["restoring"] is True
+    assert r.comfort == comfort and mgr.active()[0]["restoring"] is True
     return o, r, comfort
 
 
@@ -1072,7 +1132,7 @@ async def test_a_failed_read_back_keeps_the_radiator_for_the_next_tick(env):
     assert await mgr.tick() == []
     [view] = mgr.active()
     assert view["restoring"] is True and view["radiator_ids"] == ["9500003"]
-    assert r.comfort == 17.0 and len(gw.executed) == sent  # and no second restore is sent
+    assert len(gw.executed) == sent  # and no second restore is sent
     gw.fail_states = None
     await mgr.tick()
     assert r.comfort == comfort and mgr.active() == []
