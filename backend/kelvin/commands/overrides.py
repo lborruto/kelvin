@@ -303,6 +303,15 @@ class OverrideManager:
                     target = float(e.value)
         return mode, target
 
+    def _comfort(self, r: Radiator) -> float | None:
+        """The programme's Confort the radiator is heading to (an in-flight send, else house)."""
+        comfort = r.comfort
+        for pend in self.commands.active():
+            for e in pend.planned.expectations:
+                if e.device_url == r.heater_url and e.name == "core:ComfortRoomTemperatureState":
+                    comfort = float(e.value)
+        return comfort
+
     def _ours(self, o: Override, r: Radiator) -> bool | None:
         """True: still on our setpoint. False: changed by hand. None: state not loaded."""
         mode, target = self._intended(r)
@@ -400,7 +409,7 @@ class OverrideManager:
                 previous[r.id] = dict(same.previous[r.id])
             else:
                 mode, target = self._intended(r)
-                previous[r.id] = {"mode": mode, "target": target}
+                previous[r.id] = {"mode": mode, "target": target, "comfort": self._comfort(r)}
         # Strictly increasing so ordering between overlapping overrides is never ambiguous.
         created_at = max([now, *(x.created_at + 1e-6 for x in self._items.values())])
         o = Override(
@@ -568,6 +577,20 @@ class OverrideManager:
                     part = plan_setpoint(r, "manual", target) + part
                 except (CommandError, TypeError, ValueError):
                     pass
+            if prev["mode"] == "program":
+                # Back in programme, name Confort too. The manual setpoint and Confort are one
+                # register on Sauter, but the radiator reports only the states a command names:
+                # without this, Kelvin (and the read back) kept the override's setpoint as the
+                # room's Confort, and the owner set it again by hand (2026-12-13). Last, in
+                # programme mode: the send verified on real radiators. A row stored before
+                # Confort was saved falls back to its target (the same register).
+                comfort = prev.get("comfort")
+                try:
+                    part = part + plan_setpoint(
+                        r, "comfort", target if comfort is None else comfort
+                    )
+                except (CommandError, TypeError, ValueError):
+                    pass  # no Confort on this kind, or none known: target and mode as before
             planned = part if planned is None else planned + part
             rids.append(rid)
         if not o.radiator_ids:
