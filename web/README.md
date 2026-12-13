@@ -47,7 +47,7 @@ document logic is in `src/lib/tariff.ts`), `TempoRows` (the six colour rows unde
 the Heures creuses card says there are none.
 
 Weather pieces (Plan 14): `settings/PlaceSearch` (an APG combobox over `POST /api/weather/search`),
-`settings/WeatherPanel` (Réglages › Météo: the place, the coordinates form, « Supprimer »), the store
+`settings/WeatherPanel` (Réglages › Météo: the place, the coordinates form, « Supprimer le lieu »), the store
 `#lib/stores/weather.svelte.ts` (the snapshot's and SSE's `weather`, the hourly cache per window and
 place) and the words in `#lib/weather.ts`. Nothing about weather shows without a place.
 
@@ -94,8 +94,8 @@ from the usual one, Maison's chip). Nothing about holidays shows without a zone.
 | Screen | Path | What it answers |
 |---|---|---|
 | Maison / Home | `/` | The « Tableau » dashboard: summary chips (climate, the month's €, grid signals, away), alerts, each room with its reading, state and −/+ (Manuel's setpoint, or Confort in Programme), the month, the tariff right now, tomorrow and yesterday, today's schedule; offline rooms calm and last |
-| Room | `?sheet=<id>` on any page | The room sheet over the page you are on (Maison's tiles, the sidebar's « Pièces » rows; Back closes it): the large setpoint with −/+ and a slider, the modes, Chauffe temporaire, today's chart and energy, the schedule's temperatures, each radiator, this month's kWh and € |
-| Programme / Schedule | `/schedule` | The week as an agenda (drag on a desktop) beside the day being edited, copy to other days, locked days kept; nothing is sent before « Envoyer ». With a school zone: « Habituel \| Vacances », the programme Kelvin keeps saved with « Enregistrer » |
+| Room | `?sheet=<id>` on any page | The room sheet over the page you are on (Maison's tiles, the sidebar's « Pièces » rows; Back closes it): one dial for the setpoint (the target as the big figure, the room's reading on the arc, −/+), one status sentence, the modes Arrêt \| Programme \| Manuel, « Chauffer maintenant… »; folded below on a phone: today's chart and energy, the schedule's temperatures, each radiator, this month's kWh and € |
+| Programme / Schedule | `/schedule` | The week as an agenda (drag on a desktop) beside the day being edited; on a phone a strip of days over the selected day, a period edited in its own sheet; copy to other days, locked days kept; nothing is sent before « Envoyer ». With a school zone: « Habituel \| Vacances », the programme Kelvin keeps saved with « Enregistrer » |
 | Énergie / Energy | `/energy` | A board: the period's cost and kWh beside the bars (the half-hour curve first in Day and Week), the off-peak split or the Tempo days, where the energy goes, then the full sections, analysis and data quality |
 | Réglages / Settings | `/home` | Alerts while there are some, one card per section, language and « Détails techniques » (no house actions: they are on Maison) |
 | Pièces et appareils | `/home/devices` | Rooms, radiators and box devices as Cozytouch holds them, with their actions and the sync line |
