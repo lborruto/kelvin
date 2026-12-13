@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { roomName } from '#lib/setup.js';
   import { fly, slide } from 'svelte/transition';
   import { beforeNavigate, goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { DAYS, type Day, type Pending } from '#lib/api/types.js';
+  import { DAYS, type Day, type HolidayPrograms, type Pending, type ProgramKind } from '#lib/api/types.js';
   import { run, retry } from '#lib/actions.js';
   import { api, ApiError } from '#lib/api/client.js';
   import { holdReload } from '#lib/busy.js';
@@ -23,7 +23,8 @@
   import { fmtTemp } from '#lib/format.js';
   import { desktop } from '#lib/media.svelte.js';
   import { dur, easeOut, T } from '#lib/motion.js';
-  import { m, pendingError } from '#lib/i18n/index.js';
+  import { holidayFromUsual, roomKind, stateLine, storedWeek } from '#lib/holidays.js';
+  import { errorText, m, pendingError } from '#lib/i18n/index.js';
   import { ROUTES } from '#lib/paths.js';
   import {
     baseOf,
@@ -43,7 +44,9 @@
   } from '#lib/program.js';
   import { follow } from '#lib/schedule-sync.js';
   import { announcer } from '#lib/stores/announcer.svelte.js';
+  import { holidays } from '#lib/stores/holidays.svelte.js';
   import { house } from '#lib/stores/house.svelte.js';
+  import { toasts } from '#lib/stores/toasts.svelte.js';
   import { parisMinuteOfDay, parisParts } from '#lib/time.js';
 
   interface SentEntry {
@@ -136,6 +139,64 @@
   let mismatch = $derived(radiators.some((r) => JSON.stringify(r.program) !== JSON.stringify(radiators[0]?.program)));
   let dirty = $derived(!!draft && !!baseline && changedDays(baseline, draft).length > 0);
 
+  // School holidays (a zone is set in Réglages): each room has two programmes, « Habituel » and « Vacances ». The
+  // radiators hold the one in force, edited exactly as before; Kelvin keeps the other, edited here and saved with
+  // « Enregistrer » (no locked days, no `base`, no « Aussi pour… »: nothing goes to a radiator). The snapshot says
+  // which one each radiator runs; the kept programmes come from `/api/holidays/programs`, asked again whenever the
+  // server says something changed (a programme saved elsewhere, a holiday beginning or ending).
+  let hp = $state<HolidayPrograms | null>(null);
+  let hpSeq = 0;
+  function loadHp() {
+    const n = ++hpSeq;
+    api.holidayPrograms().then(
+      (v) => {
+        if (n === hpSeq) hp = v;
+      },
+      () => {}
+    );
+  }
+  let holOn = $derived(holidays.enabled);
+  $effect(() => {
+    const v = holidays.view;
+    untrack(() => {
+      if (v?.enabled) loadHp();
+      else hp = null;
+    });
+  });
+  let radiatorIds = $derived(radiators.map((r) => r.id));
+  let kind = $derived(roomKind(holidays.view, radiatorIds));
+  // The tab shown: the programme in force until the user picks the other one.
+  let tab = $state<ProgramKind | null>(null);
+  let shownTab = $derived<ProgramKind>(holOn ? (tab ?? kind.on) : kind.on);
+  /** The tab shows the programme Kelvin keeps, not the radiators'. */
+  let stored = $derived(holOn && shownTab !== kind.on);
+  let storedSource = $derived(stored && hp && roomId ? storedWeek(hp.rooms[roomId], radiatorIds, shownTab) : null);
+  let sDraft = $state<Week | null>(null);
+  // null with a draft: a holiday programme being created, not saved yet.
+  let sBaseline = $state<Week | null>(null);
+  let saving = $state(false);
+  let sChanges = $derived(sDraft && sBaseline ? changedDays(sBaseline, sDraft) : []);
+  let sDirty = $derived(stored && !!sDraft && (sBaseline === null || sChanges.length > 0));
+  let sInvalid = $derived(sDraft ? DAYS.some((d) => validateDay(sDraft![d]) !== null) : true);
+  $effect(() => {
+    const src = storedSource;
+    const on = stored;
+    untrack(() => {
+      if (!on) {
+        sDraft = null;
+        sBaseline = null;
+      } else if (!sDirty && JSON.stringify(src) !== JSON.stringify(sBaseline)) {
+        sDraft = src;
+        sBaseline = src;
+      }
+    });
+  });
+  /** The kept holiday programme does not exist yet: the tab invites to create it. */
+  let storedEmpty = $derived(stored && !!hp && shownTab === 'holiday' && !sDraft);
+  let removing = $state(false);
+  let removeTrigger = $state<HTMLElement | null>(null);
+  let removeCancel = $state<HTMLButtonElement>();
+
   // Load the radiator's programme into the editor whenever it changes upstream. With unsent edits,
   // untouched days follow and a change on an edited day becomes a conflict (`follow`).
   $effect(() => {
@@ -195,23 +256,30 @@
 
   let locked = $derived(!!lock && lock.roomId === roomId);
   let busy = $derived(locked || sending);
+  // What the agenda and the editor draw: the radiators' week, or the one Kelvin keeps.
+  let vLocks = $derived(stored ? {} : dayLocks);
+  let vBusy = $derived(stored ? saving : busy);
+  // A kept programme is Kelvin's own: an offline room's can still be edited.
+  let vOffline = $derived(offline && !stored);
   // Edits nobody sent yet; the week being confirmed for this room is not one of them.
   let unsent = $derived(dirty && !(locked && JSON.stringify(draft) === JSON.stringify(lock!.week)));
 
   // Unsent edits are page-local: leaving the page (tab bar, link, reload) would drop them silently.
   // Moving between the week and a day (`?day=`) stays on the page and keeps them.
   beforeNavigate((nav) => {
-    if (!unsent) return;
+    if (!unsent && !sDirty) return;
     if (nav.from && nav.to && nav.from.url.pathname === nav.to.url.pathname) return;
     if (nav.willUnload) nav.cancel(); // the browser asks with its own dialog
     else if (!confirm(m.program.discard)) nav.cancel();
   });
   // A new version of Kelvin never reloads the page over them either (`#lib/appUpdate.js`).
   $effect(() => {
-    if (unsent) return holdReload();
+    if (unsent || sDirty) return holdReload();
   });
   let shown = $derived(locked ? lock!.week : draft);
   let changes = $derived(draft && baseline ? changedDays(baseline, draft) : []);
+  let vWeek = $derived(stored ? sDraft : shown);
+  let vChanges = $derived(stored ? sChanges : changes);
   let invalid = $derived(draft ? DAYS.some((d) => validateDay(draft![d]) !== null) : true);
   let today = $derived(parisParts(now).weekday);
   let nowMinute = $derived(parisMinuteOfDay(now));
@@ -241,7 +309,12 @@
     rooms.map((r) => ({ value: r.id, label: roomName(r), hint: isOffline(r.id) ? m.program.offline : undefined }))
   );
   // The phone shows one day at a time once a day is opened (`?day=`); desktop shows both.
-  let phoneDay = $derived(!desktop.matches && dayView && !offline);
+  let phoneDay = $derived(!desktop.matches && dayView && !vOffline);
+  let tabOptions = $derived(
+    (['usual', 'holiday'] as const).map((k) => ({ value: k, label: m.holidays.tab[k], hint: k === kind.on ? m.holidays.inForce : undefined }))
+  );
+  // The line under the day in the editor: « Salon », « Salon · Vacances » once the room has two programmes.
+  let editorRoom = $derived(roomId ? (holOn ? m.holidays.roomOf(roomTitle(roomId), m.holidays.tab[shownTab]) : roomTitle(roomId)) : '');
   // The sticky send bar: there is something to send, or a send is on its way.
   let bar = $derived(changes.length > 0 || alsoTargets.length > 0 || busy);
   // The request out (« Envoi en cours… »), then the radiators' answer awaited, said as such: a
@@ -286,7 +359,10 @@
 
   function pickRoom(id: string) {
     if (id === roomId) return;
-    if (unsent && !confirm(m.program.discard)) return;
+    if ((unsent || sDirty) && !confirm(m.program.discard)) return;
+    tab = null;
+    sDraft = null;
+    sBaseline = null;
     roomId = id;
     draft = null;
     baseline = null;
@@ -317,10 +393,22 @@
     setDay(d, segs);
   }
   function setDay(d: Day, segs: Week[Day]) {
+    if (stored) {
+      if (sDraft && !saving) sDraft = { ...sDraft, [d]: segs };
+      return;
+    }
     if (!draft || busy || dayLocks[d]) return;
     draft = { ...draft, [d]: segs };
   }
   function applyCopy(days: Day[]) {
+    if (stored) {
+      const to = days.filter((d) => d !== selected);
+      if (!sDraft || saving || !to.length) return;
+      sDraft = copyDay(sDraft, selected, to);
+      pulse = { days: to, n: (pulse?.n ?? 0) + 1 };
+      announcer.say(m.holidays.copied(to.length));
+      return;
+    }
     if (!draft || busy || dayLocks[selected]) return;
     const to = days.filter((d) => d !== selected && !dayLocks[d]);
     if (!to.length) return;
@@ -383,6 +471,74 @@
     unsentRooms = null;
   }
   const replace = () => !busy && house.online && send(true, unsentRooms);
+
+  /** « Habituel | Vacances »: unsent or unsaved edits of the tab being left are dropped only when the user agrees. */
+  function pickTab(t: ProgramKind) {
+    if (t === shownTab) return;
+    if ((unsent || sDirty) && !confirm(m.program.discard)) return;
+    if (unsent) reload();
+    sDraft = null;
+    sBaseline = null;
+    pulse = null;
+    tab = t;
+  }
+  /** A first holiday programme, from the usual one: weekdays like Saturday. Nothing is saved yet. */
+  function createFromUsual() {
+    if (!stored || sDraft) return;
+    sDraft = holidayFromUsual(fromWeekProgram(source), dayLocks, slotStep);
+    announcer.say(m.holidays.created);
+  }
+  const undoStored = () => !saving && (sDraft = sBaseline);
+  async function saveStored() {
+    if (!roomId || !sDraft || saving || !sDirty || sInvalid) return;
+    const [id, which, week] = [roomId, shownTab, sDraft];
+    saving = true;
+    try {
+      const res = await api.putHolidayProgram(id, which, toWeekProgram(week));
+      if (hp) hp = { ...hp, rooms: { ...hp.rooms, [id]: res.radiators } };
+      if (roomId === id) {
+        sDraft = week;
+        sBaseline = week;
+      }
+      toasts.push(() => m.holidays.saved[which], 'info');
+    } catch (e) {
+      toasts.push(() => errorText(e));
+      // A holiday began or ended meanwhile: this tab is now the radiators' programme. Show what is true.
+      if (e instanceof ApiError && e.code === 'holiday_program_in_force') {
+        sDraft = null;
+        sBaseline = null;
+        tab = null;
+        loadHp();
+      }
+    } finally {
+      saving = false;
+    }
+  }
+  function askRemove(el: HTMLElement) {
+    removeTrigger = el;
+    removing = true;
+    void tick().then(() => removeCancel?.focus()); // the safe choice takes focus
+  }
+  async function removeHoliday() {
+    removing = false;
+    if (!roomId || saving) return;
+    const id = roomId;
+    saving = true;
+    try {
+      const res = await api.deleteHolidayProgram(id);
+      if (hp) hp = { ...hp, rooms: { ...hp.rooms, [id]: res.radiators } };
+      if (roomId === id) {
+        sDraft = null;
+        sBaseline = null;
+        tab = null;
+      }
+      toasts.push(() => m.holidays.removed, 'info');
+    } catch (e) {
+      toasts.push(() => errorText(e));
+    } finally {
+      saving = false;
+    }
+  }
   async function retryEntry(id: string) {
     const entry = sentList.find((e) => e.pendingId === id);
     const np = await retry(id);
@@ -416,13 +572,44 @@
 {/snippet}
 
 {#snippet editor(compact: boolean)}
-  <DayEditor day={selected} segs={shown![selected]} {today} {nowMinute} {compact} {slotStep} room={roomId ? roomTitle(roomId) : ''}
-    edited={changes.includes(selected)} pending={busy} locked={dayLocks[selected] ?? null} locks={dayLocks}
+  <DayEditor day={selected} segs={vWeek![selected]} {today} {nowMinute} {compact} {slotStep} room={editorRoom}
+    edited={vChanges.includes(selected)} pending={vBusy} locked={vLocks[selected] ?? null} locks={vLocks}
     onchange={(segs) => setDay(selected, segs)} onprev={() => step(-1)} onnext={() => step(1)} oncopy={applyCopy}
-    back={compact ? back : undefined} below={compact && !dayLocks[selected] ? phoneTemps : undefined} />
+    copyNote={stored ? m.holidays.copyNote : undefined}
+    back={compact ? back : undefined} below={compact && !vLocks[selected] ? phoneTemps : undefined} />
+{/snippet}
+
+{#snippet removeLink()}
+  {#if holOn && shownTab === 'holiday' && kind.hasHoliday && !sDirty && !unsent && !phoneDay}
+    <button type="button" class="remove" aria-haspopup="dialog" aria-disabled={saving || busy}
+      onclick={(e) => !saving && !busy && askRemove(e.currentTarget)}>{m.holidays.remove}</button>
+  {/if}
+{/snippet}
+
+<!-- The programme Kelvin keeps: the same bar, « Enregistrer » in place of « Envoyer » (nothing goes to a radiator). -->
+{#snippet saveArea()}
+  {#if sDirty || saving}<div class="dock">
+    <div class="sendbar" transition:fly|global={{ y: 8, duration: dur(T.enter), easing: easeOut }}>
+      <div class="bar-main">
+        <div class="bar-text">
+          <span class="count" class:muted={saving}>{saving ? m.holidays.saving : sBaseline ? m.program.daysChanged(sChanges.length) : m.holidays.notSaved}</span>
+        </div>
+        <div class="bar-actions">
+          <button type="button" class="btn btn-sm undo" aria-disabled={saving} onclick={undoStored}>{m.program.undo}</button>
+          <button type="button" class="btn btn-sm btn-primary" aria-disabled={saving || sInvalid} onclick={saveStored}>{m.holidays.save}</button>
+        </div>
+      </div>
+      {#if !saving}<p class="why">{sBaseline ? m.holidays.copyNote : m.holidays.created}</p>{/if}
+    </div>
+  </div>{/if}
 {/snippet}
 
 {#snippet sendArea()}
+  {#if stored}{@render saveArea()}{:else}{@render radiatorSendArea()}{/if}
+  {@render removeLink()}
+{/snippet}
+
+{#snippet radiatorSendArea()}
   {@render statusList()}
   <!-- The conflict notice and the send bar travel together: sticky above the tab bar on a phone. -->
   {#if conflict.length || bar}<div class="dock">
@@ -525,11 +712,11 @@
   </div>
 {:else if !rooms.length}
   <p class="muted">{m.program.noRooms}</p>
-{:else if phoneDay && shown && radiators.length}
+{:else if phoneDay && vWeek && radiators.length}
   <!-- Phone: one day at a time, back to the week. -->
   <div class="dayview">
     {@render editor(true)}
-    {#if dayLocks[selected]}
+    {#if vLocks[selected]}
       <GroupedList label={m.program.roomTemps} level="p" tag="ul" class="temps-grp">
         <ListRow tag="li" label={m.level.comfort} value={fmtTemp(room?.comfort)} />
         <ListRow tag="li" label={m.level.eco} value={fmtTemp(room?.eco)} />
@@ -550,44 +737,81 @@
     <p class="muted">{m.program.noRadiator}</p>
   {:else if shown}
     {#if !desktop.matches}{@render temps(false)}{/if}
-    {#if !offline}
+    {#if holOn}
+      <!-- Two programmes a room: the one the radiators hold (« en cours ») and the one Kelvin keeps for the other season. -->
+      <div class="hol">
+        <Segmented options={tabOptions} value={shownTab} label={m.holidays.tabs} onchange={pickTab} />
+        <p class="hol-line">{stateLine(holidays.view!, kind)}</p>
+      </div>
+    {/if}
+    {#if stored && !vWeek}
+      {#if storedEmpty}
+        <section class="hol-empty" aria-labelledby="hol-empty-title">
+          <span class="glyph" aria-hidden="true"><Icon name="school" size={22} /></span>
+          <div>
+            <h2 id="hol-empty-title">{m.holidays.emptyTitle(roomTitle(roomId!))}</h2>
+            <p>{m.holidays.emptyBody}</p>
+          </div>
+          <button type="button" class="btn btn-primary" onclick={createFromUsual}>{m.holidays.create}</button>
+        </section>
+      {:else}
+        <!-- The kept programme is on its way (the first answer of `/api/holidays/programs`). -->
+        <div class="skeleton cal-sk" aria-hidden="true"></div>
+      {/if}
+    {:else if vWeek}
+    {#if stored}
+      <p class="plan">{m.holidays.kept[shownTab]}</p>
+    {:else if !offline}
       <p class="plan">{room && room.mode !== 'program' && room.mode ? m.program.notRunning(m.mode[room.mode]) : fmtNow(source, now)}</p>
     {/if}
-    {#if offline}
+    {#if vOffline}
       <div class="notice-wrap">
         <Notice title={m.program.offlineTitle(roomTitle(roomId!))} icon="plug-off">{m.program.offlineBody}</Notice>
       </div>
     {/if}
-    {#if mismatch}
+    {#if mismatch && !stored}
       <p class="warn"><Icon name="alert" size={14} /> {m.program.mismatch}</p>
     {/if}
 
-    <div class="grid" class:solo={offline || !desktop.matches}>
+    <div class="grid" class:solo={vOffline || !desktop.matches}>
       <div class="calw" class:compact={!desktop.matches}>
-        <WeekCalendar week={shown} {today} {nowMinute} {slotStep} selected={desktop.matches && !offline ? selected : null} changed={changes}
-          locks={dayLocks} {pulse} pending={busy} interactive={!offline} compact={!desktop.matches} onselect={openDay}
-          onedit={desktop.matches && !offline ? dragDay : undefined} />
+        <WeekCalendar week={vWeek} {today} {nowMinute} {slotStep} selected={desktop.matches && !vOffline ? selected : null} changed={vChanges}
+          locks={vLocks} {pulse} pending={vBusy} interactive={!vOffline} compact={!desktop.matches} onselect={openDay}
+          onedit={desktop.matches && !vOffline ? dragDay : undefined} />
       </div>
-      {#if desktop.matches && !offline}
+      {#if desktop.matches && !vOffline}
         <aside class="side">
           {@render editor(false)}
           {@render sendArea()}
         </aside>
       {/if}
     </div>
-    {#if !desktop.matches && !offline}
+    {#if !desktop.matches && !vOffline}
       <div class="week-notes">
         <p class="note">{m.program.tapDay}</p>
-        {#each lockedList as d (d)}<p class="note" data-lock={d}><Icon name="lock" size={12} />{m.program.dayReason(m.days[d], lockText(d))}</p>{/each}
+        {#if !stored}{#each lockedList as d (d)}<p class="note" data-lock={d}><Icon name="lock" size={12} />{m.program.dayReason(m.days[d], lockText(d))}</p>{/each}{/if}
       </div>
     {/if}
-    {#if !desktop.matches || offline}<div class="foot">{@render sendArea()}</div>{/if}
+    {#if !desktop.matches || vOffline}<div class="foot">{@render sendArea()}</div>{/if}
+    {/if}
   {/if}
 {/if}
 
 {#if house.loaded && roomId}
   <Sheet title={m.program.tempsTitle(roomTitle(roomId))} open={tempsOpen} trigger={tempsTrigger} onclose={() => (tempsOpen = false)} width={420}>
     <div class="temps-sheet"><ProgramTemps roomId={roomId} paused={!house.online || offline} /></div>
+  </Sheet>
+{/if}
+
+{#if house.loaded && roomId && holOn}
+  <Sheet open={removing} title={m.holidays.removeTitle(roomTitle(roomId))} width={400} trigger={removeTrigger} onclose={() => (removing = false)} noClose>
+    <p class="remove-body">{kind.on === 'holiday' ? m.holidays.removeBodyRunning : m.holidays.removeBody}</p>
+    {#snippet footer()}
+      <div class="sheet-actions">
+        <button type="button" class="btn" bind:this={removeCancel} onclick={() => (removing = false)}>{m.common.cancel}</button>
+        <button type="button" class="btn btn-danger" onclick={removeHoliday}>{m.holidays.remove}</button>
+      </div>
+    {/snippet}
   </Sheet>
 {/if}
 
@@ -793,6 +1017,88 @@
     .link:hover {
       color: var(--tx);
     }
+  }
+  /* « Habituel | Vacances » and the calendar's word: one row on desktop, stacked on a phone. */
+  .hol {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    margin: 4px 0 12px;
+    min-width: 0;
+  }
+  .hol-line {
+    flex: 1 1 280px;
+    min-width: 0;
+    margin: 0;
+    font-size: 13px;
+    color: var(--mu);
+  }
+  /* No holiday programme yet: an invitation (Énergie's « Reliez votre compteur Linky » shape). */
+  .hol-empty {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 14px 18px;
+    max-width: 720px;
+    padding: 18px;
+    background: var(--s1);
+    border-radius: var(--r-widget);
+  }
+  .hol-empty .glyph {
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: var(--s2);
+  }
+  .hol-empty h2 {
+    margin: 0 0 4px;
+    font-size: 17px;
+    font-weight: 600;
+  }
+  .hol-empty p {
+    margin: 0;
+    font-size: 14px;
+    color: var(--mu);
+  }
+  .hol-empty .btn {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+  /* A quiet way out under the editor: muted, dotted, bad only on hover. */
+  .remove {
+    justify-self: start;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--mu);
+    font: inherit;
+    font-size: 13px;
+    text-decoration: underline dotted;
+    text-underline-offset: 4px;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .remove[aria-disabled='true'] {
+    opacity: 0.4;
+    cursor: default;
+  }
+  @media (hover: hover) {
+    .remove:not([aria-disabled='true']):hover {
+      color: var(--bad);
+    }
+  }
+  .remove-body {
+    margin: 0;
+  }
+  .sheet-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
   }
   .plan {
     margin: 0 0 14px;
