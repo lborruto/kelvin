@@ -126,6 +126,7 @@
   --ease-sheet: cubic-bezier(0.2, 0.8, 0.2, 1);
   --t-press: 100ms;
   --t-state: 160ms;
+  --t-move: 200ms;
   --t-modal: 180ms;
   --t-exit: 150ms;
   --t-sheet-out: 200ms;
@@ -133,6 +134,7 @@
   --t-morph: 250ms;
   --t-sheet-in: 280ms;
   --t-data: 360ms;
+  --t-focal: 520ms;
   --t-snap: 60ms;
 
   /* The off-peak hatch (45°, ground at 40 %, 1 px every 4 px) laid over an --hc fill. */
@@ -680,6 +682,43 @@ h1[tabindex='-1']:focus {
   }
 }
 
+/* A line drawing itself once (charts): the path carries pathLength="1". */
+@keyframes kv-draw {
+  from {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+  }
+}
+/* A horizontal meter filling from its start. */
+@keyframes kv-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+/* An arrival: rises 8 px while fading in (the CSS twin of `rise` in #lib/motion). */
+@keyframes kv-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+/* Heat at work: the ember of a heating disc breathes. Opacity only, on a pseudo-element; slow and quiet. */
+@keyframes kv-ember {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+
 /* Page changes: the chrome stays still, the page fades out quickly and settles in. */
 ::view-transition-old(root) {
   animation: var(--t-exit) var(--ease-in) both kv-vt-out;
@@ -727,6 +766,10 @@ html:has(.banner-on) {
   }
   .btn:not(:disabled, [aria-disabled='true']):active {
     transform: none;
+  }
+  /* Arrivals keep their fade and lose their travel. */
+  ::view-transition-new(root) {
+    animation-name: kv-fade-in;
   }
 }
 
