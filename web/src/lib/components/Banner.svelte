@@ -11,6 +11,7 @@
 <script lang="ts">
   import type { Status } from '#lib/api/types.js';
   import { m } from '#lib/i18n/index.js';
+  import { dur, T } from '#lib/motion.js';
   import { ROUTES } from '#lib/paths.js';
   import { stamp } from '#lib/provenance.js';
   import Icon from './Icon.svelte';
@@ -33,7 +34,7 @@
   let time = $derived(dataAt != null ? stamp(dataAt, now) : null);
   // Any state but open counts once the stream was lost: a retry ('connecting') never resets the stages.
   let lost = $derived(connection !== 'open' && lostAt != null ? now - lostAt : 0);
-  let state = $derived.by((): { tone: 'neutral' | 'bad'; text: string; icon: 'wifi-off' | 'alert'; retry?: boolean } | null => {
+  let shown = $derived.by((): { tone: 'neutral' | 'bad'; text: string; icon: 'wifi-off' | 'alert'; retry?: boolean } | null => {
     if (offline) return { tone: 'neutral', text: m.banner.offline(time), icon: 'wifi-off' };
     if (lost >= DOWN_MS) return { tone: 'bad', text: m.banner.kelvinDown(Math.floor(lost / 60_000), time), icon: 'alert', retry: true };
     // Nothing ever arrived (Kelvin unreachable at load): no quiet minute, the page would only show skeletons.
@@ -46,16 +47,34 @@
     }
     return null;
   });
+  // Leaving: the words stay while the strip closes over them (an empty strip closing reads as a glitch).
+  type View = NonNullable<typeof shown>;
+  let last = $state<View | null>(null);
+  $effect(() => {
+    const s = shown;
+    if (s) {
+      last = s;
+      return;
+    }
+    const d = dur(T.exit);
+    if (!d) {
+      last = null;
+      return;
+    }
+    const t = setTimeout(() => (last = null), d);
+    return () => clearTimeout(t);
+  });
+  let view = $derived(shown ?? last);
 </script>
 
 <!-- The live region is always mounted (it announces); the strip opens by its grid row, never by a jump. -->
-<div class="wrap" class:banner-on={!!state}>
+<div class="wrap" class:banner-on={!!shown}>
   <div class="clip">
-    <div class="banner {state?.tone ?? ''}" role="status">
-      {#if state}
-        <span class="ic"><Icon name={state.icon} size={16} /></span><span>{state.text}</span>
-        {#if rejected && state.tone === 'bad' && !state.retry}<a href="{ROUTES.login}?reauth=1">{m.banner.signInAgain}</a>{/if}
-        {#if state.retry}<button type="button" class="btn btn-sm retry" onclick={onretry}>{m.common.retry}</button>{/if}
+    <div class="banner {view?.tone ?? ''}" role="status" inert={shown ? undefined : true}>
+      {#if view}
+        <span class="ic"><Icon name={view.icon} size={16} /></span><span>{view.text}</span>
+        {#if rejected && view.tone === 'bad' && !view.retry}<a href="{ROUTES.login}?reauth=1">{m.banner.signInAgain}</a>{/if}
+        {#if view.retry}<button type="button" class="btn btn-sm retry" onclick={onretry}>{m.common.retry}</button>{/if}
       {/if}
     </div>
   </div>
@@ -69,11 +88,12 @@
     z-index: 15;
     display: grid;
     grid-template-rows: 0fr;
-    transition: grid-template-rows var(--t-enter) var(--ease-out);
+    transition: grid-template-rows var(--t-exit) var(--ease-out);
     view-transition-name: banner;
   }
   .wrap.banner-on {
     grid-template-rows: 1fr;
+    transition-duration: var(--t-enter);
   }
   .clip {
     min-height: 0;
@@ -90,6 +110,11 @@
     background: var(--s2);
     border-bottom: 1px solid var(--line);
     font-size: 13.5px;
+    /* Neutral turning bad (3 min without Kelvin) changes tone, it does not blink. */
+    transition:
+      background-color var(--t-morph) ease,
+      color var(--t-morph) ease,
+      border-color var(--t-morph) ease;
   }
   .banner.neutral {
     background: var(--s2);
@@ -128,7 +153,8 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .wrap {
+    .wrap,
+    .banner {
       transition: none;
     }
   }

@@ -5,6 +5,8 @@
      mistyped price is flagged before saving (PriceFields). Enedis' notices (new off-peak hours, a price change)
      sit above. No tariff yet: the editor is the page. -->
 <script lang="ts">
+  import { fade } from 'svelte/transition';
+  import { dur, rise, T } from '#lib/motion.js';
   import { api } from '#lib/api/client.js';
   import type { SettingsView, Slot, Tariff } from '#lib/api/types.js';
   import AlertCallout from '#lib/components/AlertCallout.svelte';
@@ -80,11 +82,11 @@
         <section class="w" aria-labelledby="tariff-title">
           <div class="wh">
             <h2 id="tariff-title">{m.tariff.inForce}</h2>
-            {#if savedShown}<p class="ok" role="status">{m.tariff.saved}</p>{/if}
+            {#if savedShown}<p class="ok" role="status" in:fade={{ duration: dur(T.state) }} out:fade={{ duration: dur(T.exit) }}>{m.tariff.saved}</p>{/if}
           </div>
           <TariffSummary {tariff} {today} {changed} />
           {#if !mode}
-            <div class="actions">
+            <div class="actions" in:fade={{ duration: dur(T.state) }}>
               <button type="button" class="btn btn-primary" onclick={() => open('new')}>{m.tariff.newPrice}</button>
               <button type="button" class="btn" onclick={() => open('fix')}>{m.tariff.fix}</button>
             </div>
@@ -100,7 +102,7 @@
       </div>
     {/if}
     {#if mode}
-      <section class="w form" aria-labelledby="form-title">
+      <section class="w form" aria-labelledby="form-title" in:rise out:fade={{ duration: dur(T.exit) }}>
         <div class="wh">
           <h2 id="form-title">{mode === 'fix' ? m.tariff.fix : m.tariff.newTitle}</h2>
           <span class="aside">{m.tariff.draft}</span>

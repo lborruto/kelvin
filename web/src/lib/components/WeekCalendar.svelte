@@ -8,7 +8,11 @@
   import { DAYS, type Day, type DayLock } from '#lib/api/types.js';
   import { m } from '#lib/i18n/index.js';
   import { comfortMinutes, DEFAULT_STEP, drawSlot, fmtDuration, fromMin, moveSlot, resizeSlot, slotTimes, type Seg, type Week } from '#lib/program.js';
+  import { untrack } from 'svelte';
+  import { fade } from 'svelte/transition';
+  import { dur, easeOut, reducedMotion, T, thumb } from '#lib/motion.js';
   import Icon from './Icon.svelte';
+  import { slotKeys } from './slotKeys.js';
 
   interface Props {
     week: Week;
@@ -30,11 +34,34 @@
     onselect?: (day: Day) => void;
     /** Desktop drag edits; absent, the agenda only selects. */
     onedit?: (day: Day, segs: Seg[]) => void;
+    /** The week's blocks grow in, day after day, when this agenda is first drawn (the caller asks once per visit). */
+    intro?: boolean;
   }
   let {
     week, today, nowMinute, selected = null, changed = [], locks = {}, pulse = null, pending = false, interactive = true,
-    compact = false, slotStep = DEFAULT_STEP, onselect, onedit
+    compact = false, slotStep = DEFAULT_STEP, onselect, onedit, intro = false
   }: Props = $props();
+
+  // First data: the blocks grow once (a class the timer takes away, so a period added later never replays it).
+  let growing = $state(untrack(() => intro));
+  $effect(() => {
+    if (!growing) return;
+    const t = setTimeout(() => (growing = false), 560);
+    return () => clearTimeout(t);
+  });
+  // A block keeps its element from one render to the next (another room, the other programme, a drag): it
+  // travels to its new times; only a period added or removed arrives or leaves.
+  const keysOf = Object.fromEntries(DAYS.map((d) => [d, slotKeys()])) as Record<Day, ReturnType<typeof slotKeys>>;
+  // Nothing arrives with the component itself: only what is added once it is on screen.
+  let ready = false;
+  $effect(() => {
+    const t = setTimeout(() => (ready = true));
+    return () => clearTimeout(t);
+  });
+  function pop(_node: Element, { duration = T.enter as number } = {}) {
+    if (!ready || reducedMotion()) return { duration: 0 };
+    return { duration, easing: easeOut, css: (t: number) => `opacity: ${t}; transform: scale(${0.92 + 0.08 * t})` };
+  }
 
   type Kind = 'move' | 'start' | 'end' | 'new';
   let heads = $state<HTMLButtonElement[]>([]);
@@ -150,19 +177,20 @@
   });
 </script>
 
-<div class="cal" class:compact class:pending class:dragging={!!drag}>
+<div class="cal" class:compact class:pending class:growing class:dragging={!!drag}>
   <div class="axis" aria-hidden="true">
     <span class="hd"></span>
     <span class="hours num" bind:clientHeight={bodyH}>
       {#each hours as h (h)}<span style:top={pct(h * 60)}>{String(h).padStart(2, '0')}{compact ? '' : ':00'}</span>{/each}
     </span>
   </div>
-  <ol class="days" aria-label={m.program.week}>
+  <ol class="days" aria-label={m.program.week} use:thumb={'.col.sel'}>
     {#each DAYS as d, i (d)}
       {@const lock = locks[d] ?? null}
       {@const segs = lock === 'unrecognised' ? [] : week[d]}
+      {@const ids = keysOf[d](segs)}
       {@const pulsing = !!pulse && pulse.days.includes(d)}
-      <li class="col" class:sel={selected === d} class:is-today={d === today} class:locked={!!lock} data-day={d}>
+      <li class="col" class:sel={selected === d} class:is-today={d === today} class:locked={!!lock} data-day={d} style:--i={i}>
         {#snippet head()}
           <span class="dn">{compact ? m.daysLetter[d] : m.daysAbbr[d]}</span>
           {#if changed.includes(d)}<span class="ed">{m.program.edited}</span>{:else if d === today}<span class="dot"></span>{/if}
@@ -184,11 +212,12 @@
             <span class="hatch"></span>
             <span class="why"><Icon name="lock" size={compact ? 13 : 15} />{#if !compact}<span>{m.program.lockedShort[lock]}</span>{/if}</span>
           {/if}
-          {#each segs as s, j (j)}
+          {#each segs as s, j (ids[j])}
             {@const isSel = sel?.day === d && sel.i === j}
             {@const h = px(s)}
-            <span class="blk" class:sel={isSel} class:grab={canEdit(d)} style:top={pct(s.start)} style:height={pct(s.end - s.start)}
-              onpointerdown={(e) => grab(e, d, j, 'move')}>
+            <span class="blk" class:sel={isSel} class:grab={canEdit(d)} class:held={isSel && drag?.kind === 'move' && drag.day === d}
+              style:top={pct(s.start)} style:height={pct(s.end - s.start)}
+              in:pop out:fade={{ duration: dur(T.exit) }} onpointerdown={(e) => grab(e, d, j, 'move')}>
               {#if !compact && h >= 34}<b>{m.level.comfort}</b>{/if}
               {#if !compact && h >= 18}<span class="t num">{fromMin(s.start)}–{fromMin(s.end)}</span>{/if}
               {#if canEdit(d)}
@@ -199,7 +228,7 @@
             </span>
           {/each}
           {#if d === today}<span class="now" style:top={pct(nowMinute)}></span>{/if}
-          {#if bubble && bubble.day === d}<span class="bubble num" style:top={pct(bubble.at)}>{bubble.text}</span>{/if}
+          {#if bubble && bubble.day === d}<span in:fade={{ duration: dur(T.press) }} class="bubble num" style:top={pct(bubble.at)}>{bubble.text}</span>{/if}
         </div>
       </li>
     {/each}
@@ -252,7 +281,30 @@
     min-width: 0;
     border-radius: 10px;
   }
-  .col.sel {
+  /* The selected day: one mark that slides to the day picked (`thumb` measures the column). Until it has been
+     measured, the column itself carries the tint. */
+  .days {
+    position: relative;
+  }
+  .days::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: var(--th-w, 0);
+    height: var(--th-h, 0);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--s2) 55%, transparent);
+    transform: translateX(var(--th-x, 0));
+    pointer-events: none;
+  }
+  .days:global([data-thumb='live'])::before {
+    transition: transform var(--t-move) var(--ease-out);
+  }
+  .days:global([data-thumb='none'])::before {
+    display: none;
+  }
+  .days:not(:global([data-thumb='set']), :global([data-thumb='live'])) .col.sel {
     background: color-mix(in srgb, var(--s2) 55%, transparent);
   }
   .hd {
@@ -397,6 +449,24 @@
     font-size: 11.5px;
     line-height: 1.25;
     white-space: nowrap;
+    /* Another room or the other programme: the blocks travel to their new times; a confirmed send fills them in. */
+    transition:
+      top var(--t-morph) var(--ease-out),
+      height var(--t-morph) var(--ease-out),
+      background-color var(--t-morph) ease,
+      box-shadow var(--t-state) ease;
+  }
+  /* Under the pointer nothing is eased. */
+  .dragging .blk {
+    transition:
+      background-color var(--t-state) ease,
+      box-shadow var(--t-state) ease;
+  }
+  /* First data: each day's blocks grow down from their start, a day after the other (≤ 144 ms of delay). */
+  .growing .blk {
+    transform-origin: 50% 0;
+    animation: kv-grow var(--t-data) var(--ease-out) backwards;
+    animation-delay: calc(var(--i) * 24ms);
   }
   .compact .blk {
     left: 2px;
@@ -424,6 +494,13 @@
     background: var(--heat);
     overflow: visible;
     box-shadow: 0 0 0 2px var(--tx);
+  }
+  /* Held: picked up over the agenda. */
+  .blk.sel.held {
+    z-index: 1;
+    box-shadow:
+      0 0 0 2px var(--tx),
+      0 8px 18px rgba(0, 0, 0, 0.5);
   }
   .locked .blk {
     background: color-mix(in srgb, var(--heat) 45%, var(--s1));
@@ -512,6 +589,18 @@
   @media (prefers-reduced-motion: reduce) {
     .bar {
       animation: none !important;
+    }
+    .days::before {
+      transition: none !important;
+    }
+    .blk {
+      transition:
+        background-color var(--t-morph) ease,
+        box-shadow var(--t-state) ease;
+    }
+    .growing .blk {
+      animation-name: kv-fade-in;
+      animation-delay: 0s;
     }
   }
 </style>

@@ -42,10 +42,33 @@
   .band.labelled {
     padding-top: 16px;
   }
+  /* The day fills from midnight once, when the band is first drawn; the now marker lands after it. */
   .bar {
     position: relative;
     border-radius: 4px;
     background: var(--hp);
+    animation: tb-fill var(--t-data) var(--ease-out) backwards;
+  }
+  @keyframes tb-fill {
+    from {
+      clip-path: inset(-4px 100% -4px 0 round 4px);
+    }
+    to {
+      clip-path: inset(-4px -2px -4px -2px round 4px);
+    }
+  }
+  .now,
+  .nowl {
+    animation: kv-fade-in var(--t-state) ease var(--t-data) backwards;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bar {
+      animation: kv-fade-in var(--t-state) ease backwards;
+    }
+    .now,
+    .nowl {
+      animation: none;
+    }
   }
   .blk {
     position: absolute;

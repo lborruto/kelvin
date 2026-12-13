@@ -87,11 +87,27 @@
   function onpointermove(e: PointerEvent) {
     if (!pinned && e.pointerType === 'mouse') choose(at(e), false);
   }
-  function onpointerdown(e: PointerEvent) {
+  function pin(e: PointerEvent) {
     const i = at(e);
     const same = i != null && L.dots[i]?.p.date === chosenDate && pinned;
     pinned = !same && i != null;
     choose(same ? null : i, true);
+  }
+  // A finger pins on its release, and only when it did not travel: a page scroll that starts on the plot
+  // (`pointercancel`) never opens the day's sheet under the reader. A mouse pins on the press, as before.
+  let touched: { x: number; y: number } | null = null;
+  const byFinger = (e: PointerEvent) => e.pointerType === 'touch' || e.pointerType === 'pen';
+  function onpointerdown(e: PointerEvent) {
+    if (byFinger(e)) touched = { x: e.clientX, y: e.clientY };
+    else pin(e);
+  }
+  function onpointerup(e: PointerEvent) {
+    const t = touched;
+    touched = null;
+    if (t && byFinger(e) && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 10) pin(e);
+  }
+  function onpointercancel() {
+    touched = null;
   }
   function onpointerleave(e: PointerEvent) {
     if (!pinned && e.pointerType === 'mouse') choose(null, false);
@@ -119,7 +135,7 @@
       <text class="unit" x={MARGIN.left - 6} y="2" text-anchor="end" dominant-baseline="hanging"
         >{mode === 'kwh' ? m.weatherCost.unitKwh : m.weatherCost.unitEur}</text>
       {#if L.band}<path class="band" d={L.band} />{/if}
-      {#if L.path}<path class="model" d={L.path} />{/if}
+      {#if L.path}<path class="model" d={L.path} pathLength="1" />{/if}
       {#if tbX != null}
         <line class="tb" x1={tbX} x2={tbX} y1={MARGIN.top} y2={plotBottom} />
         <!-- Right of the rule, or left of it near the right edge: never past the plot (no page scroll). -->
@@ -139,7 +155,7 @@
     </svg>
     <button type="button" class="hit" aria-label={m.weatherCost.browse} aria-describedby="{uid}-hint"
       aria-controls={ins ? `${uid}-inspector` : undefined}
-      {onkeydown} {onpointermove} {onpointerdown} {onpointerleave}></button>
+      {onkeydown} {onpointermove} {onpointerdown} {onpointerup} {onpointercancel} {onpointerleave}></button>
     {#if ins && !sheet && card}
       <ChartInspector {ins} mode="card" id="{uid}-inspector" left={card.left} top={card.top} {pinned} provenance={prov} />
     {/if}
@@ -199,6 +215,20 @@
     fill: none;
     stroke: var(--tx);
     stroke-width: 1.5;
+    animation: kv-draw var(--t-focal) var(--ease-out) both;
+  }
+  /* Data arrival, once: the days fade in under the line drawing itself (dots are keyed by date, so the kWh / €
+     switch and a re-render never replay it). */
+  .dot,
+  .band {
+    animation: kv-fade-in var(--t-data) ease both;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .model,
+    .dot,
+    .band {
+      animation: none;
+    }
   }
   .tb {
     stroke: var(--mu);

@@ -61,9 +61,18 @@
     gap: 4px;
     min-width: 0;
   }
+  /* The bars grow from the baseline once, when they are first drawn (their data has arrived): the whole row as
+     one layer, so 48 half-hours cost one animation. A later value changes in place. */
   .bars {
     display: flex;
     align-items: flex-end;
+    transform-origin: 50% 100%;
+    animation: kv-grow var(--t-data) var(--ease-out) backwards;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bars {
+      animation: kv-fade-in var(--t-state) ease backwards;
+    }
   }
   .col {
     position: relative;

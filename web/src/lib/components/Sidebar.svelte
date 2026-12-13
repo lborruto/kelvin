@@ -8,6 +8,7 @@
   import { page } from '$app/state';
   import { fmtTemp, fmtTempShort, fmtWeekdayTime } from '#lib/format.js';
   import { m } from '#lib/i18n/index.js';
+  import { thumb } from '#lib/motion.js';
   import { ALERT_KEY, NAV_BOTTOM, NAV_ICON, NAV_TOP, sidebarRooms } from '#lib/nav.js';
   import { navAlerts } from '#lib/navAlerts.js';
   import { isActive, ROUTES, roomSheetHref, roomSheetOf } from '#lib/paths.js';
@@ -46,7 +47,9 @@
           class="dot" aria-hidden="true"></span>{/if}</span>{m.nav[l.key]}</a>
 {/snippet}
 
-<nav class="sidebar" aria-label={m.nav.label}>
+<!-- One s2 mark sits under the current page's link and slides to the next (`thumb`, no travel on first paint);
+     a room row whose sheet is open keeps its own ground. -->
+<nav class="sidebar" aria-label={m.nav.label} use:thumb={'.nav[aria-current="page"]'}>
   <div class="brand"><Wordmark /></div>
   {#each NAV_TOP as l (l.href)}{@render link(l)}{/each}
   {#if !onMaison}<div class="rooms" role="group" aria-labelledby="side-rooms">
@@ -132,6 +135,40 @@
   .nav[aria-current] {
     background: var(--s2);
     color: var(--tx);
+  }
+  .nav:active:not([aria-current]) {
+    background: color-mix(in srgb, var(--s2) 75%, transparent);
+    color: var(--tx);
+  }
+  /* The sliding mark of the current page. Until it is placed, the link paints its own ground (above). */
+  .sidebar::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: var(--th-w, 0);
+    height: var(--th-h, 0);
+    border-radius: var(--r-seg);
+    background: var(--s2);
+    transform: translate(var(--th-x, 0), var(--th-y, 0));
+    opacity: 0;
+    pointer-events: none;
+  }
+  .sidebar:global([data-thumb='set'])::before,
+  .sidebar:global([data-thumb='live'])::before {
+    opacity: 1;
+  }
+  .sidebar:global([data-thumb='live'])::before {
+    transition: transform var(--t-move) var(--ease-out);
+  }
+  .sidebar:global([data-thumb='set']) .nav[aria-current='page'],
+  .sidebar:global([data-thumb='live']) .nav[aria-current='page'] {
+    background: transparent;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sidebar:global([data-thumb='live'])::before {
+      transition: none;
+    }
   }
   .ic {
     position: relative;

@@ -49,17 +49,22 @@
     text-align: left;
     touch-action: manipulation;
   }
-  /* Tableau: a 46 × 28 track; off is s3 with a muted knob, on is ink with a ground knob. Never blue. */
+  /* Tableau: a 46 × 28 track; off is an s3 well with a muted knob, on is ink with a ground knob. Never blue.
+     The knob is a raised thing (a lit top edge, an offset soft shadow) that travels 18 px in --t-move and
+     dips under the finger. */
   .track {
     width: 46px;
     height: 28px;
     border-radius: 14px;
     background: var(--s3);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
     position: relative;
-    transition: background-color var(--t-state) ease;
+    transition: background-color var(--t-move) ease;
     flex: none;
   }
   .knob {
+    --kx: 0px;
+    --ks: 1;
     position: absolute;
     top: 3px;
     left: 3px;
@@ -67,17 +72,32 @@
     height: 22px;
     border-radius: 50%;
     background: var(--mu);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.22),
+      0 1px 1px rgba(0, 0, 0, 0.35),
+      0 3px 6px -1px rgba(0, 0, 0, 0.45);
+    transform: translateX(var(--kx)) scale(var(--ks));
     transition:
-      transform var(--t-state) var(--ease-out),
-      background-color var(--t-state) ease;
+      transform var(--t-move) var(--ease-out),
+      background-color var(--t-move) ease;
+  }
+  .toggle:not([aria-disabled='true']):active .knob {
+    --ks: 0.9;
   }
   /* Heat colours only mean heat: "on" is the foreground, not blue. */
   [aria-checked='true'] .track {
     background: var(--tx);
   }
+  [aria-checked='true'] .track {
+    box-shadow: none;
+  }
   [aria-checked='true'] .knob {
-    transform: translateX(18px);
+    --kx: 18px;
     background: var(--bg);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.1),
+      0 1px 1px rgba(0, 0, 0, 0.3),
+      0 3px 6px -1px rgba(0, 0, 0, 0.4);
   }
   /* The pending outline sits 2 px around the track (a 42 × 26 box): the shared dashed → solid mark. */
   .ring {
@@ -101,6 +121,7 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .knob {
+      --ks: 1 !important;
       transition: none;
     }
   }

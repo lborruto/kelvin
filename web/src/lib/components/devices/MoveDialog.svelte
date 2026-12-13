@@ -48,8 +48,8 @@
 <SetupDialog bind:dialog title={m.devices.moveTitle(radiatorName(radiator))} description={m.devices.moveBody}>
   <fieldset>
     <legend class="visually-hidden">{m.devices.moveLegend}</legend>
-    {#each targets as r (r.id)}
-      <label class="choice"><input type="radio" name="move-target" value={r.id} bind:group={choice} /> {roomName(r)}</label>
+    {#each targets as r, i (r.id)}
+      <label class="choice" style:--i={Math.min(i, 5)}><input type="radio" name="move-target" value={r.id} bind:group={choice} /> {roomName(r)}</label>
     {/each}
   </fieldset>
   <div class="row">
@@ -78,9 +78,24 @@
     font-size: 14px;
     cursor: pointer;
     overflow-wrap: anywhere;
+    transition: background-color var(--t-state) ease;
+  }
+  @media (hover: hover) {
+    .choice:hover {
+      background: color-mix(in srgb, var(--s2) 50%, transparent);
+    }
   }
   .choice:has(input:checked) {
     background: var(--s2);
+  }
+  /* The choices settle in just after the dialog (each time it opens: the dialog leaves the render tree when closed). */
+  :global(dialog[open]) .choice {
+    animation: kv-rise var(--t-enter) var(--ease-out) calc(40ms + var(--i, 0) * 28ms) backwards;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :global(dialog[open]) .choice {
+      animation-name: kv-fade-in;
+    }
   }
   .row {
     display: flex;

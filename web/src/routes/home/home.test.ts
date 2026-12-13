@@ -54,6 +54,7 @@ vi.mock('#lib/api/client.js', () => ({
 let navigated: ((nav: { to: { url: URL } | null }) => void) | null = null;
 vi.mock('$app/navigation', () => ({
   goto: vi.fn().mockResolvedValue(undefined),
+  onNavigate: () => {},
   replaceState: vi.fn((url: string) => history.replaceState(null, '', url)),
   afterNavigate: (cb: (nav: { to: { url: URL } | null }) => void) => {
     navigated = cb;
@@ -132,7 +133,7 @@ describe('Réglages overview', () => {
     alerts.summary = { active: 1, highest: 'warn' };
     render(Page);
     const section = document.getElementById('alerts')!;
-    expect(within(section).getByRole('heading', { name: m.alerts.title })).toBeInTheDocument();
+    expect(within(section).getByRole('heading', { name: m.maison.alerts(1) })).toBeInTheDocument();
     expect(within(section).getByText(/pas de nouvelle donnée depuis le 10\/10/)).toBeInTheDocument();
     expect(screen.getByText('1 alerte')).toBeInTheDocument();
   });

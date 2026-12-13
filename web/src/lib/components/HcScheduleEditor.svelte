@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { rise } from '#lib/motion.js';
   import type { Slot } from '#lib/api/types.js';
   import { m } from '#lib/i18n/index.js';
   import { ALL_MONTHS, SUMMER, WINTER } from '#lib/tariff.js';
@@ -33,14 +34,14 @@
   <span>{m.tariff.seasonal}</span>
 </label>
 {#each variants as v, vi (vi)}
-  <div class="variant">
+  <div class="variant" in:rise={{ y: 4 }}>
     {#if seasonal}
       <h4>{m.tariff.season(vi + 1)}</h4>
       <MonthChips bind:months={v.months} label={m.tariff.months} />
     {/if}
     {#each v.slots as slot, i (i)}
       <!-- One line per slot: « [22:00] → [06:00] [Retirer] »; the captions stay for screen readers. -->
-      <div class="slot">
+      <div class="slot" in:rise={{ y: 4 }}>
         <label class="field"><span class="visually-hidden">{m.tariff.slotStart(i + 1)}</span><input type="time" step="600" bind:value={slot.start} /></label>
         <span class="arr" aria-hidden="true">→</span>
         <label class="field"><span class="visually-hidden">{m.tariff.slotEnd(i + 1)}</span><input type="time" step="600" bind:value={slot.end} /></label>

@@ -28,7 +28,7 @@
 </script>
 
 {#snippet inner()}
-  <span class="ti {tone ?? ''}" aria-hidden="true"><Icon name={icon} size={18} /></span>
+  <span class="ti {tone ?? ''}" aria-hidden="true"><span class="aura"></span><Icon name={icon} size={18} /></span>
   <span class="tx"><b>{title}</b>{#if sub}{' '}<span class="sub">{sub}</span>{/if}</span>
 {/snippet}
 
@@ -87,10 +87,45 @@
     border-radius: 50%;
     background: var(--s2);
     color: var(--mu);
+    position: relative;
+    transition:
+      background-color var(--t-focal) var(--ease-out),
+      color var(--t-focal) var(--ease-out);
+  }
+  .ti > :global(svg) {
+    position: relative;
+  }
+  /* Heat at work (the room tile's aura, quieter: no ring): a glow behind the disc that breathes while the tile
+     says something heats now; it fades with the state and stands still under reduced motion. */
+  .aura {
+    position: absolute;
+    inset: -9px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--t-focal) var(--ease-out);
+  }
+  .aura::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--heat) 50%, transparent) 55%, transparent);
   }
   .ti.heat {
     background: var(--heat);
     color: var(--heat-ink);
+  }
+  .ti.heat .aura {
+    opacity: 1;
+  }
+  .ti.heat .aura::before {
+    animation: kv-ember 3.6s ease-in-out infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ti.heat .aura::before {
+      animation: none;
+      opacity: 0.7;
+    }
   }
   .ti.cool {
     color: var(--cool);

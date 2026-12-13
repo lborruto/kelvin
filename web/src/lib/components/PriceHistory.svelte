@@ -3,6 +3,9 @@
      decimals). Past days keep the prices of their own row. The successive off-peak hours follow when the tariff
      has any. -->
 <script lang="ts">
+  import { flip } from 'svelte/animate';
+  import { fade } from 'svelte/transition';
+  import { dur, easeOut, rise, T } from '#lib/motion.js';
   import type { HcVariant, Slot, Tariff, TariffRow } from '#lib/api/types.js';
   import { fmtAmount, fmtDateLong, fmtEurExact, fmtMonthShort } from '#lib/format.js';
   import { m } from '#lib/i18n/index.js';
@@ -20,7 +23,7 @@
 
 <ul class="hist" aria-label={m.tariff.history}>
   {#each rows as p (p.valid_from)}
-    <li>
+    <li in:rise out:fade={{ duration: dur(T.exit) }} animate:flip={{ duration: dur(T.move), easing: easeOut }}>
       <span class="when"><span>{m.tariff.sinceDate(fmtDateLong(p.valid_from))}</span><small
           >{m.tariff.options[p.option]} · {m.tariffSummary.perMonth(fmtEurExact(p.subscription_eur_month))}</small></span>
       <span class="rates mono">{rates(p)}</span>

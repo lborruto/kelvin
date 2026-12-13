@@ -25,7 +25,7 @@
   import { fade } from 'svelte/transition';
   import { m } from '#lib/i18n/index.js';
   import { desktop } from '#lib/media.svelte.js';
-  import { dur, T } from '#lib/motion.js';
+  import { dur, easeOut, reducedMotion, T } from '#lib/motion.js';
   import { portal } from '#lib/portal.js';
   import Sheet from './Sheet.svelte';
   import Icon from './Icon.svelte';
@@ -52,6 +52,13 @@
   let pop = $state<HTMLDivElement>();
   let list = $state<HTMLElement>();
   let pos = $state({ left: -9999, top: 0 });
+  /** The corner it grows from: the trigger's side (above it when flipped). */
+  let origin = $state('top right');
+  /** Arrives from its trigger's corner: a short fade and a scale from 0.96. Opacity only under reduced motion. */
+  function arrive(_node: Element, { duration = T.state } = {}) {
+    if (reducedMotion()) return { duration: 0 };
+    return { duration, easing: easeOut, css: (t: number, u: number) => `opacity: ${t}; transform: scale(${1 - 0.04 * u})` };
+  }
   let mode = $derived<'popover' | 'sheet'>(desktop.matches ? 'popover' : 'sheet');
 
   const buttons = () => [...(list?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])];
@@ -64,6 +71,7 @@
     const left = Math.max(8, Math.min(innerWidth - 8 - w, r.right - w));
     const below = r.bottom + 4;
     const top = below + h > innerHeight - 8 && r.top - 4 - h >= 8 ? r.top - 4 - h : below;
+    origin = `${top < r.top ? 'bottom' : 'top'} ${left + w / 2 < r.left + r.width / 2 ? 'right' : 'left'}`;
     pos = { left, top };
   }
 
@@ -166,7 +174,7 @@
 {#if mode === 'popover'}
   {#if open}
     <div use:portal bind:this={pop} id="{uid}-menu" class="pop" style:left="{pos.left}px" style:top="{pos.top}px"
-      transition:fade|global={{ duration: dur(T.state) }}>
+      style:transform-origin={origin} in:arrive|global out:fade|global={{ duration: dur(T.exit) }}>
       {@render menu()}
     </div>
   {/if}
@@ -222,6 +230,9 @@
   }
   .item:focus {
     background: var(--s2);
+  }
+  .item:not([aria-disabled='true']):active {
+    background: var(--s3);
   }
   .in-sheet .item {
     min-height: 52px;

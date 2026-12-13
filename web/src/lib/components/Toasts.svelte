@@ -66,6 +66,10 @@
     border: 1px solid var(--line);
     font-size: 13px;
     pointer-events: auto;
+    /* It floats over the page: a lit top edge and an offset soft shadow. */
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.05),
+      0 10px 28px -6px rgba(0, 0, 0, 0.65);
   }
   .error {
     border-color: color-mix(in srgb, var(--bad) 60%, var(--line));

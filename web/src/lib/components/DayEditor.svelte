@@ -4,8 +4,10 @@
      (`compact`): the page itself, the day as the h1 under the way back, Ajouter / Copier vers… as list rows.
      A locked day is shown read-only with its reason and what Kelvin does with it: no field, no add, no copy. -->
 <script lang="ts">
-  import type { Snippet } from 'svelte';
-  import type { Day, DayLock } from '#lib/api/types.js';
+  import { untrack, type Snippet } from 'svelte';
+  import { slide } from 'svelte/transition';
+  import { DAYS, type Day, type DayLock } from '#lib/api/types.js';
+  import { dur, easeOut, reducedMotion, T } from '#lib/motion.js';
   import { m } from '#lib/i18n/index.js';
   import {
     addSlot, DEFAULT_STEP, comfortMinutes, fmtDuration, fromMin, removeSlot, resizeSlot, slotTimes, toMin, validateDay, type Seg
@@ -15,6 +17,7 @@
   import Notice from './Notice.svelte';
   import DayBar from './DayBar.svelte';
   import GroupedList from './GroupedList.svelte';
+  import { slotKeys } from './slotKeys.js';
 
   interface Props {
     day: Day;
@@ -52,6 +55,33 @@
   let full = $derived(segs.length >= 3);
   const lockText = (l: DayLock) => (l === 'midnight' ? m.program.lockedMidnight : m.program.lockedUnrecognised);
 
+  // A row keeps its element while its period is edited; one added or removed opens or closes.
+  const keysOf = slotKeys();
+  let ids = $derived(keysOf(segs));
+  // Another day: its name comes in from the side it lies on (the next day from the right, the previous from the left).
+  let lastDay = untrack(() => day);
+  let hint = 0;
+  let dir = $derived.by(() => {
+    const d = hint || Math.sign(DAYS.indexOf(day) - DAYS.indexOf(lastDay)) || 1;
+    lastDay = day;
+    hint = 0;
+    return d;
+  });
+  const prev = () => ((hint = -1), onprev());
+  const next = () => ((hint = 1), onnext());
+  // Nothing arrives with the component itself: only what is added once it is on screen.
+  let ready = false;
+  $effect(() => {
+    const t = setTimeout(() => (ready = true));
+    return () => clearTimeout(t);
+  });
+  function arrive(_node: Element, { from = 1 }: { from?: number } = {}) {
+    if (!ready || reducedMotion()) return { duration: 0 };
+    return { duration: T.move as number, easing: easeOut, css: (t: number, u: number) => `opacity: ${t}; transform: translateX(${from * u * 10}px)` };
+  }
+
+  const open = (node: Element) => slide(node, { duration: ready ? dur(T.enter) : 0, easing: easeOut });
+
   function addFirstFree() {
     if (pending || full) return;
     for (const at of [420, 1080, 720, 0, 60, 180, 300, 540, 840, 960, 1200, 1320]) {
@@ -76,20 +106,20 @@
 </script>
 
 {#snippet stepper()}
-  <button type="button" class="btn btn-icon nav" aria-label={m.program.prevDay} onclick={onprev}><Icon name="chevron-left" size={18} /></button>
+  <button type="button" class="btn btn-icon nav" aria-label={m.program.prevDay} onclick={prev}><Icon name="chevron-left" size={18} /></button>
 {/snippet}
 {#snippet stepperNext()}
-  <button type="button" class="btn btn-icon nav" aria-label={m.program.nextDay} onclick={onnext}><Icon name="chevron" size={18} /></button>
+  <button type="button" class="btn btn-icon nav" aria-label={m.program.nextDay} onclick={next}><Icon name="chevron" size={18} /></button>
 {/snippet}
 
 <section class="editor" class:compact aria-labelledby="{uid}-title">
   {#if compact}
     <div class="top">{@render back?.()}<span class="steps">{@render stepper()}{@render stepperNext()}</span></div>
-    <h1 id="{uid}-title" class="t-page title">{label}</h1>
+    {#key day}<h1 id="{uid}-title" class="t-page title" in:arrive={{ from: dir }}>{label}</h1>{/key}
   {:else}
     <div class="head">
       {@render stepper()}
-      <h2 id="{uid}-title" class="title">{label}</h2>
+      {#key day}<h2 id="{uid}-title" class="title" in:arrive={{ from: dir }}>{label}</h2>{/key}
       {@render stepperNext()}
     </div>
   {/if}
@@ -117,8 +147,8 @@
     {#if compact}<p class="note hint">{m.program.dragHint(slotStep)}</p>{/if}
     {#if segs.length}
       <GroupedList label={m.program.slotsHead(segs.length)} level="p" tag="ul" class="slots">
-        {#each segs as s, i (i)}
-          <li class="li">
+        {#each segs as s, i (ids[i])}
+          <li class="li" in:open out:slide={{ duration: dur(T.exit) }}>
             <span class="sw" aria-hidden="true"></span>
             <span class="lab" aria-hidden="true">{compact ? i + 1 : m.program.slot(i + 1)}</span>
             <input type="time" step={slotStep * 60} readonly={pending} aria-disabled={pending} aria-label={m.program.slotStart(label, i + 1)}
@@ -258,7 +288,8 @@
      (--w-time; they may shrink a little on the narrowest phones) and the remove disc (36, 44 px hit). */
   .editor :global(.slots > .li) {
     display: grid;
-    grid-template-columns: 10px minmax(0, 1fr) minmax(0, 5rem) 14px minmax(0, 5rem) var(--ctl-h);
+    /* « Plage 1 » is never cut: in a narrow editor the time fields give way first (down to « 22:00 » itself). */
+    grid-template-columns: 10px minmax(max-content, 1fr) minmax(3.4rem, 5rem) 14px minmax(3.4rem, 5rem) var(--ctl-h);
     gap: 8px;
     font-size: 14px;
   }

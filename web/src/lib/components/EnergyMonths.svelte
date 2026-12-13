@@ -70,7 +70,21 @@
       grid-template-rows: repeat(var(--rows, 6), auto);
     }
   }
+  /* Given a tall cell (Année beside the Résumé column, `class="column"`): one column of twelve even rows fills it;
+     two columns of six left half the panel empty. */
+  .months.column {
+    display: flex;
+    flex-direction: column;
+  }
+  .months.column ul {
+    flex: 1;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-auto-flow: row;
+    grid-auto-rows: minmax(44px, 1fr);
+  }
   li {
+    display: grid;
     border-top: 1px solid var(--line);
     min-width: 0;
   }

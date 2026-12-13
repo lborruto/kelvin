@@ -4,6 +4,7 @@
      (a Fig: per day, limit, reset) and the Enedis consent. « Modifier la connexion » holds LinkyPanel's form in a
      grouped row of its own, open when Linky is not connected. The J+1 note closes the page. -->
 <script lang="ts">
+  import { rise } from '#lib/motion.js';
   import { api } from '#lib/api/client.js';
   import type { LinkyStatus } from '#lib/api/types.js';
   import Disclosure from '#lib/components/Disclosure.svelte';
@@ -94,7 +95,7 @@
     <section class="grp modify">
       <Disclosure title={m.linky.modify} heading="h2" bind:open={modifying}>
         <!-- Only while open: the form's PDL field holds the full number. -->
-        {#if modifying}<div class="form"><LinkyPanel {status} meta={!status.configured} onsaved={saved} /></div>{/if}
+        {#if modifying}<div class="form" in:rise={{ y: 4 }}><LinkyPanel {status} meta={!status.configured} onsaved={saved} /></div>{/if}
       </Disclosure>
     </section>
     <p class="note">{m.linky.dayAfter}</p>

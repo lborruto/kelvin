@@ -28,6 +28,9 @@
     fill: none;
     stroke: var(--mu);
     stroke-width: 1.25;
+    transition:
+      stroke var(--t-state) ease,
+      fill var(--t-state) ease;
   }
   .late circle {
     stroke-dasharray: 2 1.6;

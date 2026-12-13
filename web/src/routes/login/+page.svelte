@@ -16,7 +16,7 @@
   import { errorText, LOCALE_NAMES, LOCALE_SHORT, LOCALES, locale, m, setLocale } from '#lib/i18n/index.js';
   import { dur, easeOut, T } from '#lib/motion.js';
   import { tick } from 'svelte';
-  import { slide } from 'svelte/transition';
+  import { fade, slide } from 'svelte/transition';
   import { auth } from '#lib/stores/auth.svelte.js';
 
   let email = $state('');
@@ -181,7 +181,7 @@
         </button>
       </div>
     </div>
-    {#if error}<p class="error" id="login-error" role="alert"><Icon name="alert" size={16} /><span>{error()}</span></p>{/if}
+    {#if error}<p class="error" id="login-error" role="alert" in:fade={{ duration: dur(T.state) }}><Icon name="alert" size={16} /><span>{error()}</span></p>{/if}
     <!-- aria-disabled while busy: the focused button keeps focus through the round trip. -->
     <button type="submit" class="btn btn-primary btn-lg" aria-disabled={busy || !ready}>{busy ? m.login.busy : m.login.submit}</button>
 
@@ -260,6 +260,10 @@
     font-size: 13.5px;
     line-height: 20px;
     white-space: nowrap;
+  }
+  /* The line takes the skeleton's place without a blink. */
+  p.line {
+    animation: kv-fade-in var(--t-state) ease;
   }
   .sk {
     display: block;
@@ -355,6 +359,23 @@
     color: var(--mu);
     cursor: pointer;
     touch-action: manipulation;
+    transition:
+      color var(--t-state) ease,
+      background-color var(--t-state) ease,
+      transform var(--t-press) ease;
+  }
+  @media (hover: hover) {
+    .reveal:hover {
+      color: var(--tx);
+    }
+  }
+  .reveal:active {
+    transform: scale(0.94);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .reveal:active {
+      transform: none;
+    }
   }
   .reveal::before {
     content: '';

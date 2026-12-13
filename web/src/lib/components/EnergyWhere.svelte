@@ -308,6 +308,7 @@
     height: 100%;
     transform-origin: left;
     transition: transform var(--t-data) var(--ease-out);
+    animation: kv-fill var(--t-data) var(--ease-out) both;
   }
   .cost {
     font-size: 12px;
@@ -524,6 +525,10 @@
     .bar span,
     .chev {
       transition: none;
+    }
+    .meter span,
+    .bar span {
+      animation: none;
     }
   }
 </style>

@@ -32,15 +32,19 @@
     /** The day's published outdoor hours (epoch ms, °C; empty while they load): the readout's « Dehors » and the
      *  hourly line on its own °C axis. Null without a weather place (no field, no line, no legend key). */
     outdoor?: OutdoorPoint[] | null;
+    /** Inside a flex column taller than the chart: the plot takes the spare height (never less than `height`). */
+    fill?: boolean;
   }
   let {
     intervals, label, split = true, kva = null, samples = null, room = null, index = $bindable(null), idle = null, height = 140,
-    outdoor = null
+    outdoor = null, fill = false
   }: Props = $props();
 
   let width = $state(0);
   let W = $derived(width > 0 ? width : 600);
-  let H = $derived(height);
+  /** The plot's flex box when it fills (zero basis, `height` as its floor: the drawn chart never feeds it back). */
+  let slot = $state(0);
+  let H = $derived(fill ? Math.max(height, slot) : height);
   let BASE = $derived(H - 1);
   /** The line is drawn (a place, and the owner did not hide it): its °C gutter is held from the first frame. */
   let lineOn = $derived(outdoor != null && outdoorLine.on);
@@ -156,7 +160,7 @@
       </div>
     {/each}
   </dl>
-  <div class="plot" bind:clientWidth={width}>
+  <div class="plot" class:fill style:--h="{height}px" bind:clientWidth={width} bind:clientHeight={slot}>
     <svg viewBox="0 0 {W} {H}" width={W} height={H} role="img" aria-label={lineSentence ? `${label}. ${lineSentence}` : label}>
       {#each yTicks as t (t)}
         <line class="grid" x1={PAD.left} x2={W - PAD.right} y1={y(t)} y2={y(t)} />
@@ -173,7 +177,7 @@
         {@const top = y(p.wh)}
         {@const f = split && p.offpeak != null ? p.offpeak : null}
         {@const cut = f != null ? top + (BASE - top) * (1 - f) : BASE}
-        <g style:--i={i}>
+        <g class="hh" style:--p={intervals.length > 1 ? i / (intervals.length - 1) : 0}>
           {#if f == null}
             <rect class="all" x={x(i)} width={x.bandwidth()} y={top} height={Math.max(0, BASE - top)} style:fill={SERIES.home} rx="1" />
           {:else}
@@ -194,13 +198,13 @@
       {#if tPaths.solid || tPaths.dots.length}
         <!-- The outdoor hours above the bars on a subtle halo; the radiators' step line comes after, its knockout cutting it. -->
         <g class="temp" aria-hidden="true">
-          {#if tPaths.solid}<path class="t-halo" d={tPaths.solid} /><path class="t-line" d={tPaths.solid} />{/if}
-          {#each tPaths.dots as p (p.x)}<circle class="t-dot-halo" cx={p.x} cy={p.y} r="4" /><circle class="t-dot" cx={p.x} cy={p.y} r="2.5" />{/each}
+          {#if tPaths.solid}<path class="t-halo" d={tPaths.solid} /><path class="t-line" d={tPaths.solid} pathLength="1" />{/if}
+          {#each tPaths.dots as p, i (i)}<circle class="t-dot-halo" cx={p.x} cy={p.y} r="4" /><circle class="t-dot" cx={p.x} cy={p.y} r="2.5" />{/each}
         </g>
       {/if}
       {#if radPath}
         <path class="rad-knock" d={radPath} />
-        <path class="rad" d={radPath} style:stroke={SERIES.radiators} />
+        <path class="rad" d={radPath} pathLength="1" style:stroke={SERIES.radiators} />
       {/if}
       {#if current && index != null}
         <line class="cross" x1={centers[index]} x2={centers[index]} y1="0" y2={H} />
@@ -332,19 +336,45 @@
     position: relative;
     min-width: 0;
   }
+  .plot.fill {
+    flex: 1 1 0;
+    min-height: var(--h);
+  }
   svg {
     display: block;
     max-width: 100%;
   }
-  g {
+  /* Data arrival, once per day (the chart is mounted anew for another day): the half-hours grow from the baseline,
+     swept left to right over 160 ms, then the lines draw over them. 520 ms in all (--t-focal). */
+  .hh {
     transform-box: fill-box;
     transform-origin: bottom;
     animation: kv-grow var(--t-data) var(--ease-out) both;
-    animation-delay: min(calc(var(--i) * 4ms), 180ms);
+    animation-delay: calc(var(--p, 0) * 160ms);
+  }
+  .rad,
+  .t-line {
+    animation: kv-draw var(--t-data) var(--ease-out) 160ms both;
+  }
+  .rad-knock,
+  .t-halo,
+  .t-dot,
+  .t-dot-halo,
+  .kva {
+    animation: kv-fade-in var(--t-state) ease 360ms both;
   }
   @media (prefers-reduced-motion: reduce) {
-    g {
+    .hh {
       animation: kv-fade-in var(--t-exit) linear both;
+    }
+    .rad,
+    .t-line,
+    .rad-knock,
+    .t-halo,
+    .t-dot,
+    .t-dot-halo,
+    .kva {
+      animation: none;
     }
   }
   /* The crosshair and the lines are drawn, never animated: they follow the pointer. */
@@ -374,16 +404,8 @@
   .unit.t {
     fill: var(--outdoor);
   }
-  /* Not a bar: no growth from the baseline, a fade like the radiators' marks. */
   .temp {
     pointer-events: none;
-    transform: none;
-    animation: kv-fade-in var(--t-state) ease both;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .temp {
-      animation: none;
-    }
   }
   .t-halo {
     fill: none;

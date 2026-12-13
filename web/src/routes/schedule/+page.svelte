@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
   import { roomName } from '#lib/setup.js';
-  import { fly, slide } from 'svelte/transition';
+  import { fade, fly, slide } from 'svelte/transition';
   import { beforeNavigate, goto } from '$app/navigation';
   import { page } from '$app/state';
   import { DAYS, type Day, type HolidayPrograms, type Pending, type ProgramKind } from '#lib/api/types.js';
@@ -22,7 +22,7 @@
   import WeekCalendar from '#lib/components/WeekCalendar.svelte';
   import { fmtTemp } from '#lib/format.js';
   import { desktop } from '#lib/media.svelte.js';
-  import { dur, easeOut, T } from '#lib/motion.js';
+  import { dur, easeOut, rise, T } from '#lib/motion.js';
   import { holidayFromUsual, roomKind, stateLine, storedWeek } from '#lib/holidays.js';
   import { errorText, m, pendingError } from '#lib/i18n/index.js';
   import { ROUTES } from '#lib/paths.js';
@@ -84,6 +84,13 @@
   let howOpen = $state(false);
   let alsoOpen = $state(false);
   let alsoTrigger = $state<HTMLButtonElement>();
+  // The agenda's blocks grow in once per visit, the first time it is drawn (never on a later re-render).
+  let calIntro = true;
+  const introOnce = () => {
+    const first = calIntro;
+    calIntro = false;
+    return first;
+  };
 
   $effect(() => {
     const t = setInterval(() => (now = Date.now()), 60_000);
@@ -364,9 +371,14 @@
     sDraft = null;
     sBaseline = null;
     roomId = id;
-    draft = null;
-    baseline = null;
-    base = {};
+    // The new room's week at once (what the loading effect would set a moment later), so the agenda and the
+    // editor stay in place and their blocks travel to the new times. A week being confirmed for that room is
+    // shown from its lock, as before.
+    const rs = programRadiators(id);
+    const held = !!lock && lock.roomId === id;
+    draft = held ? null : fromWeekProgram(rs[0]?.program ?? {});
+    baseline = draft;
+    base = held ? {} : baseOf(rs);
     conflict = [];
     unsentRooms = null;
     alsoRooms = [];
@@ -477,8 +489,11 @@
     if (t === shownTab) return;
     if ((unsent || sDirty) && !confirm(m.program.discard)) return;
     if (unsent) reload();
-    sDraft = null;
-    sBaseline = null;
+    // The kept programme at once when it is known (the effect above would set it a moment later): the agenda
+    // stays in place and its blocks travel.
+    const kept = t !== kind.on && holOn && hp && roomId ? storedWeek(hp.rooms[roomId], radiatorIds, t) : null;
+    sDraft = kept;
+    sBaseline = kept;
     pulse = null;
     tab = t;
   }
@@ -589,7 +604,7 @@
 <!-- The programme Kelvin keeps: the same bar, « Enregistrer » in place of « Envoyer » (nothing goes to a radiator). -->
 {#snippet saveArea()}
   {#if sDirty || saving}<div class="dock">
-    <div class="sendbar" transition:fly|global={{ y: 8, duration: dur(T.enter), easing: easeOut }}>
+    <div class="sendbar" in:fly|global={{ y: 10, duration: dur(T.enter), easing: easeOut }} out:fade|global={{ duration: dur(T.exit) }}>
       <div class="bar-main">
         <div class="bar-text">
           <span class="count" class:muted={saving}>{saving ? m.holidays.saving : sBaseline ? m.program.daysChanged(sChanges.length) : m.holidays.notSaved}</span>
@@ -624,7 +639,7 @@
   {/if}
   <!-- Unsent edits keep Annuler and Envoyer in reach, above the tab bar on a phone. -->
   {#if bar}
-    <div class="sendbar" transition:fly|global={{ y: 8, duration: dur(T.enter), easing: easeOut }}>
+    <div class="sendbar" in:fly|global={{ y: 10, duration: dur(T.enter), easing: easeOut }} out:fade|global={{ duration: dur(T.exit) }}>
       <div class="bar-main">
         <div class="bar-text">
           <span class="count" class:muted={busy}>{barText}</span>
@@ -776,11 +791,11 @@
     <div class="grid" class:solo={vOffline || !desktop.matches}>
       <div class="calw" class:compact={!desktop.matches}>
         <WeekCalendar week={vWeek} {today} {nowMinute} {slotStep} selected={desktop.matches && !vOffline ? selected : null} changed={vChanges}
-          locks={vLocks} {pulse} pending={vBusy} interactive={!vOffline} compact={!desktop.matches} onselect={openDay}
+          locks={vLocks} {pulse} pending={vBusy} interactive={!vOffline} compact={!desktop.matches} onselect={openDay} intro={introOnce()}
           onedit={desktop.matches && !vOffline ? dragDay : undefined} />
       </div>
       {#if desktop.matches && !vOffline}
-        <aside class="side">
+        <aside class="side" in:rise>
           {@render editor(false)}
           {@render sendArea()}
         </aside>
@@ -1129,8 +1144,9 @@
     border-radius: var(--r-widget);
     min-width: 0;
   }
+  /* The « 24 » sits astride the agenda's last line: the card keeps room for its lower half. */
   .calw.compact {
-    padding: 8px 8px 4px;
+    padding: 8px 8px 12px;
     border-radius: var(--r-tile);
   }
   .side {

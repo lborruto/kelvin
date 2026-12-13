@@ -56,8 +56,8 @@
     <p class="note">{m.roomsEnergy.empty}</p>
   {:else}
     <ul class="rooms">
-      {#each list as r (r.id)}
-        <li>
+      {#each list as r, i (r.id)}
+        <li style:--i={i}>
           <div class="line">
             <span class="n">{r.name}{#if r.partial}<span class="mark">{' '}{m.energyUi.partialShort}</span>{/if}</span>
             <span class="num"><b>{fmtKwhExact(r.shown.kwh)}</b>{#if r.est}<span class="est">{m.roomsEnergy.est}</span>{/if}{#if tariff}<span class="eur">{' · '}{fmtEurExact(r.eur)}</span>{/if}</span>
@@ -182,6 +182,9 @@
     height: 100%;
     transform-origin: left;
     transition: transform var(--t-data) var(--ease-out);
+    /* Arrival, once per list: the meter fills from its start, rows a beat apart; a later period moves it (transition). */
+    animation: kv-fill var(--t-data) var(--ease-out) both;
+    animation-delay: min(calc(var(--i, 0) * 40ms), 160ms);
   }
   .pct {
     width: 52px;
@@ -192,6 +195,7 @@
   @media (prefers-reduced-motion: reduce) {
     .bar span {
       transition: none;
+      animation: none;
     }
   }
 </style>

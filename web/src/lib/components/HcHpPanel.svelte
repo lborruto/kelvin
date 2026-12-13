@@ -44,14 +44,15 @@
     </p>
     {#if lens?.hc_share != null}
       {@const f = Math.min(1, Math.max(0, lens.hc_share))}
+      {@const arc = Math.max(0, C * f - (f < 1 ? 2 : 0))}
       <!-- The split as a ring (Tableau « Heures creuses / pleines »): heures pleines (dark blue) all round, heures creuses
            (light blue, hatched) from 12 o'clock. Decorative: the sentence above and the hidden line say it. -->
       <div class="ring">
       <svg class="donut" viewBox="0 0 116 116" width="116" height="116" aria-hidden="true">
         <circle cx="58" cy="58" r="44" fill="none" stroke={SERIES.hp} stroke-width="18" />
         {#if f > 0}
-          <circle cx="58" cy="58" r="44" fill="none" stroke={SERIES.hc} stroke-width="18" stroke-dasharray="{Math.max(0, C * f - (f < 1 ? 2 : 0))} {C}" transform="rotate(-90 58 58)" />
-          <circle cx="58" cy="58" r="44" fill="none" stroke="url(#hc-hatch)" stroke-width="18" stroke-dasharray="{Math.max(0, C * f - (f < 1 ? 2 : 0))} {C}" transform="rotate(-90 58 58)" />
+          <circle class="arc" cx="58" cy="58" r="44" fill="none" stroke={SERIES.hc} stroke-width="18" stroke-dasharray="{arc} {C}" style:--arc={arc} transform="rotate(-90 58 58)" />
+          <circle class="arc" cx="58" cy="58" r="44" fill="none" stroke="url(#hc-hatch)" stroke-width="18" stroke-dasharray="{arc} {C}" style:--arc={arc} transform="rotate(-90 58 58)" />
         {/if}
       </svg>
       {#if words}
@@ -106,6 +107,12 @@
     margin: 0;
     font-size: 13px;
   }
+  /* Beside taller widgets the card is stretched: the ring sits in the middle of the room it is given and « Détails »
+     on the bottom edge, level with its neighbours', instead of a void under the content. */
+  .panel {
+    display: flex;
+    flex-direction: column;
+  }
   .panel :global(.disclosure.more) {
     margin-top: 8px;
     border-top: 1px solid var(--line);
@@ -115,11 +122,32 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 10px 18px;
-    margin-top: 10px;
+    margin-block: auto;
+    padding-top: 10px;
   }
   .donut {
     display: block;
     flex: none;
+  }
+  /* Arrival, once: the off-peak arc sweeps from 12 o'clock to its share; another period moves it there. */
+  .arc {
+    animation: sweep var(--t-focal) var(--ease-out) both;
+    transition: stroke-dasharray var(--t-data) var(--ease-out);
+  }
+  @keyframes sweep {
+    from {
+      stroke-dashoffset: calc(var(--arc) * 1px);
+      opacity: 0.4;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .arc {
+      animation: kv-fade-in var(--t-exit) linear both;
+      transition: none;
+    }
   }
   .rw {
     display: grid;

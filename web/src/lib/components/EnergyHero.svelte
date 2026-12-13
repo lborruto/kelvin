@@ -18,6 +18,7 @@
   import Fig from './Fig.svelte';
   import Icon from './Icon.svelte';
   import SplitBar from './SplitBar.svelte';
+  import Tick from './Tick.svelte';
 
   interface Props {
     /** The period's report (`main`). */
@@ -43,6 +44,8 @@
   // € when a tariff priced the period, else Linky kWh, else (no Linky) radiator kWh.
   let kind = $derived<'eur' | 'kwh' | 'rad'>(report.tariff && p.eur != null ? 'eur' : report.linky ? 'kwh' : 'rad');
   let figure = $derived(kind === 'eur' ? fmtEurHero(p.eur) : kind === 'kwh' ? fmtKwhHero(p.kwh) : fmtKwhHero(p.radiators?.kwh));
+  /** The figure as a number: another period's figure rolls in from the side it moved to (`Tick`). */
+  let amount = $derived(kind === 'eur' ? p.eur : kind === 'kwh' ? p.kwh : (p.radiators?.kwh ?? null));
   let split = $derived(p.kwh != null && p.hc_kwh != null && p.hp_kwh != null);
   // L1 at the total's decimals: the parts add up to the kWh shown on the range line.
   let parts = $derived(p.kwh != null ? fmtKwhParts(p.kwh, split ? [p.hc_kwh, p.hp_kwh] : []) : null);
@@ -165,7 +168,7 @@
     {:else}
       <div class="figline">
         <Fig value={figure} label={figLabel} {title} rows={ins.rows} empty={ins.empty} {notes} provenance={prov} class="hero-fig">
-          <span class="big num">{figure}</span>{#if kind === 'eur'}<span class="tag" aria-hidden="true">{m.fiche.est}</span>{/if}
+          <span class="big num"><Tick text={figure} value={amount} /></span>{#if kind === 'eur'}<span class="tag" aria-hidden="true">{m.fiche.est}</span>{/if}
         </Fig>
       </div>
       {#if noData}
@@ -201,7 +204,7 @@
         <li>
           <a href="#{k.id}" onclick={(e) => goToSection(e, k.id, onreveal)} aria-label={m.energyUi.keyName(k.label, k.sub ? `${k.value} ${k.sub}` : k.value)}>
             <span class="klabel">{k.label}</span>
-            <span class="kval"><span class="num v">{k.value}</span>{#if k.sub}<span class="ksub">{k.sub}</span>{/if}</span>
+            <span class="kval"><span class="num v"><Tick text={k.value} /></span>{#if k.sub}<span class="ksub">{k.sub}</span>{/if}</span>
             <span class="chev" aria-hidden="true"><Icon name="chevron" size={16} /></span>
           </a>
         </li>
@@ -234,12 +237,14 @@
     gap: 8px;
     text-decoration: none;
   }
-  .hero :global(.fig.hero-fig .big) {
+  /* The dotted underline is on the figure's own text (Tick's cell is an atomic inline: a decoration on .big would
+     not reach it). */
+  .hero :global(.fig.hero-fig .big .t) {
     text-decoration: underline dotted var(--fa) 1px;
     text-underline-offset: 6px;
   }
   @media (hover: hover) {
-    .hero :global(.fig.hero-fig:hover .big) {
+    .hero :global(.fig.hero-fig:hover .big .t) {
       text-decoration-color: var(--mu);
     }
   }

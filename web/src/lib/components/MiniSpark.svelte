@@ -51,7 +51,8 @@
   <svg class="spark" viewBox="0 0 {W} {height}" preserveAspectRatio="none">
     {#each bands as b, i (i)}<rect x={x(b.from)} y="2" width={Math.max(0, x(b.to) - x(b.from))} height={height - 4} class="band" />{/each}
     {#if setpoint?.length}<path d={path([...setpoint, { t: end, v: setpoint[setpoint.length - 1].v }], true)} class="sp" vector-effect="non-scaling-stroke" />{/if}
-    <path d={line} class="t" vector-effect="non-scaling-stroke" />
+    <!-- Drawn once, when the day's readings arrive (the key flips with the first point, never after). -->
+    {#key line !== ''}<path d={line} class="t" class:drawn={line !== ''} vector-effect="non-scaling-stroke" />{/key}
     <line x1={x(now)} x2={x(now)} y1="2" y2={height - 2} class="now" vector-effect="non-scaling-stroke" />
   </svg>
   {#if last}<span class="dot" style:left="{(x(last.t) / W) * 100}%" style:top="{y(last.v!)}px"></span>{/if}
@@ -89,6 +90,30 @@
     stroke-width: 2;
     stroke-linejoin: round;
     stroke-linecap: round;
+  }
+  /* The line draws itself from midnight to now: a wipe (the stroke is non-scaling, so a dash offset would not
+     follow the stretched box). Reduced motion: it fades in. */
+  .t.drawn {
+    animation: ms-draw var(--t-focal) var(--ease-out) backwards;
+  }
+  @keyframes ms-draw {
+    from {
+      clip-path: inset(-4px 100% -4px -4px);
+    }
+    to {
+      clip-path: inset(-4px -4px -4px -4px);
+    }
+  }
+  .dot {
+    animation: kv-fade-in var(--t-state) ease var(--t-data) backwards;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .t.drawn {
+      animation: kv-fade-in var(--t-state) ease backwards;
+    }
+    .dot {
+      animation: none;
+    }
   }
   .now {
     stroke: var(--tx);

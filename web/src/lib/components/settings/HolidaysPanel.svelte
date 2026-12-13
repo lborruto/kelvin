@@ -6,6 +6,7 @@
      Right after a zone is first set the calendar is still being fetched: the list holds its place until the SSE
      `holidays` event (or a short retry) brings it. It reports the header's state line through `onstate`. -->
 <script lang="ts">
+  import { rise } from '#lib/motion.js';
   import { untrack } from 'svelte';
   import { api } from '#lib/api/client.js';
   import type { HolidaySettings } from '#lib/api/types.js';
@@ -143,7 +144,7 @@
   </section>
 
   {#if zone}
-    <section>
+    <section in:rise>
       {#if periods.length}
         <GroupedList label={m.holidays.upcoming} level="h2" tag="ul">
           {#each periods as p (p.start)}
@@ -171,9 +172,9 @@
       </p>
     </section>
 
-    <GroupedList>
+    <div in:rise={{ delay: 28 }}><GroupedList>
       <ListRow href={ROUTES.schedule} icon="cal" label={m.holidays.edit} />
-    </GroupedList>
+    </GroupedList></div>
   {/if}
 {/if}
 
@@ -240,10 +241,11 @@
     font-size: 14px;
     color: var(--mu);
   }
+  /* The ring stays beside the first line of its words; the link sits under them. */
   .src {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
     gap: 0 7px;
     margin: 8px 16px 0;
     font-size: 12px;
@@ -254,6 +256,8 @@
     overflow-wrap: anywhere;
   }
   .src a {
+    grid-column: 2;
+    justify-self: start;
     display: inline-block;
     padding-block: 12px;
     color: var(--tx);

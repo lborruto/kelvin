@@ -3,6 +3,7 @@
      state, or a SourceLine-like snippet) that holds its height from the first paint; actions on the right. -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { onNavigate } from '$app/navigation';
   import { m } from '#lib/i18n/index.js';
   import { ROUTES } from '#lib/paths.js';
   import Icon from '../Icon.svelte';
@@ -22,16 +23,28 @@
     bare?: boolean;
   }
   let { title, back = false, state = null, stateLine, actions, vt, bare = false }: Props = $props();
+
+  // A page that leaves may stay in the DOM for a moment (a child's exit transition holds it), next to the page
+  // that arrives: two elements would then carry the same view-transition-name and the browser would drop the whole
+  // page transition. Once the DOM has changed, the one that is leaving gives its name up.
+  let named: HTMLElement | undefined;
+  onNavigate((nav) => {
+    if (nav.from?.url.pathname === nav.to?.url.pathname) return;
+    return () => {
+      named?.style.setProperty('view-transition-name', 'none');
+    };
+  });
+
 </script>
 
 <header class="sh">
   {#if back}<a class="back" href={ROUTES.home}><Icon name="chevron-left" size={18} />{m.nav.home}</a>{/if}
   <div class="row">
-    <h1 class="t-page" style:view-transition-name={vt}>{title}</h1>
+    <h1 bind:this={named} class="t-page" style:view-transition-name={vt}>{title}</h1>
     {#if actions}<div class="actions">{@render actions()}</div>{/if}
   </div>
   {#if stateLine}<div class="state">{@render stateLine()}</div>
-  {:else if !bare}<p class="state">{#if state !== null}{state}{:else}<span class="skeleton sk-line" aria-hidden="true"></span>{/if}</p>{/if}
+  {:else if !bare}<p class="state">{#if state !== null}<span class="in">{state}</span>{:else}<span class="skeleton sk-line" aria-hidden="true"></span>{/if}</p>{/if}
 </header>
 
 <style>
@@ -96,6 +109,11 @@
   }
   p.state {
     display: block;
+  }
+  /* The state takes the skeleton's place with a quiet fade (opacity only: the line never moves). */
+  .in,
+  .state > :global(:not(.skeleton)) {
+    animation: kv-fade-in var(--t-enter) var(--ease-out) backwards;
   }
   .state .skeleton {
     display: inline-block;

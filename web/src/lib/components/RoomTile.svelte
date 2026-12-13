@@ -6,12 +6,13 @@
      while the room heats. Variants: `off` (no stepper: `note` « La pièce ne chauffe pas. »), `absence` (cool,
      no stepper), `readonly` (no control, the chip), `offline` (the calm full-width variant: plug, faint name,
      « Hors ligne depuis 04:07 », the hint; never red, no temperature). The screen composes the status words
-     (`roomStatus`) and the control (`primarySetpoint` + Stepper); the tile only lays them out. The reading dips
-     and returns (400 ms) when `dipKey` changes. -->
+     (`roomStatus`) and the control (`primarySetpoint` + Stepper); the tile only lays them out. The reading rolls
+     to its new value (`Tick`), never on first render. Heat lives: while the room heats, the disc carries an aura
+     (a soft glow that breathes and one ring that leaves it), fading in and out with the state; nothing else loops. -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { fmtTempShort } from '#lib/format.js';
-  import { flash } from '#lib/motion.js';
+  import Tick from './Tick.svelte';
   import type { Tone } from '#lib/status.js';
   import Icon, { type IconName } from './Icon.svelte';
 
@@ -43,12 +44,11 @@
     spark?: Snippet;
     /** A PendingTag (sending, confirmed, failed with Réessayer), above the link. */
     tag?: Snippet;
-    dipKey?: unknown;
     class?: string;
   }
   let {
     name, href, ariaLabel, reading, lead = '', tone = 'tx', rest = '', pending = false, heating = false, glyph,
-    variant = 'normal', layout = 'tile', note, hint, chip, control, spark, tag, dipKey, class: cls = ''
+    variant = 'normal', layout = 'tile', note, hint, chip, control, spark, tag, class: cls = ''
   }: Props = $props();
   let icon = $derived<IconName>(glyph ?? (variant === 'off' ? 'power' : variant === 'absence' ? 'away' : variant === 'offline' ? 'plug-off' : 'flame'));
   let disc = $derived(heating && variant === 'normal' ? 'heat' : variant === 'absence' ? 'cool' : '');
@@ -66,9 +66,9 @@
 {:else}
   <article class="rt {layout} {variant} {cls}">
     <div class="top">
-      <span class="ti {disc}" aria-hidden="true"><Icon name={icon} size={layout === 'widget' ? 18 : 17} /></span>
+      <span class="ti {disc}" aria-hidden="true"><span class="aura"></span><Icon name={icon} size={layout === 'widget' ? 18 : 17} /></span>
       {#if layout === 'widget'}<a class="cover n" {href} aria-label={ariaLabel}>{name}</a>{/if}
-      {#key dipKey}<span class="t num" class:t-widget={layout === 'widget'} in:flash aria-hidden="true">{fmtTempShort(reading)}</span>{/key}
+      <span class="t num" class:t-widget={layout === 'widget'} aria-hidden="true"><Tick text={fmtTempShort(reading)} value={reading} /></span>
     </div>
     <div class="mid">
       {#if layout === 'tile'}<a class="cover n" {href} aria-label={ariaLabel}>{name}</a>{/if}
@@ -149,6 +149,68 @@
     border-radius: 50%;
     background: var(--s2);
     color: var(--mu);
+    position: relative;
+    transition:
+      background-color var(--t-focal) var(--ease-out),
+      color var(--t-focal) var(--ease-out);
+  }
+  .ti > :global(svg) {
+    position: relative;
+  }
+  /* Heat at work (the room sheet's aura in small): a glow behind the disc that breathes and one ring leaving it.
+     Opacity and scale only, on pseudo-elements; the wrapper fades with the state. Never on a room that is not
+     heating; under reduced motion a still glow remains. */
+  .aura {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--t-focal) var(--ease-out);
+  }
+  .aura::before,
+  .aura::after {
+    content: '';
+    position: absolute;
+    border-radius: 50%;
+  }
+  .aura::before {
+    inset: -10px;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--heat) 55%, transparent) 55%, transparent);
+  }
+  .aura::after {
+    inset: 0;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--heat) 70%, transparent);
+    opacity: 0;
+  }
+  .ti.heat .aura {
+    opacity: 1;
+  }
+  .ti.heat .aura::before {
+    animation: kv-ember 3.6s ease-in-out infinite;
+  }
+  .ti.heat .aura::after {
+    animation: rt-ring 3.6s var(--ease-out) infinite;
+  }
+  @keyframes rt-ring {
+    0% {
+      opacity: 0.7;
+      transform: scale(1);
+    }
+    70%,
+    100% {
+      opacity: 0;
+      transform: scale(1.55);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ti.heat .aura::before {
+      animation: none;
+      opacity: 0.7;
+    }
+    .ti.heat .aura::after {
+      animation: none;
+    }
   }
   .widget .ti {
     width: 40px;
@@ -207,6 +269,9 @@
   .s.pending {
     text-decoration: underline dashed var(--mu);
     text-underline-offset: 3px;
+  }
+  .lead {
+    transition: color var(--t-focal) var(--ease-out);
   }
   .lead.warm {
     color: var(--heat);

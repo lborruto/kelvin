@@ -61,7 +61,7 @@
   {#if boost}
     <button type="button" class="mode" aria-expanded={boostOn ? undefined : boostOpen} aria-pressed={boostOn ? true : undefined}
       aria-controls={boostControls} aria-disabled={dim} onclick={() => !dim && onboost?.()}>
-      <span class="disc" class:heat={boostOn}><Icon name="flame" size={24} /></span>
+      <span class="disc" class:heat={boostOn}><span class="aura"></span><Icon name="flame" size={24} /></span>
       <span class="lab">{m.kit.boostShort}</span>
     </button>
   {/if}
@@ -109,23 +109,57 @@
     border-radius: 50%;
     background: var(--s2);
     color: var(--tx);
+    box-shadow: 0 0 0 0 rgba(0, 0, 0, 0);
     transition:
-      background-color var(--t-state) ease,
-      color var(--t-state) ease,
+      background-color var(--t-move) var(--ease-out),
+      color var(--t-move) var(--ease-out),
+      box-shadow var(--t-move) var(--ease-out),
       transform var(--t-press) ease;
     --edge-rest: transparent;
   }
+  .disc > :global(svg:not(.edge)) {
+    position: relative;
+  }
+  /* The selected mode is raised: the ink disc lifts off the sheet (an offset shadow, never a halo). */
   .disc.on {
     background: var(--tx);
     color: var(--bg);
+    box-shadow: 0 8px 18px -8px rgba(0, 0, 0, 0.8);
     --edge-rest: transparent;
   }
   .disc.heat {
     background: var(--heat);
     color: var(--heat-ink);
   }
+  /* A chauffe temporaire running is heat at work: the disc's glow breathes (the room tile's aura). */
+  .aura {
+    position: absolute;
+    inset: -10px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--t-focal) var(--ease-out);
+  }
+  .aura::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--heat) 50%, transparent) 60%, transparent);
+  }
+  .disc.heat .aura {
+    opacity: 1;
+  }
+  .disc.heat .aura::before {
+    animation: kv-ember 3.6s ease-in-out infinite;
+  }
   .mode:active:not([aria-disabled='true']) .disc {
-    transform: scale(0.95);
+    transform: scale(0.94);
+  }
+  .mode:active:not([aria-disabled='true']) .disc.on {
+    box-shadow: 0 2px 6px -4px rgba(0, 0, 0, 0.8);
+  }
+  .lab {
+    transition: color var(--t-move) var(--ease-out);
   }
   @media (hover: hover) {
     .mode:not([aria-disabled='true']):hover .disc:not(.on, .heat) {
@@ -142,6 +176,17 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* A 320 px phone gives each mode ~66 px: the names stay whole (« Chauffe temp. », « Programme ») in a smaller
+     size, centred on their disc, instead of ending in an ellipsis. */
+  @media (max-width: 359px) {
+    .mode {
+      font-size: 11px;
+    }
+    .lab {
+      max-width: none;
+      overflow: visible;
+    }
+  }
   .mode:focus-visible {
     outline: none;
   }
@@ -152,6 +197,10 @@
   @media (prefers-reduced-motion: reduce) {
     .mode:active:not([aria-disabled='true']) .disc {
       transform: none;
+    }
+    .disc.heat .aura::before {
+      animation: none;
+      opacity: 0.7;
     }
   }
 </style>

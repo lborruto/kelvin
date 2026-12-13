@@ -454,6 +454,51 @@
       margin-top: 18px;
     }
   }
+  /* The first frame after the skeletons: the rooms, then the energy column and the day arrive a few tens of ms
+     apart (transform and opacity only: the layout is final from the first frame, CLS). These nodes mount once, with
+     the first data; what the server pushes later changes in place and never replays this. */
+  .tiles > :global(.keep > *),
+  .rooms > :global(section),
+  .offcol,
+  .energy,
+  .phone-energy,
+  .wide,
+  .maison > :global(section.tp) {
+    animation: kv-rise var(--t-enter) var(--ease-out) backwards;
+  }
+  .tiles > :global(.keep:nth-child(2) > *),
+  .rooms > :global(section:nth-child(2)) {
+    animation-delay: 28ms;
+  }
+  .tiles > :global(.keep:nth-child(3) > *),
+  .rooms > :global(section:nth-child(3)) {
+    animation-delay: 56ms;
+  }
+  .tiles > :global(.keep:nth-child(n + 4) > *),
+  .rooms > :global(section:nth-child(n + 4)),
+  .offcol {
+    animation-delay: 84ms;
+  }
+  .energy,
+  .phone-energy {
+    animation-delay: 112ms;
+  }
+  .wide,
+  .maison > :global(section.tp) {
+    animation-delay: 140ms;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tiles > :global(.keep > *),
+    .rooms > :global(section),
+    .offcol,
+    .energy,
+    .phone-energy,
+    .wide,
+    .maison > :global(section.tp) {
+      animation-name: kv-fade-in;
+      animation-delay: 0s;
+    }
+  }
   /* A narrower desktop: the energy column goes under the rooms. */
   @container (max-width: 1100px) {
     .board {

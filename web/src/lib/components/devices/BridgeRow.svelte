@@ -71,11 +71,12 @@
     flex: none;
     color: var(--mu);
   }
+  /* The name and the state share a narrow row: both may wrap, neither is squeezed to a column of letters. */
   .who {
     display: grid;
-    flex: 1;
+    flex: 1 1 auto;
     gap: 1px;
-    min-width: 0;
+    min-width: 4.5rem;
   }
   .name {
     font-size: 15px;
@@ -86,7 +87,9 @@
     color: var(--mu);
   }
   .state {
-    flex: none;
+    flex: 0 1 auto;
+    min-width: 0;
+    text-align: right;
     font-size: 14px;
     color: var(--mu);
   }
