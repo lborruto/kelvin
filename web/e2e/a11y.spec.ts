@@ -26,6 +26,7 @@ const ROUTES = [
   '/home/linky',
   '/home/sources',
   '/home/weather',
+  '/home/holidays',
   '/home/account',
   '/home/devices',
   '/no-such-page'

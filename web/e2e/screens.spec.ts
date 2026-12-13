@@ -13,7 +13,7 @@ test.skip(!process.env.SCREENS, 'set SCREENS=1 to capture finish-review screensh
 const outDir = process.env.SCREENS_DIR ?? 'test-results/screens';
 
 const PATHS = ['/', '/rooms/p-salon', '/rooms/p-ch2', '/schedule', '/energy', '/home', '/home/devices', '/home/tariff', '/home/linky'];
-PATHS.push('/home/sources', '/home/weather', '/home/account', '/login', '/no-such-page');
+PATHS.push('/home/sources', '/home/weather', '/home/holidays', '/home/account', '/login', '/no-such-page');
 // Plan 15: « Météo et coût » (390 px phone and 1440 px desktop projects).
 PATHS.push('/energy#weather-cost');
 // The room sheet over the page the user is on (the sidebar's « Pièces » rows).

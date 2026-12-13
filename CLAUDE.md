@@ -224,7 +224,7 @@ depends on.
   third-party text (a gateway's message) goes through `errors.scrub` before any API body, SSE
   or log.
 - **Paths:** URL paths are English (`/schedule`, `/energy`, `/home`, `/home/devices`,
-  `/home/tariff`, `/home/linky`, `/home/sources`, `/home/weather`, `/home/account`; anchors `#away`, `#tariff`, `#linky`,
+  `/home/tariff`, `/home/linky`, `/home/sources`, `/home/weather`, `/home/holidays`, `/home/account`; anchors `#away`, `#tariff`, `#linky`,
   `#quality`, `#curve`, `#alerts`, `#sessions`, `#mcp`; the room sheet's `?sheet=<id>` on any page, `roomSheetHref`;
   `/rooms/[id]` redirects to `/?sheet=[id]`) and come from `web/src/lib/paths.ts`. Maison's old
   section anchors land on their sub-page (`homeAnchor`: `/home#tariff` → `/home/tariff`, `#sessions` →

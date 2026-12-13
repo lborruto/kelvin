@@ -330,7 +330,7 @@ modal dialog it was opened from (the room sheet, over whichever page), never beh
 - **Notice** (`.notice`): neutral (s2 60 %, hairline, muted glyph) or bad (tint and edge); 14/600 title, 13 px
   muted body; `role="status"` by default.
 - **Segmented:** s2 track radius 10, 32 px segments radius 8, the checked one s3 + shadow + 600 (arrows select:
-  the Command Keyboard Rule). **Toggle:** 46 × 28, off s3 with a muted knob, on ink. **Fiche:** `--pop` card,
+  the Command Keyboard Rule); `variant="chips"` with `wrap` lets the pills take further lines (the school zones). **Toggle:** 46 × 28, off s3 with a muted knob, on ink. **Fiche:** `--pop` card,
   radius 16, 300 px, the pop shadow (sheet on a phone). **Menu:** `--pop` popover radius 14, 6 px padding, 44 px
   rows; phone action sheet. **`.chip`**, **`.pill`**, **`.areah`**, **`.note`**, **`.faint`**, **`.heat`**,
   **`.cool`** utilities.
@@ -355,7 +355,10 @@ tableau stays mounted (links keep scroll and focus: `data-sveltekit-noscroll`, `
   or « tout éteint »; the range only on the phone), the month's € (kWh without a tariff; absent without Linky),
   Réseau (the next signal: EcoWatt orange/red today or tomorrow, else tomorrow's Tempo colour when Tempo is in
   force, else « Rien à signaler »), Absence (« Partir… » opens the sheet; while one runs, « jusqu’à dim. 18:00 »
-  in cool). **Dehors** (Plan 14) **last in the row**, only with a weather place: the current hour's outdoor °C,
+  in cool). **Vacances** (school holidays) comes after Dehors, last of all, only while a holiday runs and at least
+  one radiator follows its holiday programme: « Vacances · programme vacances jusqu’au 3 janv. », a link to Programme,
+  glyph `school`, never orange (a programme is not heating); it comes and goes with the SSE `holidays` event, and
+  from the end of the one-line row it moves no other chip. **Dehors** (Plan 14) **last of the standing chips**, only with a weather place: the current hour's outdoor °C,
   « — » with its reason before the first reading (« premier relevé en cours », « Open-Meteo injoignable, nouvel
   essai à 15:22 »); its Fiche « Température extérieure »: Maintenant, Ressenti, Humidité, Minimum, Maximum (« prévu
   vers 17:00 » when later than now), then Provenance (the model, the fetch time, « publié ») and the Open-Meteo
@@ -500,6 +503,29 @@ The week as an agenda, the day as a form; nothing is sent before « Envoyer ».
   in danger) sits above the bar; on a phone both ride a dock sticky above the tab bar. « Aussi pour… » picks rooms as ink
   pills in a sheet. The send logic (base + 409, stop at the first 409 and resend only the rooms not written, locked days
   kept, offline rooms read-only) is unchanged.
+- **Habituel | Vacances** (only with a school zone, Réglages › Vacances scolaires; without one the page is exactly
+  as above): under the temperatures, a `Segmented` track « Habituel | Vacances » for the selected room, the
+  programme its radiators hold tagged « en cours » (a muted hint, part of the radio's name), and beside it (under
+  it on a phone) one 13 px muted line from the calendar: « Prochaines vacances : Noël, du 19 déc. au 3 janv. Le
+  programme vacances s’appliquera tout seul. » | « Vacances de Noël jusqu’au dim. 3 janv. Le programme habituel
+  reviendra tout seul le lun. 4 janv. » (and its variants: no holiday programme for this room, the swap on its way,
+  no calendar yet; `stateLine` in `#lib/holidays.ts`). Both come from the snapshot's `holidays`, so they are in the
+  first frame. The tab **in force** is the page above, untouched (radiators, locked days, base and 409, « Aussi
+  pour… », « Envoyer »). The **other** tab edits the programme Kelvin keeps (`GET /api/holidays/programs`, a
+  calendar-sized skeleton until it answers): the same WeekCalendar, DayEditor, DayBar and CopyDays, with no locked
+  day, no base, no « Aussi pour… », editable even when the room is offline; the plan line reads « Kelvin garde ce
+  programme et le mettra sur les radiateurs aux prochaines vacances. » (« … le remettra … à la reprise. » for the
+  usual one during a holiday), the editor's room line « Salon · Vacances », and the same bar says « 2 jours
+  modifiés » with « Annuler » and a primary **« Enregistrer »** (never « Envoyer »: nothing goes to a radiator; the
+  note and the copy sheet say « Rien n’est enregistré avant « Enregistrer ». »). No holiday programme yet: an
+  invitation card (Énergie's Linky invitation: s1, 52 px s2 glyph disc `school`, h2 17/600, 14 px muted text) with
+  the primary « Créer à partir du programme habituel », which fills the editor (Monday to Friday take Saturday's
+  periods; `holidayFromUsual`) and saves nothing until « Enregistrer » (« Programme vacances pas encore
+  enregistré »). With a holiday programme and no unsaved edit, a quiet dotted « Supprimer le programme vacances »
+  under the editor opens a confirmation Sheet (Annuler focused, the action `btn-danger`). Leaving a tab or a room
+  with unsent or unsaved edits asks first. A 409 `holiday_program_in_force` (a holiday began or ended meanwhile)
+  toasts its sentence, drops the draft, returns to the programme in force and reads the server again. A room whose
+  radiators differ follows its first radiator.
 
 ### Énergie (`/energy`)
 - **Tableau board:** header « Énergie » (`--fs-title`), the views Segmented (340 px), PeriodNav and « Exporter » on one row from 1280 px, two rows from 1024 px (title and « Exporter », then the views and PeriodNav; « Exporter »'s place held so nothing moves when it arrives) (phone: title + « ⋯ », Segmented full width, PeriodNav), then the context row (Linky SourceLine, Tempo chips only under Tempo, EcoWatt). The board is one grid answering to its own width: one column below 900 px of content, then `1fr 1fr 330px` (16 px gaps); every cell is a widget (`--s1`, radius 22, 18 × 20 padding; main titles 15/600 ink, small widget labels 12.5/600 muted). **Mois:** Consommation (span 2, 300 px bars, the period kWh beside the title, legend right) · Résumé; then Heures creuses / pleines (ring + matched HC/HP kWh) or, Tempo in force, « Jours Tempo » (the six rows, « Un jour Tempo va de 06:00 à 06:00. », dots under the day bars, unknown colours dashed) · « Courbe du … » (`CurveMini`: the Courbe's day as mini bars, its `readDay` kWh and €, « par demi-heure › » opens the full Courbe) · « Où part l’énergie » (`WhereTop`: heating share and the top three rooms from `roomEnergy`, « Tout voir › » to `#energy-where`). **Jour / Semaine:** the Courbe (span 2 × 2 rows, 320 px chart) · Résumé · the bars (« Les 7 jours jusqu’au 12/10 » in Jour); then Puissance · Heures creuses / pleines (or Tempo) · Où part. **Année:** month bars (span 2; the running month dashed to its full-month projection, « Octobre 2026 en pointillés : le mois complet estimé (≈ 193,93 €). ») · Résumé; « Mois par mois » (`EnergyMonths`, span 2: each bar's own inspection kWh and €, « au 15/10 » on the running month, a row opens the month) · Heures creuses / pleines. Année also carries the Où part widget beside the months. Jour and Semaine add « Température et chauffe » as its own full-width widget under the board. Then, full width: Analyse (Comparaisons, Projection; plus Heures creuses / pleines under Tempo) and Qualité des données. **Nothing twice:** in Mois the full Courbe (scrubber, readout, notes) opens in a `Sheet` (desktop modal 920, phone bottom sheet) from « par demi-heure › » or a day bar's drill, and Année has no Courbe; the full « Où part l’énergie » (`#energy-where`: every room, its radiators and lifetime counters, the footnotes) is collapsed `hidden="until-found"` until « Tout voir › », the Chauffage key figure or find-in-page reveals it (in-page links go through `#lib/sections` `goToSection`: the section opens, then the page scrolls to it; never SvelteKit's same-hash jump), with « Replier la liste » to fold it again; arriving with `#energy-where`, `#offpeak`, `#projection` or `#curve` in the URL (the room sheet's « Énergie de la pièce », Maison's month-end estimate) opens that section once the first report is drawn, then scrolls to it; without Linky it is shown open (the rooms are the evidence). One export: the header menu (« Exporter » / « ⋯ »), no closing ghost button. On a phone the Résumé comes first, then the same widgets in one column. The Résumé adds « énergie 92,39 € · abonnement 7,26 € » (matched to the total at its own decimals: whole euros from 1 000 €) under its range; without Linky « ≈ 30,42 € est. · énergie seule » for the radiators. Mois on a 1 440 px desktop is under 1 800 px with every disclosure closed. No figure is computed by the board: every number is the report's, through `#lib/format` and `#lib/inspector`.
@@ -591,6 +617,22 @@ GroupedList (Lieu, Coordonnées, Altitude « 173 m · commune | saisie | non fou
 aujourd’hui « 31 sur 400 », Dernier relevé), « Changer de lieu » and « Supprimer » (danger; a Sheet « Supprimer le
 lieu et l’historique météo ? » with Annuler focused). The attribution block (Open-Meteo, Météo-France, Copernicus,
 GeoNames, with links) is always there. Sources gets an « Open-Meteo » row (« Désactivée » when off).
+
+#### Vacances scolaires (`/home/holidays`, `settings/HolidaysPanel`)
+The overview card « Vacances scolaires » (glyph `school`, after Météo): the zone or « Désactivées », and one muted
+line « Vacances de Noël, du 19 déc. au 3 janv. » (« … jusqu’au dim. 3 janv. » while it runs). The page: the header's
+state (« Zone A · prochaines vacances le sam. 19 déc. » | « Zone A · Vacances de Noël en cours » | « Désactivées »),
+one sentence on what it does, then « Zone scolaire »: an s1 card with `Segmented variant="chips" wrap` (« Aucune »
+first, then the zones the backend lists, their names as data) over three 13 px muted lines naming the académies of
+zones A, B and C. Choosing saves at once (an info toast; « Aucune » turns it off). With a zone, « Prochaines
+vacances »: a grouped list of 64 px rows, the name 15/600 (the calendar's own, French in both languages) over « du
+sam. 19 déc. au dim. 3 janv. » (first to LAST holiday day, the day before school resumes; the year only on a
+holiday that begins in a later year), an ink « en cours » chip on the one running. While the first calendar is on
+its way the list holds five skeleton rows (the SSE `holidays` event, or a short retry, brings it). Under it the
+source line: Freshness, « Calendrier scolaire officiel · data.education.gouv.fr · Licence Ouverte · relevé 05:40 »
+and the link « Voir le jeu de données »; a calendar from elsewhere (the simulator) is named as it is, with no
+« officiel », licence or link. Last, a row « Régler le programme vacances » to Programme. Sources gets a
+« Calendrier scolaire » row (« Désactivé » without a zone; late after a day and a half, the calendar being read once a day).
 
 #### Réglages header (`settings/SettingsHeader`)
 A sub-page starts with « ‹ Réglages » (15 px muted, 44 px hit), then the h1 (`.t-page`) and one 15 px muted line
