@@ -7,6 +7,7 @@ import { grid } from '#lib/stores/grid.svelte.js';
 import { house } from '#lib/stores/house.svelte.js';
 import { toasts } from '#lib/stores/toasts.svelte.js';
 import { dashboardEnergy } from '#lib/stores/dashboardEnergy.svelte.js';
+import { holidays } from '#lib/stores/holidays.svelte.js';
 import { weather } from '#lib/stores/weather.svelte.js';
 import { VIEW } from '#lib/weather.fixture.js';
 import { FORECAST, HIDDEN, forecastView } from '#lib/weatherModel.fixture.js';
@@ -93,6 +94,7 @@ beforeEach(() => {
   alerts.reset();
   grid.reset();
   weather.reset();
+  holidays.reset();
   house.reset();
   house.connection = 'open';
 });
@@ -466,6 +468,32 @@ describe('Maison: the outdoor temperature (Plan 14)', () => {
     expect(within(card).getByText('publié')).toBeInTheDocument();
     expect(within(card).getByText(/9,8.*prévu vers 15:00/)).toBeInTheDocument();
     expect(within(card).getByRole('link', { name: /Open-Meteo/ })).toHaveAttribute('href', 'https://open-meteo.com/');
+  });
+
+  it('school holidays: a « Vacances » chip, last of all and never orange, only while a holiday programme runs; it leads to Programme', async () => {
+    media.desktop.matches = true;
+    standard();
+    weather.apply(VIEW);
+    const noel = { name: 'Vacances de Noël', start: '2026-12-19', end: '2027-01-04' };
+    holidays.apply({ enabled: true, current: null, next: noel, switched: [], programmed: ['a'] });
+    render(Tableau);
+    await settle();
+    const chips = screen.getAllByRole('group', { name: 'Résumés' })[0];
+    expect(within(chips).queryByText('Vacances')).toBeNull(); // a zone alone shows nothing
+    holidays.apply({ enabled: true, current: noel, next: null, switched: [], programmed: ['a'] });
+    flushSync();
+    expect(within(chips).queryByText('Vacances')).toBeNull(); // a holiday, but no radiator follows a holiday programme
+    holidays.apply({ enabled: true, current: noel, next: null, switched: ['a'], programmed: ['a'] });
+    flushSync();
+    const chip = within(chips).getByRole('link', { name: /^Vacances\s+programme vacances jusqu’au 3 janv\.$/ });
+    expect(chip).toHaveAttribute('href', '/schedule');
+    expect(chip).not.toHaveClass('heat');
+    const pills = [...chips.querySelectorAll('.cat')];
+    expect(pills.indexOf(chip)).toBe(pills.length - 1);
+    expect(pills.at(-2)).toHaveTextContent('Dehors');
+    holidays.apply({ enabled: true, current: null, next: null, switched: [], programmed: ['a'] });
+    flushSync();
+    expect(within(chips).queryByText('Vacances')).toBeNull();
   });
 
   it('hides the chip without weather (no empty widget) and keeps four skeleton chips', async () => {

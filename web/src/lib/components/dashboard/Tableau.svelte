@@ -1,5 +1,5 @@
 <!-- Maison, the dashboard at « / » (Tableau spec §4, fixed layout). Desktop: the title with the date and the house
-     actions, the summary chips (Climat, the month, Réseau, Absence, then Dehors with a weather place), the alerts / « Tout est éteint » / absence
+     actions, the summary chips (Climat, the month, Réseau, Absence, then Dehors with a weather place and Vacances while a holiday programme runs), the alerts / « Tout est éteint » / absence
      widgets, then one column per room that answers (rows of two), the offline rooms' column, the « Énergie et
      réseau » column (month, Maintenant, Demain, Hier) and « Programme d’aujourd’hui » under the rooms. Phone: one
      column with two-column room tiles. Skeletons at the final shapes until the house, the alerts and the energy
@@ -36,6 +36,8 @@
   import { house } from '#lib/stores/house.svelte.js';
   import { weather } from '#lib/stores/weather.svelte.js';
   import { chipValue, weatherFiche } from '#lib/weather.js';
+  import { chipValue as holidayChip } from '#lib/holidays.js';
+  import { holidays } from '#lib/stores/holidays.svelte.js';
   import { dashboardEnergy as energy } from '#lib/stores/dashboardEnergy.svelte.js';
   import { addParisDays, parisMidnight } from '#lib/time.js';
   import { toasts } from '#lib/stores/toasts.svelte.js';
@@ -156,6 +158,7 @@
   });
 
   let away = $derived(house.away);
+  let holidayValue = $derived(holidayChip(holidays.view));
   let awayUntil = $derived(away?.ends_at != null ? m.maison.awayUntil(fmtWeekdayTime(away.ends_at * 1000)) : m.maison.awayUntilReturn);
 </script>
 
@@ -170,6 +173,10 @@
          reading (« — » → « 4,2 °C ») and a place saved elsewhere arrive over the SSE after the first frame, and a
          late chip moves no other chip from the end of the row (CLS, DESIGN « Maison »). -->
     {#if weather.view}<SummaryChip icon="weather" label={m.weather.chip} value={chipValue(weather.view)} fiche={weatherFiche(weather.view, now)} />{/if}
+    <!-- School holidays: only while a holiday runs and a radiator follows its holiday programme. After « Dehors », last
+         of all: it comes and goes with the SSE `holidays` event (a holiday beginning at midnight, the swap confirmed a
+         minute later), and from the end of the row it moves no other chip. Never heat: it is a programme, not heating. -->
+    {#if holidayValue}<SummaryChip icon="school" label={m.holidays.chip} value={holidayValue} href={ROUTES.schedule} />{/if}
   </div>
 {/snippet}
 
@@ -208,7 +215,7 @@
 
   {#if !ready}
     <div class="sk" aria-hidden="true">
-      <div class="sk-chips">{#each weather.on ? [180, 120, 200, 120, 120] : [180, 120, 200, 120] as w, i (i)}<Skeleton h={46} w={w} shape="pill" />{/each}</div>
+      <div class="sk-chips">{#each [180, 120, 200, 120, ...(weather.on ? [120] : []), ...(holidayValue ? [250] : [])] as w, i (i)}<Skeleton h={46} w={w} shape="pill" />{/each}</div>
       {#if desktop.matches}
         <div class="board">
           <div class="left">
