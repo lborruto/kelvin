@@ -3,6 +3,19 @@
 What changes from one release to the next, in plain words. Versions follow
 [Semantic Versioning](https://semver.org/); the image for each one is tagged with its number.
 
+## 0.5.0
+
+- **School holidays.** In Réglages › Vacances scolaires, choose your school zone (A, B, C, Corse…)
+  and Kelvin shows the coming holidays, from the official school calendar. Your zone stays at
+  home: Kelvin downloads the calendar of every zone.
+- **A holiday programme for each room.** In Programme, each room now has « Habituel » and
+  « Vacances ». « Créer à partir du programme habituel » starts the holiday one with Monday to
+  Friday like Saturday, for when the children are at home. Kelvin puts it on the radiators the day
+  a holiday begins and brings the usual programme back the day school resumes. What you change
+  during the holidays is kept for the next ones.
+- Maison shows when the holiday programme is running, and Réglages › Sources has a « Calendrier
+  scolaire » row.
+
 ## 0.4.4
 
 - **Ending an absence gives each room its Confort back.** After « Terminer », rooms in programme
