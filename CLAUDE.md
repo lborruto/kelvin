@@ -178,6 +178,19 @@ depends on.
   from the override's setpoint still in Kelvin's copy.
 - **Away leaves « Arrêt » alone:** an away never includes a radiator that is off (`_start`,
   `away_all_off` when every one is); its end has nothing to restore for it.
+- **Holiday programme** (`kelvin/holidays/`, opt-in): the school zone lives only in the
+  `school_holidays` setting and is never sent anywhere: `client.py` asks the ministry's open data
+  for every zone and Kelvin filters at home; the `school_calendar` job calls at most once every 30
+  days (or when the stored calendar reaches less than 120 days ahead). A radiator holds the
+  programme in force and stays its source of truth; Kelvin stores the other one
+  (`holiday_programs`, schema v8) as the device's own payload and `HolidaySwitcher` swaps them
+  with `plan_program_payload` (the whole saved week, exactly as the radiator reported it, locked
+  days included; never merged like `plan_program`). At a holiday's start the radiator's programme
+  is saved as `usual`; at its end what the radiator holds becomes the stored holiday programme.
+  A swap is an ordinary command: never sent to a radiator that is offline, busy or whose programme
+  is not loaded, judged per radiator, retried with a backoff. `PUT /rooms/{id}/holiday-program`
+  writes only the programme that is not on the radiators (`which`, else `409
+  holiday_program_in_force`); the one in force goes through `PUT /rooms/{id}/program` as always.
 - **Open-ended away** (« Jusqu’à mon retour »): an away override may have `ends_at = None` (API
   `until: null`, views `ends_at: null` + `open_ended: true`); only a cancel ends it, then it restores
   like any other. Away is manual mode at a setpoint, which the radiator keeps with no end of its own,
