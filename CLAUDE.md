@@ -343,7 +343,10 @@ depends on.
   itself. `src/lib` is imported as `#lib/…` (`package.json` `imports`) with explicit extensions
   (`#lib/format.js`, `#lib/media.svelte.js`); `page.url` is read-only. Playwright uses `channel: 'chromium'`.
 - **UI rules** (details in DESIGN.md): motion uses the tokens in `app.css` and `#lib/motion`
-  (`dur()` returns 0 under reduced motion — pass it to every Svelte transition); a pending
+  (`dur()` returns 0 under reduced motion — pass it to every Svelte transition); what moves and why is DESIGN « Motion »:
+  only the heat aura loops, selection marks slide (`thumb`), figures roll (`Tick`), data marks arrive once and within
+  520 ms (e2e waits for no finite animation), nothing eases while a pointer drags; an e2e reading the DOM right after
+  a change polls, since a leaving node stays for its 150 ms fade; a pending
   control shows the shared dashed→solid edge; controls that can hold focus are paused with
   `aria-disabled` and a guarded handler, never native `disabled`; every route shows skeletons
   before data, never placeholder values; no horizontal scroll from 320 px and CLS < 0.05

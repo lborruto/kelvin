@@ -52,7 +52,7 @@ test('a zone, then a holiday programme created from the usual one, saved and kep
       page.locator(`.calw li[data-day=${day}] .blk`).evaluateAll((els) => els.map((e) => e.getAttribute('style')).join('|'));
     const saturday = await blocks('saturday');
     expect(saturday.length).toBeGreaterThan(0);
-    expect(await blocks('monday')).toBe(saturday);
+    await expect.poll(() => blocks('monday')).toBe(saturday);
 
     await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
     await expect(page.getByText('Programme vacances enregistré.')).toBeVisible();
@@ -66,7 +66,8 @@ test('a zone, then a holiday programme created from the usual one, saved and kep
     await page.getByRole('radiogroup', { name: 'Programme affiché' }).getByRole('radio', { name: 'Vacances' }).click();
     await expect(page.getByText('Kelvin garde ce programme et le mettra sur les radiateurs aux prochaines vacances.')).toBeVisible();
     await expect(page.locator('.calw')).toBeVisible();
-    expect(await blocks('monday')).toBe(saturday);
+    // A block that leaves fades out for 150 ms: the week is read once it has settled.
+    await expect.poll(() => blocks('monday')).toBe(saturday);
 
     // « Supprimer le programme vacances »: the safe choice has focus, then the invitation is back.
     await page.getByRole('button', { name: 'Supprimer le programme vacances' }).click();
