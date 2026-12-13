@@ -169,6 +169,10 @@ width, never to its text (Énergie's bars header).
 - **Elevation:** flat; surfaces step up in tone. Only floating things (popover, menu, Fiche, dialog, desktop
   Sheet) take `--pop` and `--shadow-pop` (`0 18px 40px rgba(0,0,0,.6)`). Behind a sheet or dialog: `--scrim`
   (black 60 %).
+  **Raised (2026-12):** what is raised and touchable carries `--shadow-raised` (a 1 px top light, an offset soft
+  shadow) and, for a thumb or a knob, `--face-raised`: the Segmented thumb, the Toggle knob, the tab bar's current
+  pill, the Stepper's − / +, the selected mode circle, the slider grip, toasts and the phone sheet's top edge. A
+  press flattens it. The only zero-offset coloured glow is the heat aura below: there the glow is the meaning.
 
 ### Motion
 
@@ -186,7 +190,33 @@ every Svelte transition, `|global` inside a parent's `{#if}`).
 | `--t-data` | 360 ms | bars and meters |
 | `--t-snap` | 60 ms | the slider snaps to 0,5 °C on release |
 
+| `--t-move` | 200 ms | a sliding selection mark, a figure rolling (`Tick`), a block travelling to its new time |
+| `--t-focal` | 520 ms | the heat aura fading in and out; the ceiling of any data entrance, stagger included |
+
 Skeleton shimmer 1.4 s × 7, then stops. Reduced motion: nothing travels or scales; meaning stays as opacity.
+
+**What moves, and why (2026-12).** Motion says state, continuity or acknowledgement; nothing decorates.
+
+- **Heat is the only thing that lives.** A room heating now has an aura: on a RoomTile and IconTile a radial
+  `--heat` glow behind the disc breathing with `kv-ember` (3.6 s) plus one ring; in the room sheet a glow behind the
+  big figure with three rings that expand and fade (4.8 s). It fades in and out over `--t-focal`; idle shows none,
+  Absence a still cool tint. Opacity and scale only, on an isolated layer; under reduced motion the glow and rings
+  stand still. Nothing else in the app loops.
+- **A selection mark slides** (`thumb` in `#lib/motion`): the Segmented thumb, the sidebar's and tab bar's current
+  mark, the CommandSwitch mark, Programme's selected day. Right at first paint with no travel; never the only sign
+  of selection.
+- **A figure that changes in place rolls** (`Tick`): up when it rose, down when it fell; never on first render. A
+  value changing faster than 140 ms (a slider drag) is written plain.
+- **Data marks arrive once**, when their data first arrives, never on a re-render: bars sweep left to right over
+  160 ms and grow 360 ms (`kv-grow`), lines draw (`kv-draw`), meters and the tariff band fill (`kv-fill`), marks fade
+  in last; 520 ms in all. Lists that arrive as lists use `stagger` (capped). A period or room change crosses the old
+  marks out (150 ms) under the new ones; after ‹ › the new set comes from that side.
+- **Floating cards** (Menu, Fiche) grow from the corner nearest their trigger (`pop`) and leave by a fade; rows
+  added or removed rise in, fade out and `flip`; disclosures and the banner close in `--t-exit`.
+- **Direct manipulation has no easing while the pointer is down**: a DayBar block follows the finger exactly
+  (the model and the bubble stay on the step) and settles with `--t-snap`; a held block is lifted. The phone sheet
+  follows a drag from its grab bar or title row, closes past a distance or a flick, springs back otherwise and on
+  any cancelled touch.
 
 ## Shell
 
@@ -257,7 +287,7 @@ the compact stepper) or `layout="widget"` (desktop column: 40 px disc, name, 32 
 `MiniSpark`). The body is one link to the room sheet (stretched); the control and tags sit above it and act in
 place. The disc is heat only while heating. Variants (a control renders only for `normal`): `off` (no stepper; a note), `absence` (cool glyph, no
 stepper), `readonly` (a chip, no control), `offline` (transparent, hairline, plug, faint, « Hors ligne depuis … ·
-hint », full width, never red, no temperature). `pending` dashes the status line; `dipKey` makes the reading dip.
+hint », full width, never red, no temperature). `pending` dashes the status line; the reading rolls with `Tick` when it changes; `heating` gives the disc its aura (« Motion »).
 
 ### IconTile, SummaryChip, Widget
 - **IconTile** (`.tl`): s1, radius 20, ≥ 68 px, a 40 px disc (heat with `tone="heat"`), a 15/600 title over a
@@ -650,7 +680,7 @@ ticks) at the bottom. Pièces et appareils (« 3 pièces · 4 radiateurs », « 
 serveur »), Tarif (« HC/HP · 9 kVA · 23,48 €/mois », the prices with 10 px swatches; under Tempo the three TempoDots with their colour names and « Heures creuses Tempo : 22:00–06:00 · le jour va de 06:00 à 06:00 » in place of the band, never the HC/HP blues), Linky (state, « synchro il y a
 12 min », Linky SourceLine), Sources de données (« Tout est à jour », the source names), Compte (email, « Sauter
 Cozytouch · 3 appareils connectés · 1 jeton MCP »: active tokens counted, never a secret). The whole card is the
-title's link, named « Tarif, HC/HP · 9 kVA · 15,00 €/mois ». **Affichage** is the sixth cell (not a link): Langue
+title's link, named « Tarif, HC/HP · 9 kVA · 15,00 €/mois ». **Affichage** is a labelled grouped list spanning two columns under the cards (one below 960 px; not a link, not a card): Langue
 (Segmented) and « Afficher les détails techniques » (Toggle), the note « … Kelvin est en thème sombre. »; no Thème.
 List form (phone): one s1 grouped list of 64 px rows (34 px disc, title 15/600 over one ellipsised summary line,
 chevron), then Affichage as `.grph` + `.grp`. « Kelvin 0.2.0 » (mono 12 muted) closes the page. What happens now
