@@ -1,6 +1,6 @@
 <!-- Réglages (Tableau §4 « Réglages », mockups 5 « Vue d’ensemble »; was « Maison » before the Tableau): an
      overview in cards on a wide screen (3 columns), a grouped list on a phone, one per subject (Pièces et
-     appareils, Tarif, Linky, Sources de données, Météo, Compte), each with its state in one line and its freshness,
+     appareils, Tarif, Linky, Sources de données, Météo, Vacances scolaires, Compte), each with its state in one line and its freshness,
      then Affichage (Langue, Afficher les détails techniques; no theme: Kelvin is dark only) and the version.
      The alerts sit above the cards while there are some (#alerts). What happens now (absence, temporary
      heating) and the house actions live on the Maison tableau. The old section anchors land on their new place
@@ -8,7 +8,7 @@
 <script lang="ts">
   import { afterNavigate, goto } from '$app/navigation';
   import { api } from '#lib/api/client.js';
-  import type { LinkyStatus, McpTokenList, SessionInfo, SettingsView, Sources, WeatherSettings } from '#lib/api/types.js';
+  import type { HolidaySettings, LinkyStatus, McpTokenList, SessionInfo, SettingsView, Sources, WeatherSettings } from '#lib/api/types.js';
   import { alertText } from '#lib/alerts-text.js';
   import AlertList from '#lib/components/AlertList.svelte';
   import CozytouchStatus from '#lib/components/CozytouchStatus.svelte';
@@ -21,7 +21,8 @@
   import Toggle from '#lib/components/Toggle.svelte';
   import SettingsHeader from '#lib/components/settings/SettingsHeader.svelte';
   import { canEditSetup } from '#lib/capabilities.js';
-  import { fmtAgo, fmtCoord, fmtEurExact, fmtPrice, fmtWeekdayTime, parisTodayIso } from '#lib/format.js';
+  import { fmtAgo, fmtCoord, fmtEurExact, fmtIsoWeekdayShort, fmtPrice, fmtWeekdayTime, parisTodayIso } from '#lib/format.js';
+  import { isRunning, lastDay, periodRange } from '#lib/holidays.js';
   import { LOCALE_NAMES, LOCALES, locale, m, setLocale } from '#lib/i18n/index.js';
   import { linkyFresh, linkyLine, linkyProblem } from '#lib/linky.js';
   import { dayBlocks, hcText, offpeakSlots } from '#lib/maintenant.js';
@@ -74,6 +75,7 @@
   let sessions = $state<SessionInfo[] | null | undefined>(undefined);
   let mcp = $state<McpTokenList | null | undefined>(undefined);
   let weatherSettings = $state<WeatherSettings | null | undefined>(undefined);
+  let holidaySettings = $state<HolidaySettings | null | undefined>(undefined);
   $effect(() => {
     api.settings().then((s) => (settings = s), () => (settings = null));
     api.linkyStatus().then((s) => (linky = s), () => (linky = null));
@@ -87,6 +89,10 @@
     Promise.resolve()
       .then(() => api.weatherSettings())
       .then((w) => (weatherSettings = w ?? null), () => (weatherSettings = null));
+    // School holidays: the zone (or « Désactivées ») and the holiday running or coming.
+    Promise.resolve()
+      .then(() => api.holidaySettings())
+      .then((h) => (holidaySettings = h ?? null), () => (holidaySettings = null));
   });
 
   // Everything below the header comes in one frame, once the house and the alerts are known: an alert's height
@@ -144,6 +150,14 @@
             : m.weather.manualName(fmtCoord(weatherLoc.lat), fmtCoord(weatherLoc.lon))
   );
   let weatherAt = $derived(weather.view?.fetched_at ? weather.view.fetched_at * 1000 : null);
+  let holidaySummary = $derived(
+    holidaySettings === undefined ? null : holidaySettings === null ? m.home.unavailable : (holidaySettings.zone ?? m.holidays.off)
+  );
+  let holidayLine = $derived.by(() => {
+    const p = holidaySettings?.zone ? holidaySettings.periods[0] : undefined;
+    if (!p) return null;
+    return isRunning(p, today) ? m.holidays.card.running(p.name, fmtIsoWeekdayShort(lastDay(p))) : m.holidays.card.next(p.name, periodRange(p, false));
+  });
   let accountSummary = $derived(auth.email ?? '—');
   let activeTokens = $derived(mcp?.enabled ? mcp.tokens.filter((t) => t.revoked_at === null).length : null);
   let accountLine = $derived(
@@ -161,7 +175,7 @@
 
   {#if !ready}
     <div class="cards-wrap" aria-busy="true"><div class="cards">
-      <div class="list">{#each [0, 1, 2, 3, 4, 5] as i (i)}<div class="skeleton sk-widget card-sk" aria-hidden="true"></div>{/each}</div>
+      <div class="list">{#each [0, 1, 2, 3, 4, 5, 6] as i (i)}<div class="skeleton sk-widget card-sk" aria-hidden="true"></div>{/each}</div>
       <div class="skeleton sk-widget card-sk display-sk" aria-hidden="true"></div>
     </div></div>
   {:else}
@@ -214,6 +228,9 @@
               {#if weatherLoc && weather.view}<SourceLine source={modelName(viewModel(weather.view))} text={weatherAt ? fmtAgo(weatherAt, now) : '—'}
                   state={weatherFresh(weather.view, now)} />{/if}
             {/snippet}
+          </HomeCard>
+          <HomeCard href={ROUTES.holidays} icon="school" title={m.holidays.title} summary={holidaySummary} vt="home-holidays">
+            {#if holidayLine}<p>{holidayLine}</p>{/if}
           </HomeCard>
           <HomeCard href={ROUTES.account} icon="user" title={m.account.title} summary={accountSummary} vt="home-account">
             {#if accountLine}<p>{accountLine}</p>{/if}

@@ -45,6 +45,7 @@ vi.mock('#lib/api/client.js', () => ({
       { id: 't2', name: 'Bureau', hint: 'c21b', scope: 'read', created: 1, last_used: null, revoked_at: 2 }
     ] }),
     me: vi.fn().mockResolvedValue({ email: 'demo@kelvin.local', logged_in: true }),
+    holidaySettings: vi.fn().mockResolvedValue({ zone: null, zones: ['Zone A', 'Zone B', 'Zone C'], periods: [], fetched_at: null, source: 'simulateur' }),
     weatherSettings: vi.fn().mockResolvedValue({ location: null, coverage: null, calls_today: 0, budget: 400, attribution: { url: 'https://open-meteo.com/', licence: 'CC BY 4.0' } })
   },
   ApiError: class extends Error {}
@@ -101,7 +102,7 @@ describe('Réglages overview', () => {
     const { container } = render(Page);
     expect(screen.getByRole('heading', { level: 1, name: 'Réglages' })).toBeInTheDocument();
     const order = [...container.querySelectorAll('h2, h3')].filter((h) => !h.closest('dialog')).map((h) => h.textContent?.trim());
-    expect(order).toEqual([m.devices.title, m.tariff.title, 'Linky', m.sources.title, m.weather.title, m.account.title, m.home.display]);
+    expect(order).toEqual([m.devices.title, m.tariff.title, 'Linky', m.sources.title, m.weather.title, m.holidays.title, m.account.title, m.home.display]);
     expect(screen.getByText(/^Kelvin \d/)).toBeInTheDocument();
   });
 
@@ -212,7 +213,7 @@ describe('Réglages overview', () => {
     house.reset();
     alerts.reset();
     const { container } = render(Page);
-    expect(container.querySelectorAll('.card-sk')).toHaveLength(7);
+    expect(container.querySelectorAll('.card-sk')).toHaveLength(8);
     expect(screen.queryByText('Tout va bien')).toBeNull();
   });
 
