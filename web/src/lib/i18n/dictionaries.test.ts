@@ -155,7 +155,9 @@ export const SAME = new Set<string>([
   'prov.weather.arome_hd', 'prov.weather.arpege', 'weather.min', 'weather.max', 'weather.lat', 'weather.lon',
   'weather.elevationRow', 'weather.elevationValue',
   // Plan 15: a model name (proper noun), « ~6,28 € », « Salon +0,8 kWh »
-  'prov.weather.ecmwf', 'weatherCost.cell', 'weatherCost.whereItem', 'weatherCost.unitKwh', 'weatherCost.unitEur'
+  'prov.weather.ecmwf', 'weatherCost.cell', 'weatherCost.whereItem', 'weatherCost.unitKwh', 'weatherCost.unitEur',
+  // School holidays: « Salon · Vacances » and « Noël, du 19 au 3 » are two values side by side
+  'holidays.roomOf', 'holidays.card.next'
 ]);
 
 function leaves(o: object, prefix = ''): [string, unknown][] {
@@ -257,6 +259,8 @@ describe('English messages take the same parameters as French', () => {
 /** French the strict scanner cannot tell from English or code, so a hard-coded copy of it would
  * slip through: short forms that are English words or names, a bare figure. Kept small on purpose. */
 const SCANNER_BLIND = new Set([
+  // School holidays: « Zone scolaire », « Calendrier scolaire (officiel) », « Habituel »
+  'sources.calendar', 'holidays.zone', 'holidays.sourceOfficial', 'holidays.sourceOther', 'holidays.tab.usual',
   // Plan 15: « Par °C plus froid », « Dehors », « absence », « Fourchette » read as English or symbols
   'weatherCost.perDegree', 'weatherCost.perDegreeSub', 'weatherCost.rowOutside', 'weatherCost.rowPerDegreeEur',
   'weatherCost.excluded.away', 'weatherCost.dayRange', 'weatherCost.roomValue', 'weatherCost.roomRow', 'weatherCost.dayColour',
@@ -313,7 +317,8 @@ const SCANNER_BLIND = new Set([
 ]);
 
 /** French proper nouns English copy keeps (docs/glossary.md): removed before the English scan. */
-const PROPER_NOUNS = /Météo-France/g;
+// The académies of each school zone are place names (Réglages › Vacances scolaires).
+const PROPER_NOUNS = /Météo-France|Besançon|Orléans-Tours|Créteil/g;
 
 describe('the strict scanner against the real copy (Task 17)', () => {
   it('reads every French message as French', () => {

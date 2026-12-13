@@ -8,7 +8,7 @@ import { freshness, type Fresh } from './freshness';
 import { linkyFresh, linkyLine, linkyProblem } from './linky';
 import { m } from './i18n';
 
-export type SourceKey = 'cozytouch' | 'linky' | 'ecowatt' | 'tempo' | 'weather';
+export type SourceKey = 'cozytouch' | 'linky' | 'ecowatt' | 'tempo' | 'weather' | 'calendar';
 
 export interface SourceRow {
   key: SourceKey;
@@ -34,15 +34,17 @@ export interface SourcesInput {
 
 const ms = (s: number | null | undefined) => (s == null ? null : s * 1000);
 
-const FRESH_SOURCE = { ecowatt: 'rte-ecowatt', tempo: 'tempo', weather: 'weather' } as const;
+const FRESH_SOURCE = { ecowatt: 'rte-ecowatt', tempo: 'tempo', weather: 'weather', calendar: 'school-calendar' } as const;
 
-function grid(key: 'ecowatt' | 'tempo' | 'weather', name: string, s: SourceStatus, now: number): SourceRow {
+function grid(key: 'ecowatt' | 'tempo' | 'weather' | 'calendar', name: string, s: SourceStatus, now: number): SourceRow {
   const at = ms(s.last_ok);
   const state: Fresh =
     s.state === 'off' ? 'none' : freshness(FRESH_SOURCE[key], { at, failed: s.state === 'error', waiting: s.state === 'quota' || s.state === 'never' }, now);
   const text =
     key === 'weather' && !s.enabled
       ? m.sources.weatherOff
+      : key === 'calendar' && !s.enabled
+        ? m.sources.calendarOff
       : s.state === 'ok' && at
         ? m.sources.ok(fmtTime(at))
         : s.state === 'error' && s.error_since
@@ -106,6 +108,8 @@ export function sourceRows(input: SourcesInput, now: number): SourceRow[] {
     out.push(grid('ecowatt', 'RTE EcoWatt', input.grid.ecowatt, now));
     if (input.grid.tempo.enabled) out.push(grid('tempo', 'Tempo', input.grid.tempo, now));
     if (input.grid.weather) out.push(weatherRow(input.grid.weather, now));
+    // The school calendar (Réglages › Vacances scolaires): « Désactivé » until a zone is set.
+    if (input.grid.school_calendar) out.push(grid('calendar', m.sources.calendar, input.grid.school_calendar, now));
   }
   return out;
 }

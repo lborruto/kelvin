@@ -7,7 +7,7 @@ import { parisParts } from './time';
 /** `fresh`: within its cadence · `late`: waiting or behind (first sync, quota, next read pending,
  * stale) · `bad`: failed (only what DESIGN already makes red) · `none`: nothing to say. */
 export type Fresh = 'fresh' | 'late' | 'bad' | 'none';
-export type FreshSource = 'cozytouch' | 'linky-day' | 'linky-curve' | 'rte-ecowatt' | 'tempo' | 'weather';
+export type FreshSource = 'cozytouch' | 'linky-day' | 'linky-curve' | 'rte-ecowatt' | 'tempo' | 'weather' | 'school-calendar';
 
 /** Expected cadences of the time-based sources (the Linky ones go by day, see `freshness`). */
 export const CADENCE_MS = {
@@ -15,7 +15,9 @@ export const CADENCE_MS = {
   'rte-ecowatt': 6 * 3_600_000,
   tempo: 24 * 3_600_000,
   /** Plan 14: the forecast job runs every hour at :17; two hours without a fetch is late. */
-  weather: 2 * 3_600_000
+  weather: 2 * 3_600_000,
+  /** The school calendar is read once a day (05:40); a day and a half without a fetch is late. */
+  'school-calendar': 36 * 3_600_000
 } as const;
 /** Linky's daily reading of day D is expected by 12:00 (Paris) on D + 1. */
 export const LINKY_READY_HOUR = 12;

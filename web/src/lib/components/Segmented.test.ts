@@ -77,3 +77,12 @@ it('an option can carry a muted hint that is part of its name (Programme: « hor
   expect(b.querySelector('em')).toHaveTextContent('hors ligne');
   expect(screen.getByRole('radio', { name: 'Salon' }).querySelector('em')).toBeNull();
 });
+
+it('`wrap` lets the chips take further lines (school zones); the track never wraps', () => {
+  const chips = render(Segmented, { options, value: 'month', label: 'Zone', variant: 'chips', wrap: true, onchange: vi.fn() });
+  expect(chips.getByRole('radiogroup', { name: 'Zone' })).toHaveClass('chips', 'wrap');
+  const plain = render(Segmented, { options, value: 'month', label: 'Sans', variant: 'chips', onchange: vi.fn() });
+  expect(plain.getByRole('radiogroup', { name: 'Sans' })).not.toHaveClass('wrap');
+  const track = render(Segmented, { options, value: 'month', label: 'Piste', wrap: true, onchange: vi.fn() });
+  expect(track.getByRole('radiogroup', { name: 'Piste' })).not.toHaveClass('wrap');
+});

@@ -14,6 +14,7 @@ export const ROUTES = {
   linky: '/home/linky',
   sources: '/home/sources',
   weather: '/home/weather',
+  holidays: '/home/holidays',
   account: '/home/account',
   login: '/login'
 } as const;

@@ -62,6 +62,17 @@ describe('sourceRows', () => {
     expect(failed).toMatchObject({ state: 'bad', text: 'indisponible depuis 08:17', bad: true });
     expect(sourceRows({ status, live: true, linky: LINKY, grid: { ...GRID, weather: null } }, NOW).map((r) => r.key)).not.toContain('weather');
   });
+  it('school calendar: a row once the backend reports it, « Désactivé » without a zone, late after a day and a half', () => {
+    const cal = { state: 'ok', last_ok: at(5, 40), error_since: null, next: at(5, 40) + 86_400, enabled: true } as const;
+    const rows = sourceRows({ status, live: true, linky: LINKY, grid: { ...GRID, school_calendar: cal } }, NOW);
+    expect(rows.at(-1)).toMatchObject({ key: 'calendar', name: 'Calendrier scolaire', state: 'fresh', text: 'à jour, relevé à 05:40', bad: false });
+    const off = sourceRows({ status, live: true, linky: LINKY, grid: { ...GRID, school_calendar: { ...cal, state: 'off', enabled: false, last_ok: null } } }, NOW).at(-1)!;
+    expect(off).toMatchObject({ state: 'none', text: 'Désactivé', bad: false });
+    const old = sourceRows({ status, live: true, linky: LINKY, grid: { ...GRID, school_calendar: { ...cal, last_ok: at(5, 40) - 2 * 86_400 } } }, NOW).at(-1)!;
+    expect(old.state).toBe('late');
+    expect(sourceRows({ status, live: true, linky: LINKY, grid: { ...GRID, school_calendar: null } }, NOW).map((r) => r.key)).not.toContain('calendar');
+    expect(sourceRows({ status, live: true, linky: LINKY, grid: GRID }, NOW).map((r) => r.key)).not.toContain('calendar');
+  });
   it('in English', () => {
     applyLocale('en');
     const rows = sourceRows({ status, live: true, linky: LINKY, grid: GRID }, NOW);

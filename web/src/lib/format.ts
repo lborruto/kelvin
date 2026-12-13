@@ -154,6 +154,23 @@ export function fmtWeekdayDay(iso: string): string {
   return l === 'fr' ? s.replace(/(^|\s)1$/, '$1' + '1er') : s;
 }
 
+/** An ISO day, short: « 19 déc. », “19 Dec” (a school holiday's dates). */
+export function fmtIsoDayShort(iso: string): string {
+  return fmtDayShort(isoNoon(iso).getTime());
+}
+
+// An ISO day with its weekday: « sam. 19 déc. », “Sat 19 Dec”.
+const weekdayDayMonth = new Map<Locale, Intl.DateTimeFormat>();
+export function fmtIsoWeekdayShort(iso: string): string {
+  const l = locale.current;
+  let x = weekdayDayMonth.get(l);
+  if (!x) {
+    x = new Intl.DateTimeFormat(INTL[l], { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' });
+    weekdayDayMonth.set(l, x);
+  }
+  return premier(x.format(isoNoon(iso)).replace(',', ''));
+}
+
 // A weekday and a time, Paris (UX batch 8, the Absence end in one short line): « dim. 18:00 », “Sun 18:00”.
 const weekdayClock = new Map<Locale, Intl.DateTimeFormat>();
 export function fmtWeekdayTime(ms: number): string {

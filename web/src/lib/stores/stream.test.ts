@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { HouseStore } from './house.svelte';
 import { connectStream } from './stream';
+import { holidays } from './holidays.svelte';
 import { weather } from './weather.svelte';
 
 class FakeES {
@@ -60,6 +61,33 @@ describe('connectStream', () => {
     FakeES.all.at(-1)!.emit('grid', { ...g, source: 'x' });
     expect(onGrid).toHaveBeenNthCalledWith(1, g);
     expect(onGrid).toHaveBeenNthCalledWith(2, { ...g, source: 'x' });
+  });
+
+  it('a holidays event and the snapshot holidays reach the holidays store', () => {
+    const onHolidays = vi.fn();
+    const opts = {
+      EventSourceImpl: FakeES as unknown as typeof EventSource,
+      schedule: () => 1,
+      cancel: () => {},
+      doc: new EventTarget() as unknown as Document
+    };
+    connectStream(new HouseStore(), { ...opts, onHolidays });
+    const v = { enabled: true, current: null, next: { name: 'Vacances de Noël', start: '2026-12-19', end: '2027-01-04' }, switched: [], programmed: ['a'] };
+    FakeES.all.at(-1)!.emit('snapshot', snapshot);
+    expect(onHolidays).not.toHaveBeenCalled(); // an older backend's snapshot says nothing about holidays
+    FakeES.all.at(-1)!.emit('snapshot', { ...snapshot, holidays: v });
+    FakeES.all.at(-1)!.emit('holidays', { ...v, switched: ['a'] });
+    expect(onHolidays).toHaveBeenNthCalledWith(1, v);
+    expect(onHolidays).toHaveBeenNthCalledWith(2, { ...v, switched: ['a'] });
+    // By default the store follows, and a zone removed turns it off.
+    holidays.reset();
+    connectStream(new HouseStore(), opts);
+    FakeES.all.at(-1)!.emit('snapshot', { ...snapshot, holidays: v });
+    expect(holidays.enabled).toBe(true);
+    FakeES.all.at(-1)!.emit('holidays', { ...v, enabled: false });
+    expect(holidays.enabled).toBe(false);
+    holidays.reset();
+    expect(holidays.view).toBeUndefined();
   });
 
   it('a weather event and the snapshot weather reach the weather store', () => {

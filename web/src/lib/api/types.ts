@@ -203,6 +203,8 @@ export interface Sources {
   med: { calls_today: number; grid_calls_today: number; budget: number };
   /** Plan 14: the forecast job's state; null when the backend has no weather service (absent on older backends). */
   weather?: WeatherSource | null;
+  /** The school calendar's job (Réglages › Vacances scolaires); `enabled` once a zone is set. Absent on older backends. */
+  school_calendar?: SourceStatus | null;
 }
 export interface StatusView {
   status: string;
@@ -222,6 +224,52 @@ export interface Snapshot {
   grid?: GridView | null;
   /** Plan 14: the outdoor temperature (null without a weather place; absent on older backends). */
   weather?: WeatherView | null;
+  /** School holidays: the calendar's word and which radiators run their holiday programme (null without the service). */
+  holidays?: HolidaysView | null;
+}
+
+// — School holidays: `GET /api/settings/holidays`, `/api/holidays/programs`, the snapshot's and the SSE event's `holidays` —
+
+/** A school holiday: `start` its first day, `end` the day school resumes (exclusive; the last holiday day is end − 1). */
+export interface HolidayPeriod {
+  /** The official calendar's own name (« Vacances de Noël »): data, in French. */
+  name: string;
+  start: string;
+  end: string;
+}
+/** The snapshot's and the SSE event's `holidays`. */
+export interface HolidaysView {
+  /** A school zone is set. */
+  enabled: boolean;
+  current: HolidayPeriod | null;
+  next: HolidayPeriod | null;
+  /** Radiator ids running their holiday programme. */
+  switched: string[];
+  /** Radiator ids having a holiday programme. */
+  programmed: string[];
+}
+/** `GET` / `PUT /api/settings/holidays`. */
+export interface HolidaySettings {
+  zone: string | null;
+  /** Mainland zones first, then the overseas ones the stored calendar names. */
+  zones: string[];
+  /** The zone's running and upcoming holidays, soonest first. */
+  periods: HolidayPeriod[];
+  /** Epoch s of the last calendar fetch. */
+  fetched_at: number | null;
+  source: string;
+}
+export type ProgramKind = 'usual' | 'holiday';
+/** One radiator: the programme it runs (`on`) and the ones Kelvin keeps (`usual` only while the holiday one runs). */
+export interface HolidayRadiator {
+  on: ProgramKind;
+  holiday: WeekProgram | null;
+  usual: WeekProgram | null;
+}
+export type HolidayRoom = Record<string, HolidayRadiator>;
+/** `GET /api/holidays/programs`. */
+export interface HolidayPrograms extends HolidaysView {
+  rooms: Record<string, HolidayRoom>;
 }
 
 // — Weather (Plan 14, spec §4, §7): the API contract of `GET /api/weather*` and `/api/settings/weather` —

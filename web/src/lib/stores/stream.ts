@@ -1,6 +1,7 @@
-import type { AlertSummary, GridView, WeatherView } from '#lib/api/types.js';
+import type { AlertSummary, GridView, HolidaysView, WeatherView } from '#lib/api/types.js';
 import { alerts } from './alerts.svelte';
 import { grid } from './grid.svelte';
+import { holidays } from './holidays.svelte';
 import type { HouseStore } from './house.svelte';
 import { weather } from './weather.svelte';
 
@@ -24,6 +25,8 @@ export interface StreamOptions {
   onGrid?: (v: GridView | null) => void;
   /** The outdoor temperature (snapshot and `weather` event; Plan 14). */
   onWeather?: (v: WeatherView | null) => void;
+  /** School holidays (snapshot and `holidays` event). */
+  onHolidays?: (v: HolidaysView | null) => void;
 }
 
 const MAX_DELAY_MS = 30_000;
@@ -41,6 +44,7 @@ export function connectStream(store: HouseStore, opts: StreamOptions = {}): () =
   const onAlerts = opts.onAlerts ?? ((s: AlertSummary) => alerts.applySummary(s));
   const onGrid = opts.onGrid ?? ((v: GridView | null) => grid.apply(v));
   const onWeather = opts.onWeather ?? ((v: WeatherView | null) => weather.apply(v));
+  const onHolidays = opts.onHolidays ?? ((v: HolidaysView | null) => holidays.apply(v));
   const now = opts.now ?? (() => Date.now());
   const staleAfterMs = opts.staleAfterMs ?? 10_000;
   let hiddenAt: number | null = null;
@@ -103,16 +107,18 @@ export function connectStream(store: HouseStore, opts: StreamOptions = {}): () =
     es = source;
     heardAt = null;
     store.connection = attempts === 0 ? 'connecting' : 'reconnecting';
-    listen(source, 'snapshot', (d: { alerts?: AlertSummary; grid?: GridView | null; weather?: WeatherView | null }) => {
+    listen(source, 'snapshot', (d: { alerts?: AlertSummary; grid?: GridView | null; weather?: WeatherView | null; holidays?: HolidaysView | null }) => {
       store.applySnapshot(d as never);
       if (d.alerts) onAlerts(d.alerts);
       if ('grid' in d) onGrid(d.grid ?? null);
       if ('weather' in d) onWeather(d.weather ?? null);
+      if ('holidays' in d) onHolidays(d.holidays ?? null);
       store.connection = 'open';
       attempts = 0;
     });
     listen(source, 'grid', (d: GridView) => onGrid(d));
     listen(source, 'weather', (d: WeatherView | null) => onWeather(d));
+    listen(source, 'holidays', (d: HolidaysView | null) => onHolidays(d));
     listen(source, 'house', (d) => store.applyHouse(d));
     listen(source, 'pending', (d) => store.applyPending(d));
     listen(source, 'layout', (d) => store.applyLayout(d));

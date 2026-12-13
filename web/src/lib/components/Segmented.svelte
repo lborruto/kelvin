@@ -12,8 +12,10 @@
      *  and `hideHints` keeps it for assistive tech only (a phone). Same radio-group behaviour. */
     variant?: 'track' | 'chips';
     hideHints?: boolean;
+    /** `chips` only: the pills wrap onto further lines instead of one scrolling line (Réglages' school zones). */
+    wrap?: boolean;
   }
-  let { options, value, label, onchange, block = false, variant = 'track', hideHints = false }: Props = $props();
+  let { options, value, label, onchange, block = false, variant = 'track', hideHints = false, wrap = false }: Props = $props();
   let buttons: HTMLButtonElement[] = $state([]);
 
   // A choice, not a device command: arrows move AND select (WAI-ARIA radio group).
@@ -33,7 +35,7 @@
   }
 </script>
 
-<div class="seg" data-kit="segmented" class:block class:chips={variant === 'chips'} role="radiogroup" aria-label={label}>
+<div class="seg" data-kit="segmented" class:block class:chips={variant === 'chips'} class:wrap={wrap && variant === 'chips'} role="radiogroup" aria-label={label}>
   {#each options as o, i (o.value)}
     <button
       bind:this={buttons[i]}
@@ -115,6 +117,10 @@
     padding: 0;
     background: none;
     border-radius: 0;
+  }
+  .chips.wrap {
+    flex-wrap: wrap;
+    gap: 12px 8px;
   }
   .chips button {
     padding: 0 12px;

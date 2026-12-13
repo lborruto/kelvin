@@ -15,8 +15,10 @@
     disabled?: boolean;
     variant?: 'button' | 'row';
     oncopy: (days: Day[]) => void;
+    /** The sheet's last line; by default « Rien n’est envoyé avant « Envoyer ». » (a programme Kelvin keeps is saved, not sent). */
+    note?: string;
   }
-  let { source, locks = {}, disabled = false, variant = 'button', oncopy }: Props = $props();
+  let { source, locks = {}, disabled = false, variant = 'button', oncopy, note }: Props = $props();
   const PRESETS: Preset[] = ['weekdays', 'weekend', 'every'];
   let open = $state(false);
   let chosen = $state<Day[]>([]);
@@ -71,7 +73,7 @@
     <p class="note locked"><Icon name="lock" size={13} />{m.program.lockedNotOffered(m.program.list(lockedOut.map((d) => m.days[d])), lockedOut.length)}</p>
   {/if}
   <button type="button" class="btn btn-primary btn-lg go" aria-disabled={!chosen.length} onclick={apply}>{m.program.copyN(chosen.length)}</button>
-  <p class="note end">{m.program.copyNote}</p>
+  <p class="note end">{note ?? m.program.copyNote}</p>
 </ChoiceSheet>
 
 <style>
