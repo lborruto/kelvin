@@ -213,6 +213,22 @@ def _v7_radiator_halfhours(conn: sqlite3.Connection) -> None:
     )
 
 
+def _v8_school_holidays(conn: sqlite3.Connection) -> None:
+    """v8: the school calendar of every zone (`school_holidays`, days as ISO text, `end` the
+    return day) and the programme Kelvin keeps for each radiator beside the one it runs
+    (`holiday_programs`: `holiday` its holiday programme, `usual` set while it runs it; both the
+    device's own payload as JSON). Idempotent."""
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS school_holidays ("
+        " zone TEXT NOT NULL, name TEXT NOT NULL, start TEXT NOT NULL, end TEXT NOT NULL,"
+        " PRIMARY KEY (zone, start, name))"
+    )
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS holiday_programs ("
+        " radiator_id TEXT PRIMARY KEY, holiday TEXT, usual TEXT)"
+    )
+
+
 MIGRATIONS = {
     1: _v1_energy_counters,
     2: _v2_session_ids,
@@ -221,6 +237,7 @@ MIGRATIONS = {
     5: _v5_weather_tables,
     6: _v6_outlook_and_away,
     7: _v7_radiator_halfhours,
+    8: _v8_school_holidays,
 }
 SCHEMA_VERSION = max(MIGRATIONS)  # a new migration is the new version
 

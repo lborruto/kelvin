@@ -76,6 +76,11 @@ TEMPLATES: dict[str, str] = {
     "radiator_unknown_id": "Radiateur inconnu dans la demande.",
     "end_in_past": "Choisissez une fin dans le futur.",
     "away_all_off": "Toutes les pièces sont à l’arrêt : une absence ne changerait rien.",
+    "holiday_zone_unknown": "Zone scolaire inconnue.",
+    "holiday_program_in_force": (
+        "Le programme en cours vient de changer (vacances scolaires). Rechargez la page."
+    ),
+    "holiday_off": "Choisissez d’abord votre zone scolaire dans Réglages.",
     # Command validation
     "unsupported_command": "Ce radiateur ne prend pas en charge « {command} ».",
     "temp_range": "{subject} doit être comprise entre {min_fr} et {max_fr} °C.",

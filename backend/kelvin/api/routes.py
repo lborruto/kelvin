@@ -28,12 +28,13 @@ from kelvin.api.bounds import (
 from kelvin.api.bounds import check_days as _check_days
 from kelvin.api.bounds import check_span as _check_span
 from kelvin.api.guards import LoginRequired, require_kelvin_header, require_session
-from kelvin.api.runtime import Runtime, sources, weather_view
+from kelvin.api.runtime import Runtime, holidays_view, sources, weather_view
 from kelvin.api.schemas import (
     AwayBody,
     BoostBody,
     DryerBody,
     FeaturesBody,
+    HolidayZoneBody,
     LabelBody,
     LevelBody,
     LightBody,
@@ -44,6 +45,7 @@ from kelvin.api.schemas import (
     ProgramBody,
     SetpointBody,
     SettingsBody,
+    StoredProgramBody,
     TariffDocBody,
     WeatherLocationBody,
     WeatherSearchBody,
@@ -194,6 +196,49 @@ async def delete_weather_settings(request: Request) -> Response:
     return Response(status_code=204)
 
 
+def _holidays(rt: Runtime):
+    if rt.holidays is None or rt.holiday_programs is None:
+        raise UserError("holiday_off", 503)
+    return rt.holidays, rt.holiday_programs
+
+
+@router.get("/settings/holidays")
+async def get_holiday_settings(request: Request) -> dict:
+    return _holidays(_rt(request))[0].settings_view()
+
+
+@router.put("/settings/holidays")
+async def put_holiday_settings(body: HolidayZoneBody, request: Request) -> dict:
+    """The home's school zone (null: off). The zone stays in the house: the calendar of every
+    zone is fetched, never the home's alone."""
+    rt = _rt(request)
+    cal, _ = _holidays(rt)
+    cal.set_zone(body.zone)
+    if rt.scheduler is not None:
+        if body.zone is None:
+            rt.scheduler.reset("school_calendar")
+        else:
+            rt.scheduler.request("school_calendar")
+    return cal.settings_view()
+
+
+@router.get("/holidays/programs")
+async def holiday_programs(request: Request) -> dict:
+    """Per room and radiator: which programme it runs (`on`) and the one Kelvin keeps beside it."""
+    rt = _rt(request)
+    _, switcher = _holidays(rt)
+    rooms = {}
+    for room_id in {r.room_id for r in rt.house.radiators.values()}:
+        rads = [
+            r
+            for r in rt.house.radiators.values()
+            if r.room_id == room_id and r.capabilities.program
+        ]
+        if rads:
+            rooms[room_id] = switcher.stored(rads)
+    return {**holidays_view(rt), "rooms": rooms}
+
+
 @router.get("/overkiz/quotas")
 async def overkiz_quotas(request: Request) -> dict:
     """Remaining Overkiz quotas (`GET /setup/quotas`), read at most once an hour."""
@@ -239,6 +284,29 @@ async def rooms_duty(request: Request, since: float | None = None) -> dict:
         if start >= end:
             raise UserError("period_invalid")
     return await asyncio.to_thread(views.rooms_duty, rt, end, start)
+
+
+@router.put("/rooms/{room_id}/holiday-program")
+async def put_holiday_program(room_id: str, body: StoredProgramBody, request: Request) -> dict:
+    rt = _rt(request)
+    cal, switcher = _holidays(rt)
+    if not cal.enabled():
+        raise UserError("holiday_off")
+    _, rads = _room_radiators(rt, room_id)
+    rads = _capable(rads, lambda c: c.program)
+    switcher.set_stored(rads, body.which, body.week())
+    return {"radiators": switcher.stored(rads)}
+
+
+@router.delete("/rooms/{room_id}/holiday-program")
+async def delete_holiday_program(room_id: str, request: Request) -> dict:
+    """The room follows one programme again. Radiators running the holiday programme get their
+    usual one back within a minute."""
+    rt = _rt(request)
+    _, switcher = _holidays(rt)
+    _, rads = _room_radiators(rt, room_id)
+    switcher.remove(rads)
+    return {"radiators": switcher.stored(rads)}
 
 
 @router.post("/rooms/{room_id}/mode")

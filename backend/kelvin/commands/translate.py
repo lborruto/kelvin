@@ -268,6 +268,25 @@ def plan_program(
     return _one(r.heater_url, "setTimeProgram", (payload,), PROGRAM_STATE, payload)
 
 
+def check_program_step(r: Radiator, payload: list[Week]) -> None:
+    """A whole programme Kelvin keeps for later (the holiday programme): every time on the
+    radiator's step, as `plan_program` checks a day it writes."""
+    _check_step(r, payload, set())
+
+
+def plan_program_payload(r: Radiator, payload: list[Week]) -> Planned:
+    """Send a whole stored programme exactly as it was saved (the holiday swap): the device's own
+    payload, seven days, locked days included. Unlike `plan_program` nothing is merged with what
+    the radiator holds now, since the point is to replace it."""
+    _writable(r)
+    if not r.profile.program:
+        raise CommandError("unsupported_command", command="setTimeProgram")
+    _require(r, r.heater_url, "setTimeProgram")
+    if program_days(payload) is None or [next(iter(e), None) for e in payload] != list(DAY_ORDER):
+        raise CommandError("program_day_unknown", day=DAY_ORDER[0])
+    return _one(r.heater_url, "setTimeProgram", (payload,), PROGRAM_STATE, payload)
+
+
 def plan_feature(r: Radiator, feature: str, on: bool) -> Planned:
     _writable(r)
     if feature not in _FEATURES:
