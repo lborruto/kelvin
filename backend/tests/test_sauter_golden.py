@@ -7,7 +7,11 @@ fields): each time identical to main + this harness alone. Re-recorded once more
 simulator's device serials were replaced by clearly invented ones: the new fixture equals the
 old one with that substitution applied, byte for byte. Re-recorded when an away stopped
 including a radiator in « Arrêt » (owner, 2026-11-07): the new fixture equals the old one minus
-that radiator's commands in the two aways and their ends (8 commands per action → 6)."""
+that radiator's commands in the two aways and their ends (8 commands per action → 6).
+Re-recorded when a restore to programme began naming Confort (owner's report, 2026-12-13): the
+new fixture equals the old one plus one `setComfortTemperature` (and its expectation) after the
+mode of each radiator going back to programme, in the two away ends and the boost end (6
+commands → 8, 2 → 3); nothing else moved."""
 
 import hashlib
 import json
@@ -22,7 +26,7 @@ from kelvin.overkiz.fake import FakeGateway
 from tests.conftest import ManualClock, login
 from tests.sauter_script import FIXTURE, WALL_START, dump, run_script
 
-FIXTURE_SHA256 = "e1cc4608dc0ca3f430d44123958148feebe185bebe4891a026d64d1e63f2b0e8"
+FIXTURE_SHA256 = "112cef06237698fbded00c057a30f1b6003f904ce8eca73b0a110b6c2730d9a2"
 REQUESTS = 27
 
 
@@ -94,21 +98,26 @@ def test_the_fixture_covers_every_command_route():
         "all_off",
         "all_program",
     }
-    # The verified restore order (overkiz-notes, I5): target first, then mode, in one action.
+    # The restore order (overkiz-notes, I5): target first, then mode, then Confort for a radiator
+    # going back to programme (2026-12-13), in one action.
     boost_end, away_end = _requests(recorded, "DELETE", "/api/overrides/{id}")
-    assert [c[1] for c in boost_end["commands"]] == ["setTargetTemperature", "setOperatingMode"]
-    assert boost_end["actions"] == [2]
+    assert [c[1] for c in boost_end["commands"]] == [
+        "setTargetTemperature",
+        "setOperatingMode",
+        "setComfortTemperature",
+    ]
+    assert boost_end["actions"] == [3]
     # A radiator in « Arrêt » is left alone by an away (owner, 2026-11-07): neither the away nor
     # its end sends it anything.
     (away, _) = _requests(recorded, "POST", "/api/house/away")
     for step in (away, away_end):
         assert not [c for c in step["commands"] if c[0].endswith("/9000022#1")]
-    assert away_end["actions"] == [6]
+    assert away_end["actions"] == [8]  # three radiators, two of them back to programme
     # The expiry (override tick) restores the same way as a cancel, in one action.
     (expired,) = _requests(recorded, "EXPIRE", "away")
     assert expired["label"][1] == "away_end"
     assert expired["commands"] == away_end["commands"]
-    assert expired["actions"] == [6]
+    assert expired["actions"] == [8]
 
 
 async def test_sauter_commands_are_unchanged(ctx):
