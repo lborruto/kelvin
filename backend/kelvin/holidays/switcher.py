@@ -88,9 +88,9 @@ class HolidaySwitcher:
         self.is_connected = is_connected
         self.on_change = on_change
         self._lock = asyncio.Lock()
-        # kind → (pending, {radiator id: payload to store once confirmed}); memory only: after a
-        # restart the states decide (a swap that applied is seen as « already there »).
-        self._pending: dict[str, tuple[Pending, dict[str, Payload | None]]] = {}
+        # kind → (pending, its radiators). Memory only: what a swap replaces is stored before it
+        # is sent, so a restart in the middle loses nothing and the states decide.
+        self._pending: dict[str, tuple[Pending, list[str]]] = {}
         self._failures = 0
         self._retry_at = 0.0
 
@@ -187,17 +187,14 @@ class HolidaySwitcher:
             del self._pending[kind]
             rows = self.rows()
             done = [] if p.status != "confirmed" else [r for r in store if r not in p.offline]
-            for rid in done:
-                row = rows.get(rid)
-                if row is None:
-                    continue
-                if kind == "start":
-                    row.usual = store[rid]
-                else:
-                    row.usual = None
-                    if row.holiday is not None and store[rid] is not None:
-                        row.holiday = store[rid]
-                self._put(row)
+            if kind == "end":
+                for rid in done:
+                    row = rows.get(rid)
+                    if row is not None:
+                        row.usual = None
+                        self._put(row)
+            # A start that a radiator did not take leaves it marked with its usual programme
+            # still on it: the next tick sees that and tries again.
             if len(done) < len(store):
                 self._failures += 1
                 delay = min(RETRY_FIRST_S * 2 ** (self._failures - 1), RETRY_MAX_S)
@@ -225,10 +222,24 @@ class HolidaySwitcher:
             for rid, row in self.rows().items():
                 r = self.house.radiators.get(rid)
                 want = holiday and row.holiday is not None
-                if want == row.switched or r is None:
+                if r is None:
                     continue  # a radiator gone from the house keeps its row: it may come back
                 current = self._loaded(r)
                 if current is None or self._busy(rid) or r.reachable is False:
+                    continue
+                if want and row.switched:
+                    # Marked as swapped, yet it runs its usual programme and not the holiday
+                    # one: the swap never applied (refused, or Kelvin restarted meanwhile).
+                    if (
+                        program_diff(row.usual, current) == []
+                        and program_diff(row.holiday, current) != []
+                    ):
+                        row.usual = None
+                        self._put(row)
+                        changed = True
+                    else:
+                        continue
+                if want == row.switched:
                     continue
                 if want:
                     assert row.holiday is not None
@@ -264,18 +275,29 @@ class HolidaySwitcher:
         self, kind: str, items: list[tuple[Radiator, Payload, Payload | None]], label: Label
     ) -> list[Pending]:
         planned: Planned | None = None
-        store: dict[str, Payload | None] = {}
+        rids: list[str] = []
+        rows = self.rows()
         for r, payload, current in items:
             try:
                 part = plan_program_payload(r, payload)
             except CommandError:
                 continue  # read-only or no programme any more: left alone
             planned = part if planned is None else planned + part
-            store[r.id] = current
+            rids.append(r.id)
+            # Before anything is sent, keep what the radiator holds: its usual programme when a
+            # holiday begins, its holiday programme (with what was changed during the holidays)
+            # when one ends. A send that fails changes nothing on the radiator, so this stays true.
+            row = rows[r.id]
+            if kind == "start":
+                row.usual = current
+            elif row.holiday is not None:
+                row.holiday = current
+            self._put(row)
         if planned is None:
             return []
-        p = await self.commands.submit(label, tuple(store), planned)
-        self._pending[kind] = (p, store)
+        self._changed()
+        p = await self.commands.submit(label, tuple(rids), planned)
+        self._pending[kind] = (p, rids)
         return [p]
 
     def view(self) -> dict[str, Any]:

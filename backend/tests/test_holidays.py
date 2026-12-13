@@ -325,9 +325,43 @@ async def test_a_swap_the_radiator_refuses_is_tried_again_later(env):
     clock.t = at(2026, 12, 19, 0)
     [p] = await sw.tick()
     svc._resolve(p, "failed", "radiator_refused")
-    assert await sw.tick() == [] and sw.rows()[SALON].usual is None
+    assert await sw.tick() == []  # backing off
     clock.advance(RETRY_FIRST_S + 1)
     assert len(await sw.tick()) == 1
+
+
+async def test_a_restart_in_the_middle_of_a_swap_loses_no_programme(env):
+    """What a swap replaces is stored before the send: a Kelvin stopped between the send and its
+    confirmation still knows the usual programme, and puts it back when school resumes."""
+    clock, gw, house, svc, cal, sw = env
+    await cal.refresh()
+    r = house.radiators[SALON]
+    usual = json.loads(json.dumps(raw(house)))
+    sw.set_stored([r], "holiday", WEEK)
+    clock.t = at(2026, 12, 19, 0)
+    await sw.tick()
+    await settle(clock, gw, house, svc)
+    again = HolidaySwitcher(sw.db, house, svc, cal, wall=clock)  # the pending is gone
+    assert again.rows()[SALON].usual == usual
+    assert await again.tick() == []  # it runs the holiday programme: nothing to send
+    clock.t = at(2027, 1, 4, 0)
+    await again.tick()
+    await settle(clock, gw, house, svc)
+    assert raw(house) == usual
+
+
+async def test_a_swap_that_never_applied_is_sent_again_after_a_restart(env):
+    clock, gw, house, svc, cal, sw = env
+    await cal.refresh()
+    r = house.radiators[SALON]
+    usual = json.loads(json.dumps(raw(house)))
+    sw.set_stored([r], "holiday", WEEK)
+    clock.t = at(2026, 12, 19, 0)
+    [p] = await sw.tick()
+    svc._resolve(p, "failed", "radiator_refused")
+    again = HolidaySwitcher(sw.db, house, svc, cal, wall=clock)
+    [p] = await again.tick()
+    assert p.label_code == "holiday_start" and again.rows()[SALON].usual == usual
 
 
 async def test_removing_the_holiday_programme_puts_the_usual_one_back(env):

@@ -25,6 +25,9 @@
   it goes back to what it was doing afterwards.
 - **Away mode.** Turn the whole house down until a date, or « Jusqu’à mon retour » with no end date
   (ended by « Terminer »), from wherever you are.
+- **School holidays (optional).** Tell Kelvin your school zone (A, B, C, Corse…) and give a room a
+  second weekly schedule for the holidays, when the children are at home. Kelvin puts it on the
+  radiators the day a holiday begins and brings the usual one back the day school resumes.
 - **Confirmed changes.** A change counts as done only when the radiator confirms it. Pending and
   failed are shown as such.
 - **Energy and euros.** Your home's consumption from Linky by day, week, month or year, priced
