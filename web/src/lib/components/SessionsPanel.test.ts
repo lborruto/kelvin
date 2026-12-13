@@ -34,6 +34,28 @@ beforeEach(() => {
 });
 
 describe('SessionsPanel', () => {
+  it('many sessions: this device first, the three most recent others, the rest folded under « Appareils plus anciens »', async () => {
+    const many: SessionInfo[] = Array.from({ length: 9 }, (_, i) => ({
+      id: String(i).padStart(16, '0'), created: now - 1000 * i, last_seen: now - 100 * (i + 1), browser: `B${i}`, os: null, current: i === 5
+    }));
+    vi.mocked(api.sessions).mockResolvedValue(many);
+    const { container } = render(SessionsPanel);
+    await screen.findByText('B5');
+    const shown = [...container.querySelectorAll('.list')[0].querySelectorAll('.name')].map((e) => e.textContent);
+    expect(shown).toEqual(['B5', 'B0', 'B1', 'B2']);
+    const fold = screen.getByRole('button', { name: /^Appareils plus anciens\b.*5 appareils/ });
+    expect(fold).toHaveAttribute('aria-expanded', 'false');
+    await fireEvent.click(fold);
+    expect(fold).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('list', { name: 'Appareils plus anciens' })).toHaveTextContent('B8');
+  });
+
+  it('a short list is never folded', async () => {
+    render(SessionsPanel);
+    await screen.findByText('Firefox · Linux');
+    expect(screen.queryByRole('button', { name: /Appareils plus anciens/ })).toBeNull();
+  });
+
   it('a skeleton, then one row per device; the current one cannot be signed out here', async () => {
     const { container } = render(SessionsPanel);
     expect(container.querySelector('.skeleton')).not.toBeNull();

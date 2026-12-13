@@ -69,14 +69,14 @@ describe('RoomPanel in English', () => {
     render(RoomPanel, { roomId: 'salon' });
     expect(screen.getByText('Mixed — the radiators aren’t in the same mode')).toBeInTheDocument();
     expect(screen.getAllByText('Mixed (average)')).toHaveLength(1);
-    for (const h of [/^Boost/, 'Today', 'Schedule temperatures', 'Radiators · 2']) {
+    for (const h of ['Today', 'Schedule temperatures', 'Radiators · 2']) {
       expect(screen.getByRole('heading', { name: h, level: 3 })).toBeInTheDocument();
     }
     expect(screen.getAllByText('Radiators in different modes').length).toBeGreaterThan(0);
     expect(screen.getAllByRole('radio').map((r) => r.textContent)).toEqual(
       expect.arrayContaining(['24\u00a0h', '7\u00a0d', '30\u00a0d'])
     );
-    expect(within(screen.getByRole('heading', { name: /^Boost/, level: 3 })).getByRole('button')).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('button', { name: /Heat now…$/ })).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getByRole('group', { name: 'Comfort' })).toBeInTheDocument();
   });
   it('a room that does not exist, once the house is known', () => {
@@ -218,23 +218,29 @@ describe('the room panel, in order', () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it('left: name, state and reading, the large Confort (Éco now) with −/+, the « prochaine plage » line and the slider; right: modes, status, then the sections in order', () => {
+  it('head: name and status; left: the dial (Confort during Éco, the reading in words), the « prochaine plage » line, the modes, « Chauffer maintenant… »; right: the sections in order', () => {
     load(one());
     const { container } = render(RoomPanel, { roomId: 'salon' });
-    expect(container.querySelector('.head')).toHaveTextContent('Programme · 19,5 °C');
-    expect(container.querySelector('.head .fig')!.getAttribute('style') ?? '').not.toMatch(/color/);
     expect(container.querySelector('.st')).toHaveTextContent('Programme · Éco jusqu’à 17:30');
     // Programme: −/+ always sets Confort (owner, 2026-10-29), even during an Éco period.
     const primary = screen.getByRole('group', { name: 'Consigne Confort' });
     expect(primary.querySelector('output')).toHaveTextContent('20,0°');
-    expect(screen.getByText('Confort · 20,0 °C')).toBeInTheDocument();
+    expect(primary.querySelector('.top')).toHaveTextContent('Consigne Confort');
+    // The reading is said in words under the figure, never a second big number, never in a colour.
+    expect(primary.querySelector('.under')).toHaveTextContent('19,5 °C dans la pièce');
+    expect(primary.querySelector('.under .fig')!.getAttribute('style') ?? '').not.toMatch(/color/);
     expect(screen.queryByText(/^Éco · /)).toBeNull();
-    expect(container.querySelector('.wait')).toHaveTextContent('Pris en compte à la prochaine plage Confort (17:30) · Chauffer maintenant…');
-    expect(screen.getByRole('slider', { name: 'Consigne Confort' })).toHaveAttribute('aria-valuenow', '20');
-    expect(screen.getByRole('radiogroup', { name: 'Mode de la pièce' })).toBeInTheDocument();
+    expect(container.querySelector('.say.wait')).toHaveTextContent('Pris en compte à la prochaine plage Confort (17:30)');
+    const dial = screen.getByRole('slider', { name: 'Consigne Confort' });
+    expect(dial).toHaveAttribute('aria-valuenow', '20');
+    expect(dial).toHaveAttribute('aria-valuetext', '20,0\u00a0°C, 19,5\u00a0°C dans la pièce');
+    const modes = screen.getByRole('radiogroup', { name: 'Mode de la pièce' });
+    expect([...modes.querySelectorAll('[role="radio"]')].map((r) => r.textContent)).toEqual(['Arrêt', 'Programme', 'Manuel']);
+    expect(screen.getByRole('button', { name: /Chauffer maintenant…$/ })).toHaveAttribute('aria-expanded', 'false');
     const heads = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent?.trim().replace(/\s+/g, ' '));
-    expect(heads.map((h) => h?.split(' ex.')[0])).toEqual(['Chauffe temporaire', 'Aujourd’hui', 'Énergie aujourd’hui', 'Températures du programme', 'Radiateurs · 1']);
+    expect(heads).toEqual(['Aujourd’hui', 'Énergie aujourd’hui', 'Températures du programme', 'Radiateurs · 1']);
     expect(screen.getByRole('link', { name: 'Modifier les horaires' })).toHaveAttribute('href', '/schedule?room=salon');
+    expect(screen.getByRole('link', { name: 'Énergie de la pièce' })).toHaveAttribute('href', '/energy#energy-where');
   });
 
   it('the reading opens its Fiche: each radiator, the target, where it comes from', async () => {
@@ -280,10 +286,7 @@ describe('the room panel, in order', () => {
     await new Promise((r) => setTimeout(r, 1600));
     expect(api.roomSetpoint).toHaveBeenCalledTimes(1);
     expect(api.roomSetpoint).toHaveBeenCalledWith('salon', 'comfort', 21.5);
-    const disc = screen.getByRole('button', { name: /^Chauffe temporaire/ });
-    expect(disc).toHaveAttribute('aria-expanded', 'false');
-    await fireEvent.click(screen.getByRole('button', { name: 'Chauffer maintenant…' }));
-    expect(disc).toHaveAttribute('aria-expanded', 'true');
+    await fireEvent.click(screen.getByRole('button', { name: /Chauffer maintenant…$/ }));
     expect(screen.getByRole('button', { name: 'Lancer' })).toBeInTheDocument();
   });
 
@@ -306,20 +309,25 @@ describe('the room panel, in order', () => {
     expect(api.roomSetpoint).toHaveBeenCalledWith('salon', 'eco', 2);
   });
 
-  it('Chauffe temporaire: a closed disclosure, then a sentence with its consequence, and Lancer', async () => {
+  it('« Chauffer maintenant… » unfolds its choice: a sentence, the duration, the consequence, Annuler and Lancer', async () => {
+    Element.prototype.scrollIntoView ??= () => {}; // jsdom has none
     load(one());
     render(RoomPanel, { roomId: 'salon' });
-    const disc = screen.getByRole('button', { name: /^Chauffe temporaire/ });
-    expect(disc).toHaveAttribute('aria-expanded', 'false');
+    const open = screen.getByRole('button', { name: /Chauffer maintenant…$/ });
+    expect(open).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('button', { name: 'Lancer' })).toBeNull();
-    await fireEvent.click(disc);
-    expect(disc).toHaveAttribute('aria-expanded', 'true');
+    await fireEvent.click(open);
+    expect(screen.getByRole('heading', { name: 'Chauffe temporaire', level: 3 })).toBeInTheDocument();
     expect(screen.getByText('Chauffer à')).toBeInTheDocument();
     expect(screen.getByText('Puis retour au programme vers 15:48.')).toBeInTheDocument();
-    await fireEvent.change(screen.getByRole('combobox', { name: 'Durée' }), { target: { value: '4' } });
+    await fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Durée' })).getByRole('radio', { name: /^4\sh$/ }));
     expect(screen.getByText('Puis retour au programme vers 17:48.')).toBeInTheDocument();
     await fireEvent.click(screen.getByRole('button', { name: 'Lancer' }));
     expect(api.roomBoost).toHaveBeenCalledWith('salon', 21, 240);
+    // Annuler folds it back to the one button, which takes the focus again.
+    await fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+    await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: /Chauffer maintenant…$/ })));
+    expect(screen.queryByRole('button', { name: 'Lancer' })).toBeNull();
   });
 
   it('an active boost reads its temperature and end, with Arrêter', async () => {
@@ -327,8 +335,12 @@ describe('the room panel, in order', () => {
     load(one(), {}, [boost]);
     const { container } = render(RoomPanel, { roomId: 'salon' });
     expect(container.querySelector('.st')).toHaveTextContent('Chauffe temporaire · 22,0 °C jusqu’à 21:45');
-    expect(container.querySelector('.boostcard')).toHaveTextContent('Chauffe temporaire · 22,0 °C jusqu’à 21:45');
+    // The card is the primary button's place while it runs: the time left, the consequence, Arrêter.
+    expect(container.querySelector('.boostcard')).toHaveTextContent(/^Chauffe temporaire · encore 7\sh\s57/);
     expect(container.querySelector('.boostcard')).toHaveTextContent('Puis retour au programme vers 21:45.');
+    expect(screen.queryByRole('button', { name: /Chauffer maintenant…$/ })).toBeNull();
+    // No mode reads as selected while it runs.
+    expect(screen.getByRole('radiogroup', { name: 'Mode de la pièce' }).querySelector('[aria-checked="true"]')).toBeNull();
     // −/+ changes the boost temperature (resent with the same end).
     expect(screen.getByRole('group', { name: 'Consigne Chauffe temp.' }).querySelector('output')).toHaveTextContent('22,0°');
     await fireEvent.click(screen.getByRole('button', { name: 'Arrêter' }));
@@ -350,10 +362,11 @@ describe('the room panel, in order', () => {
     expect(screen.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument();
   });
 
-  it('phone: the slider between −/+, the sections behind « Programme, températures, radiateurs »', async () => {
+  it('phone: the dial with its −/+, the sections behind « Programme, températures, radiateurs »', async () => {
     load(one());
     const { container } = render(RoomPanel, { roomId: 'salon', layout: 'sheet' });
-    expect(container.querySelector('.stepper.around .mid [role="slider"]')).not.toBeNull();
+    expect(container.querySelector('.dial [role="slider"]')).not.toBeNull();
+    expect(container.querySelector('.vs')).toBeNull();
     const more = screen.getByRole('button', { name: 'Programme, températures, radiateurs' });
     expect(more).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('heading', { name: 'Radiateurs · 1' })).toBeNull();
@@ -364,18 +377,23 @@ describe('the room panel, in order', () => {
   it('« Lancer… » from the tableau opens the Chauffe temporaire form at once (phone: the sections too)', () => {
     load(one());
     render(RoomPanel, { roomId: 'salon', layout: 'sheet', boostFirst: true });
-    expect(screen.getByRole('button', { name: /^Chauffe temporaire/, expanded: true })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Chauffe temporaire', level: 3 })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Lancer' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Chauffer maintenant…$/ })).toBeNull();
   });
 
-  it('Arrêt: no setpoint, a dim slider, « Remettre en programme »', async () => {
+  it('Arrêt: no setpoint, the reading is the one figure, a dim dial; « Programme » in the mode switch puts it back', async () => {
     load(one({ mode: 'off' }), { mode: 'off' });
     const { container } = render(RoomPanel, { roomId: 'salon' });
-    expect(container.querySelector('.display.off')).toHaveTextContent('Arrêt');
+    expect(container.querySelector('.dial output')).toHaveTextContent('19,5°');
+    expect(container.querySelector('.dial output')).toHaveClass('muted');
+    expect(container.querySelector('.dial .top')).toHaveTextContent('Dans la pièce');
+    expect(container.querySelector('.dial .knob')).toBeNull();
     expect(screen.queryByRole('group', { name: /^Consigne/ })).toBeNull();
     expect(screen.getByRole('slider', { name: 'Consigne' })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByText('Pas de consigne à l’arrêt')).toBeInTheDocument();
-    await fireEvent.click(screen.getByRole('button', { name: 'Remettre en programme' }));
+    expect(screen.queryByRole('button', { name: 'Remettre en programme' })).toBeNull();
+    await fireEvent.click(screen.getByRole('radio', { name: 'Programme' }));
     expect(api.roomMode).toHaveBeenCalledWith('salon', 'program');
   });
 
@@ -385,7 +403,10 @@ describe('the room panel, in order', () => {
     expect(container.querySelector('.notice.bad')).toHaveTextContent(/Fenêtre ouverte, signalée par le radiateur/);
     // No −/+ while the window is open (the setpoint is kept, paused): no heat colour either.
     expect(screen.queryByRole('group', { name: /^Consigne/ })).toBeNull();
-    expect(screen.getByText('Éco · en pause · actuellement 19,5 °C')).toBeInTheDocument();
+    expect(container.querySelector('.dial .top')).toHaveTextContent('Éco · en pause');
+    expect(container.querySelector('.dial .under')).toHaveTextContent('19,5 °C dans la pièce');
+    expect(container.querySelector('.dial output')).toHaveClass('muted');
+    expect(container.querySelector('.dial.heating')).toBeNull();
   });
 
   it('offline: no reading, a calm notice with the last reading and its time, controls paused with the last known mode', () => {
@@ -449,14 +470,16 @@ describe('the room panel, in order', () => {
     load(one());
     const { container } = render(RoomPanel, { roomId: 'salon' });
     expect(container.querySelector('.st')).toHaveTextContent('Schedule · Eco until 17:30');
-    expect(screen.getByText('Comfort · 20.0 °C')).toBeInTheDocument();
-    expect(container.querySelector('.wait')).toHaveTextContent('Applies from the next comfort period (17:30) · Heat now…');
+    expect(container.querySelector('.dial .top')).toHaveTextContent('Setpoint Comfort');
+    expect(container.querySelector('.dial .under')).toHaveTextContent('19.5 °C in the room');
+    expect(container.querySelector('.say.wait')).toHaveTextContent('Applies from the next comfort period (17:30)');
+    expect(screen.getByRole('button', { name: /Heat now…$/ })).toBeInTheDocument();
     expect(screen.getByText('3.0 °C below comfort')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Edit schedule' })).toBeInTheDocument();
   });
 });
 
-describe('the room sheet: −/+ and the slider share one unsent value', () => {
+describe('the room sheet: −/+ and the dial share one unsent value', () => {
   // Tuesday 13 October 2026, 13:48 in Paris.
   const now = Date.parse('2026-10-13T11:48:00Z');
   const rad = { ...base, id: 'a', name: 'Radiateur', mode: 'manual' as const, target: 20, comfort: 20, reachable: true };
@@ -483,7 +506,7 @@ describe('the room sheet: −/+ and the slider share one unsent value', () => {
     figure: screen.getByRole('group', { name: 'Consigne Manuel' }).querySelector('output')!
   });
 
-  it('the slider, then + inside the wait: + continues from the slider’s value and one command goes out', async () => {
+  it('the dial, then + inside the wait: + continues from the dial’s value and one command goes out', async () => {
     render(RoomPanel, { roomId: 'salon' });
     const { plus, slider, figure } = parts();
     await fireEvent.keyDown(slider, { key: 'ArrowUp' });
@@ -503,16 +526,16 @@ describe('the room sheet: −/+ and the slider share one unsent value', () => {
     expect(api.roomSetpoint).toHaveBeenCalledTimes(1);
   });
 
-  it('+ twice, then the slider: the slider steps from the value on screen and the last value shown is the one sent', async () => {
+  it('+ twice, then the dial: the dial steps from the value on screen and the last value shown is the one sent', async () => {
     const { container } = render(RoomPanel, { roomId: 'salon' });
     const { plus, slider, figure } = parts();
     await tap(plus);
     await tap(plus);
     expect(figure).toHaveTextContent('21,0');
     expect(slider).toHaveAttribute('aria-valuenow', '21');
-    // Not sent yet: both controls are dashed.
-    expect(container.querySelector('.vs .fill')).toHaveClass('pending');
-    expect(container.querySelector('.stepper.lg')).toHaveClass('pending');
+    // Not sent yet: dashed.
+    expect(container.querySelector('.dial')).toHaveClass('pending');
+    expect(container.querySelector('.dial output svg.edge')).toHaveClass('pending');
     await fireEvent.keyDown(slider, { key: 'ArrowUp' });
     await fireEvent.keyUp(slider, { key: 'ArrowUp' });
     expect(figure).toHaveTextContent('21,5');
@@ -538,7 +561,7 @@ describe('the room sheet: −/+ and the slider share one unsent value', () => {
     expect(api.roomSetpoint).toHaveBeenCalledTimes(1);
   });
 
-  it('a rejected send shows the radiator’s value again on both controls', async () => {
+  it('a rejected send shows the radiator’s value again on the dial', async () => {
     vi.mocked(api.roomSetpoint).mockRejectedValue(new Error('refused'));
     render(RoomPanel, { roomId: 'salon' });
     const { slider, figure } = parts();

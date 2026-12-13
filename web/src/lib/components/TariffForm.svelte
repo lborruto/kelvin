@@ -278,6 +278,20 @@
     flex-wrap: wrap;
     gap: 8px;
   }
+  /* A phone: the form is longer than the screen, so « Enregistrer » stays in reach, pinned above the tab bar while
+     the form is on screen (it never leaves the form: sticky inside it). */
+  @media (max-width: 1023px) {
+    .buttons {
+      position: sticky;
+      bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 8px);
+      z-index: 1;
+      margin: 0 -16px -14px;
+      padding: 10px 16px 14px;
+      background: var(--s1);
+      border-top: 1px solid var(--line);
+      border-radius: 0 0 var(--r-widget) var(--r-widget);
+    }
+  }
   input[readonly] {
     color: var(--mu);
   }

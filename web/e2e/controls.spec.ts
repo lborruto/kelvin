@@ -93,17 +93,28 @@ test.describe('compact controls', () => {
   });
 
   test('time fields are as wide as their value; the phone « Envoyer » is the SendBar’s ink pill', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
+    // Desktop: the day editor's time fields are as wide as « 22:00 ».
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/schedule?day=monday');
     await settled(page);
     const time = page.locator('.slots input[type="time"]').first();
     const w = (await time.boundingBox())!.width;
     expect(w).toBeLessThanOrEqual(6.5 * 15 + 0.5);
-    // One period per line from 320 px: the remove button sits on the times' row.
+    // Phone: a period's sheet keeps − time + on one row from 320 px, the time whole, − and + with 44 px hits.
     await page.setViewportSize({ width: 320, height: 800 });
-    const row = page.locator('.slots li').first();
-    const [a, b] = [await row.locator('input').first().boundingBox(), await row.locator('.btn-icon').boundingBox()];
-    expect(Math.abs(a!.y + a!.height / 2 - (b!.y + b!.height / 2))).toBeLessThan(2);
+    await page.getByRole('button', { name: /^Confort ·/ }).first().click();
+    const sheet = page.getByRole('dialog', { name: 'Plage Confort' });
+    for (const edge of ['Début', 'Fin']) {
+      const group = sheet.getByRole('group', { name: edge, exact: true });
+      const field = group.locator('input[type="time"]');
+      const [minus, plus] = [group.getByRole('button').first(), group.getByRole('button').last()];
+      const [f, a, b] = [await field.boundingBox(), await minus.boundingBox(), await plus.boundingBox()];
+      expect(Math.abs(f!.y + f!.height / 2 - (a!.y + a!.height / 2))).toBeLessThan(2);
+      expect(Math.abs(f!.y + f!.height / 2 - (b!.y + b!.height / 2))).toBeLessThan(2);
+      expect(await field.evaluate((el: HTMLInputElement) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      expect(await hitsAround(minus, 4)).toEqual({ above: true, below: true });
+    }
+    await page.keyboard.press('Escape');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.locator('button.add').first().evaluate((el: HTMLButtonElement) => el.click());
     const send = page.getByRole('button', { name: 'Envoyer' });

@@ -431,7 +431,7 @@
 {#if ready}{#each alerts.of(['price_change', 'consent_expiring', 'linky_stalled', 'hc_changed']) as a (a.id)}<AlertCallout alert={a} />{/each}{/if}
 
 {#snippet barsPanel()}
-  <section class="panel bars-w" class:span2={!dayish} class:fill={barsFill} aria-labelledby="bars-title">
+  <section class="panel bars-w" class:span2={!dayish} class:half={dayish} class:fill={barsFill} aria-labelledby="bars-title">
     <div class="whead">
       <div class="wtitle"><h2 id="bars-title">{barsTitle}</h2>{#if barsAside}<span class="aside num">{' · '}{barsAside}</span>{/if}</div>
       {#if chart?.linky}
@@ -496,7 +496,7 @@
 
 {#snippet tempoPanel()}
   {#if tempoLens}
-    <section class="panel tempo-w" aria-labelledby="tempo-title">
+    <section class="panel tempo-w half" aria-labelledby="tempo-title">
       <h3 id="tempo-title">{m.energyBoard.tempoTitle}</h3>
       <TempoRows lens={tempoLens} />
       <p class="muted small">{m.energyBoard.tempoNote}</p>
@@ -510,7 +510,7 @@
     <div class="cq"><div class="panels sk-board" aria-hidden="true">
       <div class="skeleton panel-sk span2" style:height="330px"></div>
       <div class="skeleton panel-sk hero-sk"></div>
-      {#each [236, 236, 236] as h, i (i)}<div class="skeleton panel-sk" style:height="{h}px"></div>{/each}
+      {#each [236, 236, 236] as h, i (i)}<div class="skeleton panel-sk" class:half={i < 2} style:height="{h}px"></div>{/each}
     </div></div>
   {/if}
 {:else if loaded && main && chart}
@@ -565,16 +565,17 @@
       <EnergyMonths class={boardWide ? 'span2 column' : 'span2'} keys={bars.map((b) => b.key)} {details} last={data.last} onopen={drill} />
     {/if}
     {#if dayish}
-      <PowerPanel view={loaded.view} day={powerDay} week={main.period.curve} failed={!!data.dayError} />
+      <PowerPanel view={loaded.view} day={powerDay} week={main.period.curve} failed={!!data.dayError} class="half" />
     {/if}
     {#if tempoLens}{@render tempoPanel()}{:else}
-      <HcHpPanel lens={main.hc_lens} tariff={main.tariff} hpKwh={main.period.hp_kwh} kwh={main.period.kwh} hcKwh={main.period.hc_kwh} option={main.option} tempo={null} />
+      <HcHpPanel lens={main.hc_lens} tariff={main.tariff} hpKwh={main.period.hp_kwh} kwh={main.period.kwh} hcKwh={main.period.hc_kwh} option={main.option} tempo={null} class="half" />
     {/if}
     {#if loaded.view === 'month' && data.dayIso}
-      <CurveMini dayIso={data.dayIso} day={data.day} split={main.tariff} bar={dayBar} onopen={openCurve} />
+      <CurveMini dayIso={data.dayIso} day={data.day} split={main.tariff} bar={dayBar} onopen={openCurve} class="half" />
     {/if}
+    <!-- Mois has three cells in this row: on a two-column board the rooms take the whole width under the other two. -->
     <WhereTop heating={main.heating} linky={main.linky} rows={main.by_radiator} span={elapsed ?? loaded.period}
-      tariff={main.tariff} aside={whereAside} onmore={openWhere} />
+      tariff={main.tariff} aside={whereAside} onmore={openWhere} class={loaded.view === 'month' ? '' : 'half'} />
   {/if}
 
   {#if roomDay && data.dayIso}
@@ -839,7 +840,7 @@
   /* The board answers to its own width (the sidebar takes 220 px). One column, then from 900 px of content the
      Tableau grid: two flexible columns and the 330 px Résumé column. */
   .cq {
-    container-type: inline-size;
+    container: board / inline-size;
     margin-top: 16px;
   }
   .panels {
@@ -851,9 +852,34 @@
     min-width: 0;
     transition: opacity var(--t-state) ease;
   }
-  /* A new period is on its way: the old one stays, dimmed, instead of a blank « Chargement… ». */
+  /* A new period is on its way: the old one stays, dimmed, instead of a blank « Chargement… ». On a one-column board
+     the Résumé's box steps aside (EnergyHero), so its two parts are dimmed instead. */
   .panels.busy > :global(*) {
     opacity: 0.55;
+  }
+  @container board (max-width: 639px) {
+    .panels > :global(.hero .answer),
+    .panels > :global(.hero .keys) {
+      transition: opacity var(--t-state) ease;
+    }
+    .panels.busy > :global(.hero .answer),
+    .panels.busy > :global(.hero .keys) {
+      opacity: 0.55;
+    }
+  }
+  /* A two-column board (640–899 px: a 1024 px desktop, a tablet): the leading chart, the Résumé and the long
+     sections take the whole width; the small widgets (`half`) pair up, so the board is no stack of wide, half-empty
+     cards. */
+  @container board (min-width: 640px) and (max-width: 899px) {
+    .panels {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .panels > :global(*) {
+      grid-column: 1 / -1;
+    }
+    .panels > :global(.half) {
+      grid-column: auto;
+    }
   }
   /* Every board cell is a Tableau widget: --s1, radius 22, flat. */
   .panels > :global(.panel) {
@@ -957,9 +983,6 @@
     .panels.year > :global(.months) {
       grid-row: span 2;
     }
-    .where-wrap[hidden] {
-      margin-top: -16px;
-    }
     .panels > :global(.panel) {
       padding: 18px 20px;
     }
@@ -1045,8 +1068,12 @@
     gap: 10px;
     min-width: 0;
   }
+  /* Closed, it takes no grid track (a zero-height track still added a second gap: a negative margin cannot shrink a
+     track below zero), so the cells around it keep the board's own gap; it stays in the DOM, findable. */
   .where-wrap[hidden] {
-    margin-top: calc(-1 * var(--gap-w));
+    position: absolute;
+    height: 0;
+    margin: 0;
   }
   .where-wrap > :global(.panel) {
     padding: 18px 20px;

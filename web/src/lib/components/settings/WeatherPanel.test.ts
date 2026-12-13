@@ -156,10 +156,10 @@ describe('WeatherPanel', () => {
     spy.mockRestore();
   });
 
-  it('« Supprimer » asks in a sheet, Annuler focused; confirming removes once and shows the off state', async () => {
+  it('« Supprimer le lieu » (apart from « Changer de lieu ») asks in a sheet, Annuler focused; confirming removes once and shows the off state', async () => {
     vi.mocked(api.weatherSettings).mockResolvedValue(LYON);
     render(WeatherPanel);
-    await fireEvent.click(await screen.findByRole('button', { name: 'Supprimer' }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Supprimer le lieu' }));
     const dialog = screen.getByRole('dialog', { hidden: true });
     expect(dialog).toHaveAttribute('open');
     expect(within(dialog).getByText('Les températures extérieures enregistrées seront effacées.')).toBeTruthy();

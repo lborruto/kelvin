@@ -4,6 +4,7 @@ import { api, ApiError } from '#lib/api/client.js';
 import type { HolidaySettings } from '#lib/api/types.js';
 import { applyLocale } from '#lib/i18n/index.js';
 import { holidays } from '#lib/stores/holidays.svelte.js';
+import { house } from '#lib/stores/house.svelte.js';
 import { toasts } from '#lib/stores/toasts.svelte.js';
 import HolidaysPanel from './HolidaysPanel.svelte';
 
@@ -32,6 +33,12 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-12-13T11:00:00Z'));
   toasts.items = [];
   holidays.reset();
+  house.rooms = [
+    { id: 'p-salon', name: 'Salon', radiator_ids: ['r1'] },
+    { id: 'p-ch', name: 'Chambre', radiator_ids: ['r2'] },
+    { id: 'p-vide', name: 'Grenier', radiator_ids: [] }
+  ] as never;
+  holidays.apply({ enabled: true, current: null, next: null, switched: [], programmed: ['r1'] });
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -51,7 +58,7 @@ describe('HolidaysPanel', () => {
     expect(screen.getByText(/^Zone A\s: Besançon, Bordeaux/)).toBeInTheDocument();
     expect(screen.getByText(/^Zone C\s: Créteil/)).toBeInTheDocument();
     expect(screen.queryByText('Prochaines vacances')).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Régler le programme vacances' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Programme vacances par pièce' })).toBeNull();
     expect(onstate).toHaveBeenLastCalledWith('Désactivées');
   });
 
@@ -71,7 +78,11 @@ describe('HolidaysPanel', () => {
       'href',
       'https://data.education.gouv.fr/explore/dataset/fr-en-calendrier-scolaire/'
     );
-    expect(screen.getByRole('link', { name: 'Régler le programme vacances' })).toHaveAttribute('href', '/schedule');
+    // Each room with radiators: its holiday programme state, leading to its Programme.
+    const rooms = screen.getByRole('region', { name: 'Programme vacances par pièce' });
+    expect(within(rooms).getByText(/Il se crée dans Programme, onglet/)).toBeInTheDocument();
+    expect(within(rooms).getByRole('link', { name: /^Salon\b.*Programme vacances prêt/ })).toHaveAttribute('href', '/schedule?room=p-salon');
+    expect(within(rooms).getByRole('link', { name: /^Chambre\b.*Pas de programme vacances/ })).toHaveAttribute('href', '/schedule?room=p-ch');
     expect(onstate).toHaveBeenLastCalledWith('Zone A · prochaines vacances le sam. 19 déc.');
   });
 
@@ -137,6 +148,6 @@ describe('HolidaysPanel', () => {
     expect(screen.getByRole('radiogroup', { name: 'School zone' })).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'None' })).toBeInTheDocument();
     expect(screen.getByText(/^Official school calendar · data\.education\.gouv\.fr · Open Licence · read /)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Set the holiday schedule' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Holiday schedule by room' })).toBeInTheDocument();
   });
 });

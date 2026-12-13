@@ -273,7 +273,7 @@
   .page {
     display: grid;
     gap: 16px;
-    max-width: 1080px;
+    max-width: 1100px;
     min-width: 0;
   }
   .page > :global(.sh) {

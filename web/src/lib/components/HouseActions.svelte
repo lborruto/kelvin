@@ -56,11 +56,15 @@
   }
 </script>
 
-<div class="wrap" class:stacked>
+<!-- `menu` (Maison's phone title row): the wrapper steps aside (`display: contents`) so the screen places the buttons
+     beside the title and the command's tag on a line of its own under it (`.tagrow`), never squeezing the title. -->
+<div class="wrap" class:stacked class:menu>
   <div class="actions" class:stacked>
     {#if menu}
-      {#if away}<button type="button" class="btn btn-icon edged" class:on={!!awayOn} aria-label={awayLabel} title={awayLabel}
-          onclick={openAway}><Icon name="away" size={18} />{#if awayOn}<span class="adot" aria-hidden="true"></span>{/if}</button>{/if}
+      <!-- « Partir… » in words (a lone suitcase glyph read as nothing to a newcomer); while an absence runs it reads
+           « Absence » in cool on a cool tint, its end in the name (« Absence · dim. 18:00 »), and opens it. -->
+      {#if away}<button type="button" class="btn awayb" class:on={!!awayOn} aria-label={awayOn ? awayLabel : undefined}
+          onclick={openAway}><Icon name="away" size={16} /><span>{awayOn ? m.maison.away : awayLabel}</span></button>{/if}
       <Menu label={m.maison.more} items={[
         { label: m.houseActions.allOff, icon: 'power', onselect: ask, disabled: blocked ? (house.online ? m.away.busy : m.away.waiting) : null },
         { label: m.houseActions.allProgram, icon: 'resume', onselect: () => !blocked && runHouse(() => api.houseProgram()),
@@ -85,7 +89,8 @@
     <button type="button" class="btn btn-sm" aria-disabled={blocked} onclick={ask}><Icon name="power" size={16} />{m.houseActions.allOff}</button>
     {/if}
   </div>
-  <PendingTag {pending} onretry={retry} ondismiss={(id) => house.dismiss(id)} />
+  {#if menu}<div class="tagrow"><PendingTag {pending} onretry={retry} ondismiss={(id) => house.dismiss(id)} /></div>
+  {:else}<PendingTag {pending} onretry={retry} ondismiss={(id) => house.dismiss(id)} />{/if}
 </div>
 
 <dialog bind:this={dialog} aria-labelledby="{uid}-all-off-title" aria-describedby="{uid}-all-off-body">
@@ -103,6 +108,9 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
+  }
+  .wrap.menu {
+    display: contents;
   }
   .wrap.stacked {
     flex-direction: column;
@@ -132,6 +140,17 @@
   }
   .btn-icon.on {
     position: relative;
+  }
+  .awayb {
+    background: var(--s2);
+    color: var(--tx);
+    transition:
+      background-color var(--t-state) ease,
+      color var(--t-state) ease;
+  }
+  .awayb.on {
+    background: color-mix(in srgb, var(--cool) 16%, var(--s2));
+    color: var(--cool);
   }
   .adot {
     position: absolute;

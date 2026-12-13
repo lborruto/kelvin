@@ -68,7 +68,8 @@ test('schedule: Chambre 1 shows its locked days read-only', async ({ page, isMob
   await expect(sunday.getByRole('button')).toHaveAccessibleName(/^[^(]+\(Dimanche, (aujourd’hui, )?20:00–24:00, .*Fin à minuit\s:\smodifiez ce jour/);
   await expect(page.getByRole('button', { name: /^[^(]+\(Samedi, (aujourd’hui, )?Plage non reconnue/ })).toBeVisible();
   if (isMobile) {
-    await expect(page.locator('[data-lock="sunday"]')).toContainText(/Fin à minuit\s:\smodifiez ce jour/);
+    // A phone explains a locked day in place, under the strip, once it is picked.
+    await page.locator('[data-day="saturday"]').getByRole('button').click();
     await expect(page.locator('[data-lock="saturday"]')).toContainText('Plage non reconnue');
   } else {
     await expect(sunday.locator('.why')).toHaveText('fin à minuit');
@@ -78,6 +79,7 @@ test('schedule: Chambre 1 shows its locked days read-only', async ({ page, isMob
   // Opened, the day is shown but never editable.
   await sunday.getByRole('button').click();
   await expect(page.getByRole('heading', { name: /^Dimanche/ })).toBeVisible();
+  if (isMobile) await expect(page.locator('[data-lock="sunday"]')).toContainText(/Fin à minuit\s:\smodifiez ce jour/);
   await expect(page.getByText(/^Fin à minuit\s:\smodifiez ce jour/)).toBeVisible();
   await expect(page.getByText('Ce jour reste tel que le radiateur l’a.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Ajouter une plage le Dimanche' })).toHaveCount(0);
@@ -134,6 +136,10 @@ test('sessions: sign out another device; it is asked to log in again', async ({ 
   const panel = page.locator('#sessions');
   await expect(panel.getByText('cet appareil', { exact: true })).toBeVisible();
   await expect(panel.getByText(/^connecté le /).first()).toBeVisible();
+  // This device first; past a few, the older sessions fold under « Appareils plus anciens »: open it so every row counts.
+  await expect(panel.locator('.row').first()).toContainText('cet appareil');
+  const older = panel.getByRole('button', { name: /^Appareils plus anciens/ });
+  if (await older.count()) await older.click();
   const buttons = panel.getByRole('button', { name: /^Déconnecter (?!les)/ });
   const before = await buttons.count();
   expect(before).toBeGreaterThan(0);

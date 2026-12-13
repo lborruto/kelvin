@@ -19,6 +19,7 @@
   import Disclosure from '../Disclosure.svelte';
   import Freshness from '../Freshness.svelte';
   import GroupedList from '../GroupedList.svelte';
+  import ListRow from '../ListRow.svelte';
   import Notice from '../Notice.svelte';
   import Sheet from '../Sheet.svelte';
   import PlaceSearch from './PlaceSearch.svelte';
@@ -178,7 +179,8 @@
               <input class="w-coord" inputmode="decimal" autocomplete="off" bind:value={lat}
                 aria-invalid={formError ? 'true' : undefined} aria-describedby={formError ? `${uid}-err` : undefined} /></label>
             <label class="field"><span>{m.weather.lon}</span>
-              <input class="w-coord" inputmode="decimal" autocomplete="off" bind:value={lon}
+              <!-- No decimal keypad: west of Greenwich (Brittany) a longitude is negative, and iOS' decimal pad has no −. -->
+              <input class="w-coord" autocomplete="off" bind:value={lon}
                 aria-invalid={formError ? 'true' : undefined} aria-describedby={formError ? `${uid}-err` : undefined} /></label>
             <label class="field"><span>{m.weather.elevation}</span>
               <input class="w-coord" inputmode="decimal" autocomplete="off" bind:value={alt}
@@ -206,10 +208,10 @@
     </GroupedList>
     {#if formError}<p class="error" role="alert" in:fade={{ duration: dur(T.state) }}>{formError()}</p>{/if}
     {#if changing}<div class="grp pad" in:rise={{ y: 4 }}>{@render search()}</div>{/if}
-    <div class="actions">
-      {#if !changing}<button type="button" class="btn btn-ghost" onclick={() => (changing = true)}>{m.weather.change}</button>{/if}
-      <button type="button" class="btn danger" aria-disabled={busy} onclick={ask}>{m.weather.remove}</button>
-    </div>
+    {#if !changing}<div class="actions"><button type="button" class="btn btn-ghost" onclick={() => (changing = true)}>{m.weather.change}</button></div>{/if}
+    <!-- The destructive action stands apart from « Changer de lieu », in its own group, and asks first with its
+         consequence (the stored outdoor temperatures go too). -->
+    <div class="remove"><GroupedList><ListRow label={m.weather.removeRow} danger chevron={false} onclick={ask} /></GroupedList></div>
   </section>
 {/if}
 {#if settings !== undefined}{@render attribution()}{/if}
@@ -297,8 +299,8 @@
   .sheet-actions {
     justify-content: flex-end;
   }
-  .danger {
-    color: var(--bad);
+  .remove {
+    margin-top: 12px;
   }
   .error {
     margin: 0;

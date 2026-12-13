@@ -642,9 +642,14 @@ test.describe('Énergie Tableau board', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/energy');
     await settled(page);
-    const hero = (await page.locator('.hero').boundingBox())!;
+    // On a one-column board the Résumé's box steps aside: its answer leads, the key figures follow the bars.
+    const hero = (await page.locator('.hero .answer').boundingBox())!;
     const bars = (await page.locator('.bars-w').boundingBox())!;
+    const keys = (await page.locator('.hero .keys').boundingBox())!;
     expect(hero.y).toBeLessThan(bars.y);
+    expect(keys.y).toBeGreaterThan(bars.y + bars.height);
+    // The first viewport holds the answer and the top of the chart.
+    expect(bars.y).toBeLessThan(844);
     await expect(page.locator('.w-where')).toBeVisible();
     await expect(page.locator('.w-curve')).toBeVisible();
     await page.locator('.w-curve').getByRole('button', { name: /^par demi-heure, courbe du / }).click();

@@ -46,7 +46,7 @@ test('weather off, on, off', async ({ page }) => {
   await page.keyboard.press('Escape');
 
   await page.goto('/home/weather');
-  await page.getByRole('button', { name: 'Supprimer' }).click();
+  await page.getByRole('button', { name: 'Supprimer le lieu' }).click();
   const sheet = page.getByRole('dialog', { name: /^Supprimer le lieu et l’historique météo\s?\?$/ });
   await expect(sheet.getByRole('button', { name: 'Annuler' })).toBeFocused();
   await sheet.getByRole('button', { name: 'Supprimer' }).click();

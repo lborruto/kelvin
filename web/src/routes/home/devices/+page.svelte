@@ -1,5 +1,5 @@
 <!-- Réglages › Pièces et appareils (Tableau §4, mockups 5): the lead and the SyncLine with « Synchroniser »,
-     « Nouvelle pièce », one grouped list per Cozytouch room with its « ⋯ » (Renommer la pièce, Supprimer la pièce
+     « Nouvelle pièce » (in the header on desktop; after the rooms on a phone, as adding is rarer than renaming), one grouped list per Cozytouch room with its « ⋯ » (Renommer la pièce, Supprimer la pièce
      with its reason) and its radiators, each with its « ⋯ » (Renommer, Déplacer vers…, Faire clignoter, Voir les
      appareils); then « Box et pont Cozytouch » and the other devices. On a phone the menus are action sheets. On
      an experimental server there is no action and the page says « lecture seule sur ce serveur ». Writes go only
@@ -189,16 +189,7 @@
 {:else}
   <p class="intro">{auth.server && !editable ? m.devices.introExperimental(auth.server.name) : m.devices.intro}</p>
   {#if auth.server && !editable}<p class="ro">{m.home.readOnlyServer}</p>{/if}
-  {#if editable && !desktop.matches}
-    <button type="button" class="btn btn-lg new-phone" aria-expanded={creating} onclick={() => (creating = !creating)}><Icon name="plus" size={16} />{m.devices.newRoom}</button>
-  {/if}
-  {#if editable && (creating || createPending)}<div class="new">
-    {#if creating}
-      <LabelForm name={m.devices.newRoomField} kind="room" existing={labels} submitText={m.devices.create}
-        busy={active(createPending)} onsubmit={createRoom} oncancel={() => (creating = false)} />
-    {/if}
-    <PendingTag pending={createPending} onretry={retry} ondismiss={(id) => house.dismiss(id)} />
-  </div>{/if}
+  {#if desktop.matches}{@render newRoom()}{/if}
   {#if setup.sync}<SyncLine sync={setup.sync} {now} />{/if}
   {#each rooms as room (room.id)}
     <RoomBlock {room} radiators={setup.radiators.filter((r) => r.room_id === room.id)} {now} items={roomItems(room)} {radiatorItems}
@@ -217,6 +208,9 @@
       {/snippet}
     </RoomBlock>
   {/each}
+  <!-- A phone: adding a room is rarer than renaming or moving, so it follows the rooms (a full-width secondary
+       button, its form opening in place) instead of heading the page. -->
+  {#if !desktop.matches}{@render newRoom()}{/if}
   <section class="bridges" aria-labelledby="bridges-title">
     <GroupedList label={m.devices.bridges} id="bridges-title" level="h2" tag="ul">
       {#each setup.bridges as d (d.id)}<BridgeRow device={d} {now} icon={d.role === 'box' ? 'box' : d.role === 'bridge' ? 'sync' : null} />{/each}
@@ -225,6 +219,19 @@
   <AppliancesBlock devices={setup.appliances ?? []} {now} />
 {/if}
 </div>
+
+{#snippet newRoom()}
+  {#if editable && !desktop.matches}
+    <button type="button" class="btn btn-block new-phone" aria-expanded={creating} onclick={() => (creating = !creating)}><Icon name="plus" size={16} />{m.devices.newRoom}</button>
+  {/if}
+  {#if editable && (creating || createPending)}<div class="new">
+    {#if creating}
+      <LabelForm name={m.devices.newRoomField} kind="room" existing={labels} submitText={m.devices.create}
+        busy={active(createPending)} onsubmit={createRoom} oncancel={() => (creating = false)} />
+    {/if}
+    <PendingTag pending={createPending} onretry={retry} ondismiss={(id) => house.dismiss(id)} />
+  </div>{/if}
+{/snippet}
 
 {#snippet deviceActions(d: SetupDevice)}
   {#if d.misplaced}
@@ -249,7 +256,7 @@
   .page {
     display: grid;
     gap: 14px;
-    max-width: 760px;
+    max-width: 720px;
     min-width: 0;
   }
   .page > :global(.sh) {
@@ -267,6 +274,7 @@
   }
   .new-phone {
     width: 100%;
+    min-height: 48px;
   }
   .tag {
     padding-bottom: 8px;

@@ -106,7 +106,7 @@
     align-items: center;
     gap: 10px;
     min-height: 44px;
-    padding: 8px var(--gutter);
+    padding: 8px max(var(--gutter), env(safe-area-inset-right)) 8px max(var(--gutter), env(safe-area-inset-left));
     background: var(--s2);
     border-bottom: 1px solid var(--line);
     font-size: 13.5px;

@@ -74,14 +74,22 @@ test('rapid stepper taps send one setpoint', async ({ page }) => {
   await confirmed(page);
 });
 
-test('programme edit round-trips', async ({ page }) => {
+test('programme edit round-trips', async ({ page, isMobile }) => {
   await page.goto('/schedule');
   // « Chambre 2 » is offline in the simulator (read-only here): Salon is edited.
   await page.getByRole('radio', { name: 'Salon' }).click();
   await expect(page.getByRole('radio', { name: 'Salon' })).toHaveAttribute('aria-checked', 'true');
-  // A week row opens its day: beside the week on desktop, as its own view on a phone.
+  // A day opens: beside the week on desktop, under the day strip on a phone.
   await page.getByRole('button', { name: /^[^(]+\(Lundi,/ }).click();
   await expect(page.getByRole('heading', { name: /^Lundi/ })).toBeVisible();
+  if (isMobile) {
+    // A phone edits a period in its sheet; it applies to every day holding the same times until they are unticked.
+    await page.getByRole('button', { name: /^Confort ·/ }).nth(1).click();
+    const sheet = page.getByRole('dialog', { name: 'Plage Confort' });
+    for (const box of await sheet.getByRole('checkbox', { checked: true }).all()) {
+      if ((await box.getAttribute('aria-disabled')) !== 'true') await box.dispatchEvent('click');
+    }
+  }
   await page.getByRole('button', { name: 'Supprimer la plage 2 du Lundi' }).click();
   await expect(page.locator('.sendbar')).toContainText('1 jour modifié');
   await page.getByRole('button', { name: 'Envoyer', exact: true }).click();

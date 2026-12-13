@@ -1,7 +1,9 @@
 <!-- What runs now (Tableau §4, « En ce moment » moved from Réglages to Maison): an absence — « Absence · 12,0 °C
      jusqu’à dim. 18:00 » (open-ended: « Absence · 12,0 °C · jusqu’à votre retour »), which rooms (offline ones named), « Terminer » — and each chauffe temporaire — its rooms,
      temperature and end, « Arrêter ». « Absence » is cool; a running boost's glyph is heat. A boost whose
-     radiators are all offline cannot be stopped (nothing would answer): its button pauses, like the room's. -->
+     radiators are all offline cannot be stopped (nothing would answer): its button pauses, like the room's.
+     Each runs in its own card (2026-12 round 2): a running absence is a cool-tinted card with a cool edge, the one
+     place on Maison that says « the house is away » before anything else, « Terminer » one tap away. -->
 <script lang="ts">
   import type { Override } from '#lib/api/types.js';
   import { run } from '#lib/actions.js';
@@ -10,6 +12,8 @@
   import { m } from '#lib/i18n/index.js';
   import { roomName } from '#lib/setup.js';
   import { house } from '#lib/stores/house.svelte.js';
+  import { dur, rise, T } from '#lib/motion.js';
+  import { fade } from 'svelte/transition';
   import Icon from '../Icon.svelte';
 
   interface Props {
@@ -30,7 +34,7 @@
 
 <ul class="w">
   {#each overrides as o (o.id)}
-    <li>
+    <li class={o.kind} in:rise|global out:fade|global={{ duration: dur(T.exit) }}>
       <span class="pm {o.kind}" aria-hidden="true"><Icon name={o.kind === 'away' ? 'away' : 'flame'} size={18} /></span>
       <div class="tx">
         {#if o.kind === 'away'}
@@ -52,20 +56,24 @@
 <style>
   .w {
     display: grid;
+    gap: 10px;
     margin: 0;
-    padding: 4px 16px;
+    padding: 0;
     list-style: none;
+  }
+  /* A narrow phone: the words keep a readable measure and the button takes the next line, at its end. */
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 12px;
+    padding: 12px 16px;
     border-radius: var(--r-widget);
     background: var(--s1);
   }
-  li {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 10px 0;
-  }
-  li + li {
-    border-top: 1px solid var(--line);
+  li.away {
+    background: color-mix(in srgb, var(--cool) 9%, var(--s1));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cool) 32%, transparent);
   }
   .pm {
     display: grid;
@@ -74,7 +82,7 @@
     width: 40px;
     height: 40px;
     border-radius: 50%;
-    background: var(--s2);
+    background: color-mix(in srgb, var(--cool) 18%, var(--s2));
     color: var(--cool);
   }
   .pm.boost {
@@ -83,8 +91,12 @@
   }
   .tx {
     display: grid;
-    flex: 1;
+    flex: 1 1 170px;
     min-width: 0;
+  }
+  li > .btn {
+    flex: none;
+    margin-left: auto;
   }
   b {
     font-weight: 600;

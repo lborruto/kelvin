@@ -28,7 +28,7 @@ describe('Maison › Tarif', () => {
     vi.mocked(api.settings).mockResolvedValueOnce({ tariff: TARIFF, prefill: null } as never);
     const { container } = render(Page);
     expect(await screen.findByRole('heading', { name: 'Tarif en vigueur' })).toBeInTheDocument();
-    expect(screen.getByText('Option Heures creuses / pleines depuis le 15 janvier 2025')).toBeInTheDocument();
+    expect(screen.getByText('Option HC/HP depuis le 15 janvier 2025')).toBeInTheDocument();
     expect(container.querySelector('main input, section input, select')).toBeNull();
     // The price history is read in place: one dated row per price.
     expect(screen.getByRole('heading', { name: 'Historique des prix' })).toBeInTheDocument();

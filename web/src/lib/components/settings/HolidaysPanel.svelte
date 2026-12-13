@@ -1,22 +1,24 @@
 <!-- Réglages › Vacances scolaires' body. One sentence on what it does; the school zone as wrapping chips
      (« Aucune » turns it off; mainland zones first, the overseas ones once the calendar names them) over the
      académies of zones A, B and C; then, with a zone, the upcoming holidays (first to last holiday day, the one
-     running marked « en cours »), the calendar's source with its Freshness, and the way to Programme, where each
-     room's holiday programme is set. A holiday's name is the calendar's own (French data in both languages).
+     running marked « en cours »), the calendar's source with its Freshness, and « Programme vacances par pièce »: each
+     room's state (in use, ready, none) leading to Programme, where it is created (one sentence says so). A holiday's name is the calendar's own (French data in both languages).
      Right after a zone is first set the calendar is still being fetched: the list holds its place until the SSE
      `holidays` event (or a short retry) brings it. It reports the header's state line through `onstate`. -->
 <script lang="ts">
   import { rise } from '#lib/motion.js';
   import { untrack } from 'svelte';
   import { api } from '#lib/api/client.js';
-  import type { HolidaySettings } from '#lib/api/types.js';
+  import type { HolidayPeriod, HolidaySettings } from '#lib/api/types.js';
   import { fmtDateTime, fmtTime, parisTodayIso } from '#lib/format.js';
   import { freshness } from '#lib/freshness.js';
-  import { DATASET_URL, isRunning, OFFICIAL_SOURCE, periodRange, settingsState } from '#lib/holidays.js';
+  import { DATASET_URL, isRunning, OFFICIAL_SOURCE, periodRange, roomKind, settingsState } from '#lib/holidays.js';
   import { errorText, m } from '#lib/i18n/index.js';
   import { ROUTES } from '#lib/paths.js';
   import { holidays } from '#lib/stores/holidays.svelte.js';
+  import { house } from '#lib/stores/house.svelte.js';
   import { toasts } from '#lib/stores/toasts.svelte.js';
+  import Disclosure from '../Disclosure.svelte';
   import Freshness from '../Freshness.svelte';
   import GroupedList from '../GroupedList.svelte';
   import ListRow from '../ListRow.svelte';
@@ -30,6 +32,8 @@
 
   /** « Aucune »: the Segmented's value for no zone. */
   const NONE = '';
+  /** Holidays in view before « Plus tard ». */
+  const SOON = 3;
   let settings = $state<HolidaySettings | null | undefined>(undefined);
   let failed = $state(false);
   let busy = $state(false);
@@ -84,6 +88,8 @@
     return () => clearInterval(t);
   });
 
+  // The rooms that hold a programme (radiators in them), in Cozytouch order.
+  let rooms = $derived(house.rooms.filter((r) => r.radiator_ids.length));
   let options = $derived([{ value: NONE, label: m.holidays.none }, ...(settings?.zones ?? []).map((z) => ({ value: z, label: z }))]);
   let fetchedAt = $derived(settings?.fetched_at ? settings.fetched_at * 1000 : null);
   let official = $derived(settings?.source === OFFICIAL_SOURCE);
@@ -146,17 +152,18 @@
   {#if zone}
     <section in:rise>
       {#if periods.length}
-        <GroupedList label={m.holidays.upcoming} level="h2" tag="ul">
-          {#each periods as p (p.start)}
-            <li class="li per">
-              <span class="who">
-                <span class="name">{p.name}</span>
-                <span class="when num">{periodRange(p, true, today)}</span>
-              </span>
-              {#if isRunning(p, today)}<span class="chip solid">{m.holidays.current}</span>{/if}
-            </li>
-          {/each}
-        </GroupedList>
+        <!-- The next three in view; the rest of the calendar (a year and more ahead) folds under « Plus tard ». -->
+        <h2 class="grph">{m.holidays.upcoming}</h2>
+        <div class="grp">
+          <ul class="plist" aria-label={m.holidays.upcoming}>{#each periods.slice(0, SOON) as p (p.start)}{@render period(p)}{/each}</ul>
+          {#if periods.length > SOON}
+            <div class="later">
+              <Disclosure title={m.holidays.later} meta={m.holidays.laterMeta(periods.length - SOON)}>
+                <ul class="plist" aria-label={m.holidays.later}>{#each periods.slice(SOON) as p (p.start)}{@render period(p)}{/each}</ul>
+              </Disclosure>
+            </div>
+          {/if}
+        </div>
       {:else}
         <h2 class="grph">{m.holidays.upcoming}</h2>
         {#if fetching}
@@ -172,11 +179,30 @@
       </p>
     </section>
 
-    <div in:rise={{ delay: 28 }}><GroupedList>
-      <ListRow href={ROUTES.schedule} icon="cal" label={m.holidays.edit} />
-    </GroupedList></div>
+    <!-- Which rooms will switch, and the one way to give a room its holiday programme: Programme, « Vacances ». -->
+    <section class="rooms" in:rise={{ delay: 28 }} aria-labelledby="hol-rooms">
+      <h2 class="grph" id="hol-rooms">{m.holidays.rooms}</h2>
+      <p class="note rooms-lead">{m.holidays.roomsLead}</p>
+      <GroupedList>
+        {#each rooms as r (r.id)}
+          {@const k = roomKind(holidays.view, r.radiator_ids)}
+          <ListRow href="{ROUTES.schedule}?room={encodeURIComponent(r.id)}" icon="cal" iconTone={k.hasHoliday ? 'muted' : 'faint'} tall label={r.name}
+            sub={k.on === 'holiday' ? m.holidays.roomOn : k.hasHoliday ? m.holidays.roomReady : m.holidays.roomNone} />
+        {/each}
+      </GroupedList>
+    </section>
   {/if}
 {/if}
+
+{#snippet period(p: HolidayPeriod)}
+  <li class="li per">
+    <span class="who">
+      <span class="name">{p.name}</span>
+      <span class="when num">{periodRange(p, true, today)}</span>
+    </span>
+    {#if isRunning(p, today)}<span class="chip solid">{m.holidays.current}</span>{/if}
+  </li>
+{/snippet}
 
 <style>
   section,
@@ -209,6 +235,23 @@
     margin: 0;
     font-size: 13px;
     color: var(--mu);
+  }
+  .plist {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .plist > .li {
+    border-top: 1px solid var(--line);
+  }
+  .plist > .li:first-child {
+    border-top: 0;
+  }
+  .later {
+    border-top: 1px solid var(--line);
+  }
+  .later .plist > .li:first-child {
+    border-top: 1px solid var(--line);
   }
   .per {
     justify-content: space-between;
@@ -263,6 +306,12 @@
     color: var(--tx);
     text-decoration: underline;
     text-underline-offset: 3px;
+  }
+  .rooms {
+    margin-top: 8px;
+  }
+  .rooms-lead {
+    margin: -2px 16px 8px;
   }
   .head-sk {
     width: 7rem;

@@ -38,7 +38,7 @@
 
 {#snippet inner()}
   {#if icon}<span class="ic {iconTone ?? ''}" class:disc aria-hidden="true"><Icon name={icon} size={disc ? 17 : 18} /></span>{/if}
-  <span class="x"><span class="lb" class:danger>{label}</span>{#if sub}<span class="sub">{sub}</span>{/if}</span>
+  <span class="x"><span class="lb" class:danger>{label}</span>{#if sub}{" "}<span class="sub">{sub}</span>{/if}</span>
   {#if value}<span class="val num">{value}</span>{/if}
   {#if trailing}{@render trailing()}{/if}
   {#if expanded !== undefined}<span class="chev" class:open={expanded} aria-hidden="true"><Icon name="chevron-down" size={16} /></span>

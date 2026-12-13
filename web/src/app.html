@@ -6,6 +6,12 @@
     <!-- One dark theme (Tableau): the browser chrome is the ground (--ground in app.css; theme.test.ts). -->
     <meta name="theme-color" content="#050506" />
     <meta name="color-scheme" content="dark" />
+    <!-- Installed on a phone: the home-screen name, a black status bar with light text above the page (content
+         never slides under the clock, so no top inset to pad), and no phone-number links in figures. -->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Kelvin" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <meta name="format-detection" content="telephone=no" />
     <link rel="icon" href="%sveltekit.assets%/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="%sveltekit.assets%/apple-touch-icon.png" />
     <title>Kelvin</title>
@@ -71,6 +77,7 @@
       #kv-shell i { display: block; height: 150px; margin-top: 10px; border-radius: 20px; background: #1b1b1f; }
       #kv-shell b { display: block; height: 22px; width: 7em; margin: 18px 0 14px; border-radius: 6px; background: #1b1b1f; }
       @media (min-width: 1024px) { #kv-shell { padding: 28px 32px 0 252px; } #kv-shell i { max-width: 640px; } }
+      @media (min-width: 1024px) and (max-width: 1279px) { #kv-shell { padding-left: 120px; } }
       /* Offline first load (direction-2 §7): if the app has not started after 8 s, say why, in the page's
          language (the strings mirror m.page.unreachable and m.common.retry; app-shell.test.ts checks). */
       #kv-shell .off { display: none; margin: 18px 0 0; max-width: 420px; font-weight: 400; font-size: 13px; }

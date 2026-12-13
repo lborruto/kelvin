@@ -474,34 +474,87 @@ describe('/schedule: links and the phone', () => {
     expect(screen.getByRole('heading', { level: 2, name: /^Vendredi/ })).toBeInTheDocument();
   });
 
-  it('on a phone the week is a list of days; a day opens its own view, with the week one tap back', async () => {
+  const phoneWeek = {
+    monday: [{ start: '06:00', end: '08:00' }, { start: '18:00', end: '22:00' }],
+    tuesday: [{ start: '06:00', end: '08:00' }, { start: '18:00', end: '22:00' }],
+    wednesday: [{ start: '07:00', end: '09:00' }]
+  };
+
+  it('on a phone the week is a strip of days over the selected day read as an agenda; picking a day stays on the page', async () => {
     media.desktop.matches = false;
+    snapshot([salonRoom], [{ ...rad, program: phoneWeek }]);
     render(Page);
     const monday = await screen.findByRole('button', { name: /^[^(]+\(Lundi,/ });
-    expect(monday).not.toHaveAttribute('aria-pressed');
-    expect(screen.queryByRole('button', { name: /Ajouter une plage/ })).toBeNull(); // no editor beside the week
     await fireEvent.click(monday);
-    expect(goto).toHaveBeenCalledWith('/schedule?room=salon&day=monday');
-    expect(screen.getByRole('heading', { level: 1, name: /^Lundi/ })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Programme' })).toBeNull();
-    // The temperatures sit right under the day header, above the bar.
-    const temps = document.querySelector('.dayview .temps')!;
-    expect(temps).toHaveTextContent(/Confort\s19,0\s°C/);
-    expect(temps.compareDocumentPosition(screen.getByTestId('bar-monday')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 1, name: /^Lundi/ }).compareDocumentPosition(temps) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /^[^(]+\(Mardi,/ })).toBeNull(); // the week is hidden
+    expect(monday).toHaveAttribute('aria-pressed', 'true');
+    expect(goto).not.toHaveBeenCalled();
+    expect(screen.getByRole('heading', { level: 1, name: 'Programme' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /^Lundi/ })).toBeInTheDocument();
+    // The day as an agenda: Éco stretches quiet, each Confort period a button with its times in words.
+    const periods = screen.getAllByRole('button', { name: /^Confort · 19,0\s°C/ });
+    expect(periods).toHaveLength(2);
+    expect(periods[0]).toHaveAccessibleName(/jusqu’à 08:00 · 2\sh/);
+    expect(document.querySelectorAll('.agenda .card.eco')).toHaveLength(3);
+    // The temperatures are one tap from their sheet.
+    expect(screen.getByRole('button', { name: /Modifier les températures/ })).toHaveAccessibleName(/^Confort\s19,0\s°C/);
     await fireEvent.click(screen.getByRole('button', { name: 'Ajouter une plage le Lundi' }));
     expect(sendBar()).toHaveTextContent('1 jour modifié');
-    await fireEvent.click(screen.getByRole('button', { name: 'Jour suivant' }));
-    expect(goto).toHaveBeenLastCalledWith('/schedule?room=salon&day=tuesday', { replace: true, reset: false });
-    expect(screen.getByRole('heading', { level: 1, name: /^Mardi/ })).toBeInTheDocument();
-    await fireEvent.click(screen.getByRole('link', { name: 'Semaine · Salon' }));
-    expect(goto).toHaveBeenLastCalledWith('/schedule?room=salon');
-    expect(screen.getByRole('heading', { level: 1, name: 'Programme' })).toBeInTheDocument();
+    expect(row('Lundi')).toHaveAccessibleName(/^\S+ modifié \(/);
+    await fireEvent.click(row('Mardi'));
+    expect(screen.getByRole('heading', { level: 2, name: /^Mardi/ })).toBeInTheDocument();
     expect(row('Lundi')).toHaveAccessibleName(/^\S+ modifié \(/); // the edits stay
   });
 
-  it('on a phone « Aussi pour… » opens from the day view, and « ← Semaine » never reopens it', async () => {
+  it('on a phone a Confort period opens its sheet: − / + by the step on every day holding it, days ticked on and off, delete and restore', async () => {
+    media.desktop.matches = false;
+    snapshot([salonRoom], [{ ...rad, program: phoneWeek }]);
+    const { toasts } = await import('#lib/stores/toasts.svelte.js');
+    render(Page);
+    await fireEvent.click(await screen.findByRole('button', { name: /^[^(]+\(Lundi,/ }));
+    await fireEvent.click(screen.getAllByRole('button', { name: /^Confort ·/ })[0]);
+    const sheet = screen.getByRole('dialog', { name: 'Plage Confort' });
+    expect(sheet).toHaveAttribute('open');
+    const box = (d: string) => within(sheet).getByRole('checkbox', { name: d });
+    // The same period on Tuesday: both ticked; Wednesday does not hold it.
+    expect(box('Lundi')).toBeChecked();
+    expect(box('Lundi')).toHaveAttribute('aria-disabled', 'true');
+    expect(box('Mardi')).toBeChecked();
+    expect(box('Mercredi')).not.toBeChecked();
+    // Unticked, Tuesday keeps its own copy: the change reaches Monday only.
+    await fireEvent.click(box('Mardi'));
+    expect(box('Mardi')).not.toBeChecked();
+    expect(row('Mardi')).toHaveAccessibleName(/06:00–08:00/);
+    await fireEvent.click(within(sheet).getByRole('button', { name: 'Fin plus tard' }));
+    expect(within(sheet).getByLabelText('Lundi, plage 1, fin')).toHaveValue('08:30');
+    expect(sendBar()).toHaveTextContent('1 jour modifié');
+    expect(row('Mardi')).not.toHaveAccessibleName(/modifié \(/);
+    // Ticked again, Tuesday takes the period's times.
+    await fireEvent.click(box('Mardi'));
+    expect(box('Mardi')).toBeChecked();
+    expect(row('Mardi')).toHaveAccessibleName(/06:00–08:30/);
+    expect(sendBar()).toHaveTextContent('2 jours modifiés');
+    // Wednesday holds 07:00–09:00, which the period overlaps: refused, said, the box stays empty.
+    await fireEvent.click(box('Mercredi'));
+    expect(box('Mercredi')).not.toBeChecked();
+    expect(within(sheet).getByRole('status')).toHaveTextContent(/^Mercredi\s: pas de place/);
+    // Thursday takes it.
+    await fireEvent.click(box('Jeudi'));
+    expect(box('Jeudi')).toBeChecked();
+    expect(row('Jeudi')).toHaveAccessibleName(/06:00–08:30/);
+    // Delete takes it off every ticked day; « Rétablir » puts it back.
+    await fireEvent.click(within(sheet).getByRole('button', { name: 'Supprimer cette plage sur 3 jours' }));
+    expect(sheet).not.toHaveAttribute('open');
+    expect(screen.getAllByRole('button', { name: /^Confort ·/ })).toHaveLength(1);
+    expect(row('Jeudi')).toHaveAccessibleName(/\(Jeudi, (aujourd’hui, )?Éco toute la journée/);
+    const toast = toasts.items.at(-1)!;
+    expect(toast.text()).toBe('Plage supprimée sur 3 jours.');
+    toast.action!.run();
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /^Confort ·/ })).toHaveLength(2));
+    expect(row('Jeudi')).toHaveAccessibleName(/06:00–08:30/);
+    expect(api.roomProgram).not.toHaveBeenCalled(); // nothing is sent before « Envoyer »
+  });
+
+  it('on a phone « Aussi pour… » opens from the send bar under the agenda', async () => {
     media.desktop.matches = false;
     twoRooms();
     render(Page);
@@ -511,18 +564,15 @@ describe('/schedule: links and the phone', () => {
     expect(screen.getByRole('dialog', { name: 'Envoyer aussi à' })).toHaveAttribute('open');
     await fireEvent.click(screen.getByRole('checkbox', { name: 'Chambre' }));
     await fireEvent.click(screen.getByRole('button', { name: 'Fermer' }));
-    expect(screen.queryByRole('checkbox')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Aussi pour\u00a0: Chambre' })).toBeInTheDocument();
-    await fireEvent.click(screen.getByRole('link', { name: 'Semaine · Salon' }));
-    expect(screen.getByRole('heading', { level: 1, name: 'Programme' })).toBeInTheDocument();
-    expect(screen.queryByRole('checkbox')).toBeNull(); // the sheet stays closed
+    expect(screen.getByRole('button', { name: 'Aussi pour : Chambre' })).toBeInTheDocument();
   });
 
-  it('on a phone ?day= opens that day directly', async () => {
+  it('on a phone ?day= selects that day', async () => {
     media.desktop.matches = false;
     state.page.url = new URL('http://kelvin.test/schedule?day=wednesday');
     render(Page);
-    expect(await screen.findByRole('heading', { level: 1, name: /^Mercredi/ })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: /^Mercredi/ })).toBeInTheDocument();
+    expect(row('Mercredi')).toHaveAttribute('aria-pressed', 'true');
   });
 });
 
@@ -744,30 +794,21 @@ describe('/schedule: the Tableau agenda', () => {
     expect(alert.compareDocumentPosition(sendBar()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('on a phone: the compact agenda, « Touchez un jour… » and each locked day’s reason; « ? » opens the help', async () => {
+  it('on a phone: a locked day explains itself in place; « ? » opens the help', async () => {
     media.desktop.matches = false;
     snapshot([salonRoom], [{ ...rad, program_locked: { saturday: 'unrecognised' } }]);
     const { container } = render(Page);
-    await screen.findByRole('button', { name: /^[^(]+\(Lundi,/ });
-    expect(container.querySelector('.cal.compact')).not.toBeNull();
-    expect(screen.getByText('Touchez un jour pour l’éditer.')).toBeInTheDocument();
-    // The temperatures stay one tap away on a phone too.
-    expect(screen.getByRole('button', { name: 'Modifier les températures' })).toBeInTheDocument();
-    expect(container.querySelector('[data-lock="saturday"]')).toHaveTextContent(/^Samedi · Plage non reconnue/);
-    const how = screen.getByRole('button', { name: 'Comment modifier ?' });
+    await fireEvent.click(await screen.findByRole('button', { name: /^[^(]+\(Samedi,/ }));
+    expect(screen.getByRole('heading', { level: 2, name: 'Samedi' })).toBeInTheDocument();
+    expect(container.querySelector('[data-lock="saturday"]')).toHaveTextContent(/^Plage non reconnue/);
+    expect(screen.getByText('Ce jour reste tel que le radiateur l’a.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Ajouter une plage/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Copier vers…' })).toBeNull();
+    // The temperatures stay one tap away.
+    expect(screen.getByRole('button', { name: /Modifier les températures/ })).toBeInTheDocument();
+    const how = screen.getByRole('button', { name: /^Comment modifier/ });
     await fireEvent.click(how);
     expect(how).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText('Hors des plages Confort, la pièce est en Éco.')).toBeInTheDocument();
-  });
-
-  it('on a phone a locked day lists the room’s temperatures instead of the swatches', async () => {
-    media.desktop.matches = false;
-    snapshot([salonRoom], [{ ...rad, program_locked: { saturday: 'unrecognised' } }]);
-    state.page.url = new URL('http://kelvin.test/schedule?day=saturday');
-    const { container } = render(Page);
-    expect(await screen.findByRole('heading', { level: 1, name: 'Samedi' })).toBeInTheDocument();
-    expect(screen.getByText('Températures de la pièce')).toBeInTheDocument();
-    expect(container.querySelector('.temps-grp')).toHaveTextContent(/Confort\s*19,0\s°C\s*Éco\s*17,0\s°C/);
-    expect(container.querySelector('.dayview .temps')).toBeNull();
   });
 });

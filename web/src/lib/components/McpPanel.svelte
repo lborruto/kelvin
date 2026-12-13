@@ -161,8 +161,8 @@
       </ul>
     {/if}
     <form class="create" onsubmit={create}>
-      <label for="{uid}-name" class="visually-hidden">{m.mcp.nameLabel}</label>
-      <input id="{uid}-name" bind:value={name} maxlength="40" placeholder={m.mcp.namePlaceholder} autocomplete="off" />
+      <label for="{uid}-name" class="field"><span>{m.mcp.nameLabel}</span>
+        <input id="{uid}-name" class="w-text" bind:value={name} maxlength="40" placeholder={m.mcp.defaultName} autocomplete="off" enterkeyhint="done" /></label>
       <button type="submit" class="btn btn-primary" aria-disabled={busy} aria-busy={busy}>{m.mcp.create}</button>
     </form>
     <Disclosure title={m.mcp.recent} meta={calls.length ? m.mcp.recentMeta(calls.length) : undefined} detail>
@@ -311,17 +311,26 @@
     display: block;
     height: 44px;
   }
+  /* « Nom du jeton » above its field (a caption, never a placeholder), the button on the field's line. */
   .create {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    margin: 10px 0 4px;
+    align-items: flex-end;
+    gap: 8px 10px;
+    margin: 6px 0 8px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
   }
-  .create input {
+  .field {
+    display: grid;
+    gap: 4px;
     flex: 1 1 11rem;
     min-width: 0;
-    min-height: 44px;
+    font-size: 12px;
+    color: var(--mu);
+  }
+  .field input {
+    width: 100%;
   }
   .calls {
     list-style: none;

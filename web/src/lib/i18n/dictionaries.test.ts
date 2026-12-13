@@ -123,9 +123,7 @@ export const ARGS: Record<string, unknown[]> = {
 /** Messages allowed to read the same in both languages (proper nouns, symbols, brand). */
 export const SAME = new Set<string>([
   // Programme (Tableau batch): « S » is Saturday (and Sunday) in both languages
-  'daysLetter.saturday', 'program.dayReason',
-  // The room sheet during Éco: « Confort · 20,0 °C » is a level and a figure
-  'roomSheet.levelValue',
+  'daysLetter.saturday',
   // Maison (Tableau): a date and a time, a range, arrows to a time, « Total », « Tempo Bleu », « ≈ 3,40 € »
   'maison.dateLine', 'maison.climateRange', 'maison.nextAt', 'maison.arrowAt', 'maison.arrowLevel', 'maison.billTotal', 'maison.tempo',
   'maison.yesterdayEur',
@@ -259,6 +257,8 @@ describe('English messages take the same parameters as French', () => {
 /** French the strict scanner cannot tell from English or code, so a hard-coded copy of it would
  * slip through: short forms that are English words or names, a bare figure. Kept small on purpose. */
 const SCANNER_BLIND = new Set([
+  // Programme's period sheet: « maintenant », « Fin », « OK »
+  'program.nowShort', 'program.periodEnd', 'program.done',
   // School holidays: « Zone scolaire », « Calendrier scolaire (officiel) », « Habituel »
   'sources.calendar', 'holidays.zone', 'holidays.sourceOfficial', 'holidays.sourceOther', 'holidays.tab.usual',
   // Plan 15: « Par °C plus froid », « Dehors », « absence », « Fourchette » read as English or symbols
@@ -268,6 +268,8 @@ const SCANNER_BLIND = new Set([
   'home.cardMcp',
   // −/+ during an Éco period (2026-10-29): « Chauffer maintenant… »
   'roomSheet.heatNow',
+  // The dial (round 2): « Éco · en pause »
+  'roomSheet.pausedLevel',
   // The slider's reading tag « Actuel 17,6° »
   'slider.current',
   'tariff.draft',
@@ -277,7 +279,6 @@ const SCANNER_BLIND = new Set([
   'daysLetter.friday', 'daysLetter.sunday', 'program.bubbleEnd', 'program.lockedShort.unrecognised',
   // Maison and the room sheet (Tableau): short French words and figures the scanner reads as neutral.
   'maison.climate', 'maison.boostLaunch', 'maison.paused', 'maison.awayEnd', 'maison.alerts', 'maison.ecowatt', 'maison.progLastKnown',
-  'roomSheet.caption', 'roomSheet.captionPaused', 'roomSheet.now',
   'energyUi.ecowatt', 'energyUi.analysis', 'energyUi.qualityMeta',
   // Maison (UX batch 8): short French words the scanner reads as neutral.
   'tariff.historyMeta', 'linky.show', 'linky.hide',
@@ -303,7 +304,7 @@ const SCANNER_BLIND = new Set([
   // Programme redesign: figures and short words (« 7 h 30 », « … et … », « Week-end », « Raccourcis »)
   'program.duration', 'program.list', 'program.presets.weekend', 'program.presetsLabel',
   // Pièces redesign: short words in the boost sentence (« pendant », « Lancer », « ex. 22 °C pendant 2 h »)
-  'boost.during', 'boost.start', 'boost.meta',
+  'boost.during', 'boost.start',
   // UX foundation: short labels (« Adresse », « Nature », « Calcul Kelvin », « Moyenne », « Période »)
   'page.route', 'prov.nature', 'prov.kelvin', 'nav.alerts',
   // Tableau: « Maintenant », « par kWh », « Ensuite »

@@ -44,19 +44,20 @@ async function serious(page: Page) {
   return r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id);
 }
 
-test('Programme during Éco: the −/+ reads Confort, says when it applies, and offers « Chauffer maintenant… »', async ({ page }) => {
+test('Programme during Éco: the dial reads Confort, says when it applies, and offers « Chauffer maintenant… »', async ({ page }) => {
   await pinYesterdayAt(page, 23, 30);
   await page.goto('/?sheet=p-salon');
   const sheet = page.getByRole('dialog', { name: 'Salon' });
   const primary = sheet.getByRole('group', { name: 'Consigne Confort' });
   await expect(primary).toBeVisible({ timeout: 20_000 });
-  const value = (await primary.getByRole('status').textContent())!;
-  await expect(sheet.getByText(`Confort · ${value.replace('°', '').trim()} °C`)).toBeVisible();
+  // The big figure is Confort, labelled in words; the room's reading is a sentence under it.
+  await expect(primary.locator('.top')).toHaveText('Consigne Confort');
+  await expect(primary.locator('.under')).toContainText(/\d+,\d\s°C dans la pièce/);
   await expect(sheet.getByText(/^Pris en compte à la prochaine plage Confort \((06:15|08:30)\)/)).toBeVisible();
   await expect(sheet.locator('.st')).toContainText('Programme · Éco jusqu’à');
   await expect(sheet.getByRole('group', { name: 'Consigne Éco' })).toHaveCount(0);
   expect(await serious(page)).toEqual([]);
-  await sheet.getByRole('button', { name: 'Chauffer maintenant…' }).click();
+  await sheet.getByRole('button', { name: /Chauffer maintenant…$/ }).click();
   await expect(sheet.getByRole('button', { name: 'Lancer' })).toBeVisible();
 });
 
@@ -141,45 +142,49 @@ test('Programme › « Modifier les températures » opens a compact sheet: rais
   await put(page, 'comfort', comfort);
 });
 
-test('the slider says the target it moves to, and the large figure follows it live', async ({ page, isMobile }, info) => {
+test('dragging along the dial says the target it moves to, the figure follows live, one send after the release', async ({ page, isMobile }, info) => {
+  test.skip(isMobile, 'shared simulator state: one project runs it (the touch path is the same pointer code)');
   await pinYesterdayAt(page, 23, 30);
   await page.goto('/?sheet=p-salon');
   const sheet = page.getByRole('dialog', { name: 'Salon' });
-  const slider = sheet.getByRole('slider', { name: 'Consigne Confort' });
-  await expect(slider).toBeVisible({ timeout: 20_000 });
+  const dial = sheet.getByRole('slider', { name: 'Consigne Confort' });
+  await expect(dial).toBeVisible({ timeout: 20_000 });
   const primary = sheet.getByRole('group', { name: 'Consigne Confort' });
   const before = num(await primary.getByRole('status').textContent());
-  await expect(slider.locator('.ml')).toHaveText(/^Actuel \d+,\d°$/);
-  const box = (await slider.boundingBox())!;
+  const lo = Number(await dial.getAttribute('aria-valuemin'));
+  const hi = Number(await dial.getAttribute('aria-valuemax'));
+  // The arc: 270° clockwise from the bottom left (135°), radius 42 % of the ring; its scale runs from
+  // min(10, min) to max(26, max), as the dial draws it. The drag starts on the knob.
+  const box = (await dial.boundingBox())!;
+  const [a, b] = [Math.min(10, lo), Math.max(26, hi)];
+  const point = (v: number) => {
+    const deg = 135 + 270 * ((v - a) / (b - a));
+    const r = box.width * 0.42;
+    return { x: box.x + box.width / 2 + r * Math.cos((deg * Math.PI) / 180), y: box.y + box.height / 2 + r * Math.sin((deg * Math.PI) / 180) };
+  };
   const sent = sends(page);
-  const at = (f: number, x = 0.5) => ({ clientX: box.x + box.width * x, clientY: box.y + box.height * f, pointerId: 7, button: 0, isPrimary: true });
-  if (isMobile) {
-    // A finger on the right half: the bubble goes to the left so the finger never hides it.
-    await slider.dispatchEvent('pointerdown', { ...at(0.5, 0.75), pointerType: 'touch' });
-    await slider.dispatchEvent('pointermove', { ...at(0.3, 0.75), pointerType: 'touch' });
-  } else {
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.5);
-    await page.mouse.down();
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.3, { steps: 5 });
-  }
-  const bubble = slider.locator('.bubble');
-  await expect(bubble).toBeVisible();
-  if (isMobile) await expect(bubble).toHaveClass(/left/);
-  const target = num(await bubble.textContent());
+  const from = point(before);
+  const to = point(before + 2);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 8 });
+  await expect(sheet.locator('.dial')).toHaveClass(/dragging/);
+  const target = num(await primary.getByRole('status').textContent());
   expect(target * 2).toBe(Math.round(target * 2)); // snapped to 0,5
-  await expect(slider).toHaveAttribute('aria-valuetext', new RegExp(`^${String(target.toFixed(1)).replace('.', ',')}\\s°C$`));
-  await expect(primary.getByRole('status')).toContainText(String(target.toFixed(1)).replace('.', ','));
-  if (process.env.KELVIN_E2E_SHOTS) await sheet.screenshot({ path: `${process.env.KELVIN_E2E_SHOTS}/slider-drag-${info.project.name}.png` });
-  if (isMobile) await slider.dispatchEvent('pointerup', { ...at(0.3, 0.75), pointerType: 'touch' });
-  else await page.mouse.up();
+  expect(target).toBeGreaterThan(before);
+  await expect(dial).toHaveAttribute('aria-valuetext', new RegExp(`^${target.toFixed(1).replace('.', ',')}\\s°C, \\d+,\\d\\s°C dans la pièce$`));
+  if (process.env.KELVIN_E2E_SHOTS) await sheet.screenshot({ path: `${process.env.KELVIN_E2E_SHOTS}/dial-drag-${info.project.name}.png` });
+  // Nothing goes out while the pointer is down.
+  await page.waitForTimeout(1800);
   expect(sent).toEqual([]);
+  await page.mouse.up();
   await expect.poll(() => sent.length).toBe(1);
   expect(sent).toEqual([{ kind: 'comfort', value: target }]);
-  await expect(primary.getByRole('status')).toContainText(String(target.toFixed(1)).replace('.', ','));
+  await expect(primary.getByRole('status')).toContainText(target.toFixed(1).replace('.', ','));
   await put(page, 'comfort', before);
 });
 
-test('−/+ and the slider share one unsent value: each continues from the figure on screen, one command with the last', async ({ page, isMobile }) => {
+test('−/+ and the dial share one unsent value: each continues from the figure on screen, one command with the last', async ({ page, isMobile }) => {
   test.skip(isMobile, 'shared simulator state: one project runs it');
   await pinYesterdayAt(page, 23, 30);
   await page.goto('/?sheet=p-salon');

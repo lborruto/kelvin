@@ -204,12 +204,12 @@
 {/snippet}
 
 <div class="maison">
+  <!-- Phone: the title and the house actions share one row (« Partir… » named in words, ⋯ for the two house
+       commands), the date under them; nothing above the title. Desktop: the title and date left, the actions right. -->
   <header class="head">
+    <h1 class="t-page">{m.nav.rooms}</h1>
+    <p class="date">{m.maison.dateLine(fmtWeekdayDate(now), fmtTime(now))}</p>
     <div class="phone-actions"><HouseActions menu /></div>
-    <div class="title">
-      <h1 class="t-page">{m.nav.rooms}</h1>
-      <p class="date">{m.maison.dateLine(fmtWeekdayDate(now), fmtTime(now))}</p>
-    </div>
     <div class="desk-actions"><HouseActions maison allOff={ready && c.allOff} /></div>
   </header>
 
@@ -220,8 +220,8 @@
         <div class="board">
           <div class="left">
             <div class="rooms">
-              {#each [0, 1] as i (i)}<div class="skcol"><Skeleton h={22} w={152} shape="line" /><Skeleton h={232} shape="widget" />
-                  <div class="two"><Skeleton h={110} shape="tile" /><Skeleton h={110} shape="tile" /></div><Skeleton h={68} shape="tile" /></div>{/each}
+              <div class="rooms-h"><Skeleton h={22} w={152} shape="line" /></div>
+              {#each [0, 1] as i (i)}<div class="skcol"><Skeleton h={232} shape="widget" /><Skeleton h={68} shape="tile" /></div>{/each}
             </div>
             <div class="skcol"><Skeleton h={22} w={120} shape="line" /><Skeleton h={150} shape="tile" /></div>
             <div class="wide"><Skeleton h={150} shape="widget" /></div>
@@ -242,7 +242,10 @@
     <div class="stack">{@render notices(false)}</div>
     <div class="board">
       <div class="left" class:solo={!groups.off.length}>
+        <!-- One « Pièces » head over the room columns (the tiles carry their own names), level with « Hors ligne »
+             and « Énergie et réseau ». -->
         <div class="rooms" class:one={groups.on.length === 1}>
+          <div class="areah rooms-h"><h2>{m.nav.roomsHead}</h2><span>{m.maison.roomsSummary(c.heating, c.offline, c.allOff)}</span></div>
           {#each groups.on as room (room.id)}
             <MaisonColumn {room} {now} points={history.data[key(room.id)] ?? []} {start} {end} />
           {/each}
@@ -291,21 +294,39 @@
   .head {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: 'pa pa' 'title title';
-    align-items: start;
-    gap: 6px 12px;
+    grid-template-areas: 'title pa' 'date date' 'tag tag';
+    align-items: center;
+    column-gap: 12px;
   }
-  .phone-actions {
-    grid-area: pa;
-    display: flex;
-    justify-content: flex-end;
-    min-height: 44px;
-  }
-  .title {
+  .head h1 {
     grid-area: title;
     min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
+  /* The phone actions' wrappers step aside: the buttons sit beside the title, a command's tag under the date. */
+  .phone-actions {
+    display: contents;
+  }
+  .phone-actions :global(.actions) {
+    grid-area: pa;
+    justify-content: flex-end;
+    align-items: center;
+    min-height: 44px;
+  }
+  .phone-actions :global(.tagrow) {
+    grid-area: tag;
+    min-width: 0;
+    margin-top: 6px;
+  }
+  /* No command on its way: no row at all (the empty slot would hold a line's height under the date). */
+  .phone-actions :global(.tagrow:not(:has(.slot > *))) {
+    display: none;
+  }
+
   .date {
+    grid-area: date;
     margin: 2px 0 0;
     color: var(--mu);
     font-size: 14px;
@@ -322,6 +343,7 @@
   }
   .stack {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 14px;
   }
   .stack:not(:empty) {
@@ -413,13 +435,17 @@
   .rooms.one {
     grid-template-columns: minmax(0, 254px);
   }
+  .rooms-h {
+    grid-column: 1 / -1;
+    margin-bottom: -8px;
+  }
   .offcol {
     display: grid;
     gap: 10px;
     align-content: start;
   }
   .offcol .areah {
-    margin-bottom: 2px;
+    margin-bottom: 0;
   }
   .wide {
     grid-column: 1 / -1;
@@ -434,8 +460,7 @@
   }
   @media (min-width: 1024px) {
     .head {
-      grid-template-areas: 'title actions';
-      align-items: center;
+      grid-template-areas: 'title actions' 'date actions';
     }
     .phone-actions {
       display: none;
@@ -467,15 +492,15 @@
     animation: kv-rise var(--t-enter) var(--ease-out) backwards;
   }
   .tiles > :global(.keep:nth-child(2) > *),
-  .rooms > :global(section:nth-child(2)) {
+  .rooms > :global(section:nth-of-type(2)) {
     animation-delay: 28ms;
   }
   .tiles > :global(.keep:nth-child(3) > *),
-  .rooms > :global(section:nth-child(3)) {
+  .rooms > :global(section:nth-of-type(3)) {
     animation-delay: 56ms;
   }
   .tiles > :global(.keep:nth-child(n + 4) > *),
-  .rooms > :global(section:nth-child(n + 4)),
+  .rooms > :global(section:nth-of-type(n + 4)),
   .offcol {
     animation-delay: 84ms;
   }

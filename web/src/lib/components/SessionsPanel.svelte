@@ -21,7 +21,11 @@
   import { fmtAgo, fmtDateTime } from '#lib/format.js';
   import { errorText } from '#lib/i18n/index.js';
   import { toasts } from '#lib/stores/toasts.svelte.js';
+  import Disclosure from './Disclosure.svelte';
   import Sheet from './Sheet.svelte';
+
+  /** Rows in view before « Plus anciens »: this device and the three most recent others. */
+  const SHOWN = 4;
 
   interface Props {
     /** True once the list (or its error) is known: what follows the panel waits for it, so the list's
@@ -57,6 +61,12 @@
     ready = list !== null || failed;
   });
   let others = $derived((list ?? []).filter((s) => !s.current).length);
+  // This device first, then the most recently active. A long list (test logins, old browsers) keeps the few most
+  // recent in view and folds the rest into « Plus anciens » (closed; find-in-page still reaches it).
+  let ordered = $derived([...(list ?? [])].sort((a, b) => Number(b.current) - Number(a.current) || b.last_seen - a.last_seen));
+  let cut = $derived(ordered.length > SHOWN + 2 ? SHOWN : ordered.length);
+  let head = $derived(ordered.slice(0, cut));
+  let older = $derived(ordered.slice(cut));
 
   async function revoke(s: SessionInfo) {
     if (busy) return;
@@ -101,24 +111,39 @@
   <p class="error" role="alert">{m.sessions.loadError} <button type="button" class="btn btn-sm" onclick={load}>{m.sessions.retry}</button></p>
 {:else if list}
   <ul class="list" aria-label={m.sessions.title}>
-    {#each list as s (s.id)}
-      <li class="row" in:rise out:fade={{ duration: dur(T.exit) }} animate:flip={{ duration: dur(T.move), easing: easeOut }}>
-        <div class="who">
-          <span class="name">{deviceName(s)}</span>
-          <span class="sub">{s.current ? m.sessions.thisDevice : m.sessions.lastActive(fmtAgo(s.last_seen * 1000, now))}</span>
-          <span class="when">{m.sessions.created(fmtDateTime(s.created * 1000))}</span>
-        </div>
-        {#if !s.current}
-          <button type="button" class="btn btn-sm" aria-disabled={!!busy} aria-busy={busy === s.id}
-            aria-label={m.sessions.signOutLabel(deviceName(s))} onclick={() => revoke(s)}>{m.sessions.signOut}</button>
-        {/if}
+    {#each head as s (s.id)}
+      <li class="row" class:current={s.current} in:rise out:fade={{ duration: dur(T.exit) }} animate:flip={{ duration: dur(T.move), easing: easeOut }}>
+        {@render row(s)}
       </li>
     {/each}
   </ul>
+  {#if older.length}
+    <div class="older">
+      <Disclosure title={m.sessions.older} meta={m.sessions.olderMeta(older.length)}>
+        <ul class="list" aria-label={m.sessions.older}>
+          {#each older as s (s.id)}
+            <li class="row" out:fade={{ duration: dur(T.exit) }} animate:flip={{ duration: dur(T.move), easing: easeOut }}>{@render row(s)}</li>
+          {/each}
+        </ul>
+      </Disclosure>
+    </div>
+  {/if}
   {#if others > 0}
     <button type="button" class="others" aria-disabled={!!busy} onclick={ask}>{m.sessions.signOutOthers}</button>
   {/if}
 {/if}
+
+{#snippet row(s: SessionInfo)}
+  <div class="who">
+    <span class="name">{deviceName(s)}</span>
+    <span class="sub">{s.current ? m.sessions.thisDevice : m.sessions.lastActive(fmtAgo(s.last_seen * 1000, now))}</span>
+    <span class="when">{m.sessions.created(fmtDateTime(s.created * 1000))}</span>
+  </div>
+  {#if !s.current}
+    <button type="button" class="btn btn-sm" aria-disabled={!!busy} aria-busy={busy === s.id}
+      aria-label={m.sessions.signOutLabel(deviceName(s))} onclick={() => revoke(s)}>{m.sessions.signOut}</button>
+  {/if}
+{/snippet}
 
 <Sheet open={asking} title={m.sessions.confirmTitle} width={400} onclose={() => (asking = false)} noClose>
   <p class="body">{m.sessions.confirmBody}</p>
@@ -148,6 +173,12 @@
   }
   .row:first-child {
     border-top: 0;
+  }
+  .older {
+    border-top: 1px solid var(--line);
+  }
+  .older .row:first-child {
+    border-top: 1px solid var(--line);
   }
   .sk {
     display: grid;

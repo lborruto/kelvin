@@ -69,10 +69,14 @@
       <Skeleton h={18} w="40%" shape="line" />
       <Skeleton h="var(--sk-strip)" />
       <Skeleton h="var(--sk-week)" w="60%" shape="line" />
-      <Skeleton h="var(--sk-figs)" />
-      {#if tariff}<Skeleton h={32} w={120} shape="pill" />{/if}
-      <Skeleton h="calc({height}px + var(--sk-axis))" />
-      <Skeleton h="var(--sk-legend)" w="80%" shape="line" />
+      <div class="sk-body">
+        <Skeleton h="var(--sk-figs)" />
+        <div class="sk-plot">
+          {#if tariff}<Skeleton h={32} w={120} shape="pill" />{/if}
+          <Skeleton h="calc({height}px + var(--sk-axis))" />
+          <Skeleton h="var(--sk-legend)" w="80%" shape="line" />
+        </div>
+      </div>
       <Skeleton h="var(--sk-more)" />
     </div>
   {:else if model === null}
@@ -86,6 +90,9 @@
       <h3 class="sub">{m.weatherCost.stripTitle}</h3>
       <ForecastStrip forecast={model.forecast} />
     {/if}
+    <!-- From 1200 px the figures are a column beside the scatter (the scatter keeps a chart's proportions instead of a
+         1 100 px wide strip); below, they stack over it. -->
+    <div class="body">
     {#if figs}
       <div class="figs">
         {#each figs as f (f.key)}
@@ -101,6 +108,7 @@
       <p class="why muted">{why}</p>
     {/if}
     {#if model.house.points.length}
+      <div class="plot">
       {#if priced}
         <div class="chips">
           <Segmented variant="chips" label={m.weatherCost.toggle} value={mode}
@@ -116,7 +124,9 @@
         {#if model.house.line.length}<li><span class="sw model" aria-hidden="true"></span>{m.weatherCost.legendModel}</li>{/if}
       </ul>
       {#if mode === 'eur'}<p class="muted note">{m.weatherCost.eurLine}</p>{/if}
+      </div>
     {/if}
+    </div>
     <Disclosure title={m.weatherCost.details} meta={m.weatherCost.detailsMeta} detail class="more">
       <ul class="how">
         {#each methodLines(model) as l, i (i)}<li>{l}</li>{/each}
@@ -139,7 +149,7 @@
   }
   @media (max-width: 640px) {
     .sk {
-      --sk-figs: 224px; /* the three figures stacked */
+      --sk-figs: 168px; /* the three figures as list rows */
     }
   }
   @media (max-width: 480px) {
@@ -150,6 +160,7 @@
   }
   @media (max-width: 360px) {
     .sk {
+      --sk-figs: 222px; /* the rows' labels and words on two lines */
       --sk-week: 38px;
       --sk-legend: 60px;
       --sk-more: 48px;
@@ -277,13 +288,71 @@
   .attr a {
     color: var(--mu);
   }
+  /* A phone: the three figures are three rows of a list (label and its words left, the figure right), not three
+     stacked blocks: the same L0, about 80 px shorter. */
   @media (max-width: 640px) {
     .figs {
       grid-template-columns: minmax(0, 1fr);
-      gap: 8px;
+      gap: 0;
     }
     .figure {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: 'l v' 's v';
+      align-items: center;
+      gap: 1px 12px;
       min-height: 0;
+      padding: 9px 0;
+    }
+    .figure + .figure {
+      border-top: 1px solid var(--line);
+    }
+    .flbl {
+      grid-area: l;
+    }
+    .fsub {
+      grid-area: s;
+    }
+    .figure :global(.fval) {
+      grid-area: v;
+      font-size: 17px;
+      text-align: right;
+    }
+  }
+  /* The skeleton's two blocks are plain rows below 1200 px. */
+  .sk-body,
+  .sk-plot {
+    display: contents;
+  }
+  /* From 1200 px: the figures a 240 px column beside the scatter. */
+  @media (min-width: 1200px) {
+    .body,
+    .sk-body {
+      display: grid;
+      grid-template-columns: 240px minmax(0, 1fr);
+      align-items: start;
+      gap: 0 32px;
+    }
+    .body {
+      margin-top: 14px;
+    }
+    .sk-plot {
+      display: grid;
+      gap: 8px;
+    }
+    .plot {
+      min-width: 0;
+    }
+    .figs {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 14px;
+      margin: 0;
+    }
+    .why {
+      margin: 0;
+    }
+    .sk {
+      --sk-figs: 244px; /* three 72 px figures and their gaps */
     }
   }
 </style>
