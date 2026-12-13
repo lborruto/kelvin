@@ -272,6 +272,32 @@ class McpTokenBody(BaseModel):
     name: str = Field(max_length=200)  # the store applies the real 1–40 rule and its code
 
 
+class HolidayZoneBody(BaseModel):
+    """Réglages › Vacances scolaires: the home's zone, or null to turn the calendar off."""
+
+    model_config = ConfigDict(extra="forbid")
+    zone: str | None = Field(default=None, max_length=60)
+
+
+class StoredProgramBody(BaseModel):
+    """The programme Kelvin keeps for a room beside the one its radiators run: every day named
+    (`[]` for a day with no Confort). `which` is the programme the editor believes it is
+    writing; a holiday that began or ended meanwhile answers 409."""
+
+    model_config = ConfigDict(extra="forbid")
+    which: Literal["holiday", "usual"]
+    monday: Annotated[list[Slot], Field(max_length=3)]
+    tuesday: Annotated[list[Slot], Field(max_length=3)]
+    wednesday: Annotated[list[Slot], Field(max_length=3)]
+    thursday: Annotated[list[Slot], Field(max_length=3)]
+    friday: Annotated[list[Slot], Field(max_length=3)]
+    saturday: Annotated[list[Slot], Field(max_length=3)]
+    sunday: Annotated[list[Slot], Field(max_length=3)]
+
+    def week(self) -> dict[str, list[dict[str, str]]]:
+        return {day: [s.model_dump() for s in getattr(self, day)] for day in DAY_ORDER}
+
+
 class WeatherLocationBody(BaseModel):
     """Réglages › Météo. Ranges are checked by WeatherService (no pydantic bounds: a bound's error
     would echo the coordinate in `params`)."""

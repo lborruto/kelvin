@@ -90,6 +90,18 @@
       "fr": "En-tête X-Kelvin manquant.",
       "params": {}
     },
+    "holiday_off": {
+      "fr": "Choisissez d’abord votre zone scolaire dans Réglages.",
+      "params": {}
+    },
+    "holiday_program_in_force": {
+      "fr": "Le programme en cours vient de changer (vacances scolaires). Rechargez la page.",
+      "params": {}
+    },
+    "holiday_zone_unknown": {
+      "fr": "Zone scolaire inconnue.",
+      "params": {}
+    },
     "intensity_light_off": {
       "fr": "L’intensité ne peut être réglée que veilleuse allumée.",
       "params": {}
@@ -580,6 +592,14 @@
         "action": "drying",
         "name": "Salle de bain"
       }
+    },
+    "holiday_end": {
+      "fr": "Retour au programme habituel",
+      "params": {}
+    },
+    "holiday_start": {
+      "fr": "Programme vacances",
+      "params": {}
     },
     "identify": {
       "fr": "Salon : identification",

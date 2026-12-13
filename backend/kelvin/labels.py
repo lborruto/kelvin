@@ -38,6 +38,8 @@ LABEL_TEMPLATES: dict[str, str] = {
     "all_program": "Tout en programme",
     "boost_end": "Fin du forçage",
     "away_end": "Fin de l’absence",
+    "holiday_start": "Programme vacances",
+    "holiday_end": "Retour au programme habituel",
     "setup_room_create": "Nouvelle pièce « {label} »",
     "setup_room_rename": "{name} : renommée « {label} »",
     "setup_room_delete": "Suppression de la pièce {name}",

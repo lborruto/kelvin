@@ -23,6 +23,10 @@ from kelvin.grid.fake import FakeGridSource
 from kelvin.grid.models import GridSource
 from kelvin.grid.service import GridService
 from kelvin.grid.store import GridStore
+from kelvin.holidays.client import EducationCalendarClient
+from kelvin.holidays.fake import FakeHolidaySource
+from kelvin.holidays.service import HolidayService
+from kelvin.holidays.switcher import HolidaySwitcher
 from kelvin.house.model import House, build_house
 from kelvin.linky.fake import DEMO_PRM, FakeLinkySource
 from kelvin.linky.models import Contract, LinkySource
@@ -103,6 +107,8 @@ class Runtime:
     grid: GridService | None = None
     scheduler: Scheduler | None = None
     weather: WeatherService | None = None
+    holidays: HolidayService | None = None
+    holiday_programs: HolidaySwitcher | None = None
 
     def snapshot(self) -> dict[str, Any]:
         return {
@@ -119,6 +125,7 @@ class Runtime:
             ),
             "grid": self.grid.view() if self.grid else None,
             "weather": weather_view(self),
+            "holidays": holidays_view(self),
         }
 
     def setup_view(self) -> dict[str, Any]:
@@ -262,6 +269,14 @@ def make_weather_source(
     )
 
 
+def holidays_view(rt: Runtime) -> dict[str, Any] | None:
+    """The school calendar's word for the house (a holiday running, the next one) and which
+    radiators run their holiday programme. None when this Kelvin has no calendar service."""
+    if rt.holidays is None or rt.holiday_programs is None:
+        return None
+    return {**rt.holidays.view(), **rt.holiday_programs.view()}
+
+
 def weather_view(rt: Runtime) -> dict[str, Any] | None:
     """The chip's data with the forecast job's state (the « — » reason). None when off."""
     view = rt.weather.view() if rt.weather is not None else None
@@ -293,6 +308,9 @@ def sources(rt: Runtime) -> dict[str, Any] | None:
             "calls_today": rt.weather.calls_today(),
             "budget": DAILY_WEIGHT_CAP,
         },
+        "school_calendar": None
+        if rt.holidays is None
+        else {**rt.scheduler.status("school_calendar"), "enabled": rt.holidays.enabled()},
         "med": {
             "calls_today": sync.calls_today(),
             "grid_calls_today": sync.grid_calls_today(),
@@ -355,6 +373,11 @@ async def override_step(rt: Runtime) -> list[dict[str, Any]]:
     """
     await rt.overrides.tick()
     rt.sync_overrides()
+    if rt.holiday_programs is not None:
+        try:
+            await rt.holiday_programs.tick()
+        except Exception:
+            log.exception("holiday programme tick failed")
     return rt.overrides.active()
 
 
@@ -625,7 +648,30 @@ async def start_runtime(
         linky_service.weather_on = weather.enabled
         if settings.kelvin_fake and is_sim and gateway.server == "sauter_cozytouch":
             weather.seed_demo()  # decision 10: the default demo house only
-        scheduler = Scheduler(db, grid.jobs() + weather.jobs(), tz=settings.tz, wall=wall)
+
+        def on_holidays() -> None:
+            if runtime and not runtime[0].closed:
+                bc.publish("holidays", holidays_view(runtime[0]))
+
+        holidays = HolidayService(
+            db,
+            FakeHolidaySource() if is_sim else EducationCalendarClient(),
+            tz=settings.tz,
+            wall=wall,
+            on_change=on_holidays,
+        )
+        holiday_programs = HolidaySwitcher(
+            db,
+            house,
+            commands,
+            holidays,
+            wall=wall,
+            is_connected=lambda: pump.connected,
+            on_change=on_holidays,
+        )
+        scheduler = Scheduler(
+            db, grid.jobs() + weather.jobs() + holidays.jobs(), tz=settings.tz, wall=wall
+        )
         rt = Runtime(
             settings,
             gateway,
@@ -643,6 +689,8 @@ async def start_runtime(
             grid=grid,
             scheduler=scheduler,
             weather=weather,
+            holidays=holidays,
+            holiday_programs=holiday_programs,
         )
         rt.quotas = QuotaReadout(lambda: gateway.quotas())  # lazy: stub gateways need no quotas()
         rt.published_overrides = overrides.active()
@@ -707,6 +755,8 @@ async def stop_runtime(rt: Runtime) -> None:
                 await rt.grid.aclose()
             if rt.weather is not None:
                 await rt.weather.aclose()
+            if rt.holidays is not None:
+                await rt.holidays.aclose()
         finally:
             await rt.gateway.close()
     finally:
