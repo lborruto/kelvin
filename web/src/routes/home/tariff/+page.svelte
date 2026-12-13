@@ -1,10 +1,12 @@
 <!-- Réglages › Tarif (Tableau §4, mockups 5 « Tarif »): « Tarif en vigueur » read without one input
      (TariffSummary and its band), then « Historique des prix » (each dated row, newest first). « Nouveau prix… »
      (a new dated row, from today) and « Corriger le tarif en vigueur » (the row in force, its date locked) open
-     the editor beside them on a wide screen and under them on a phone, the date field first and focused; a
+     the editor beside them on a wide screen and right under the summary on a phone (before the history), the
+     date field first and focused; a
      mistyped price is flagged before saving (PriceFields). Enedis' notices (new off-peak hours, a price change)
      sit above. No tariff yet: the editor is the page. -->
 <script lang="ts">
+  import { tick } from 'svelte';
   import { fade } from 'svelte/transition';
   import { dur, rise, T } from '#lib/motion.js';
   import { api } from '#lib/api/client.js';
@@ -16,6 +18,7 @@
   import SettingsHeader from '#lib/components/settings/SettingsHeader.svelte';
   import { fmtDateLong, parisTodayIso } from '#lib/format.js';
   import { m } from '#lib/i18n/index.js';
+  import { desktop } from '#lib/media.svelte.js';
   import { ROUTES } from '#lib/paths.js';
   import { alerts } from '#lib/stores/alerts.svelte.js';
   import { inForce, tariffDiff } from '#lib/tariff.js';
@@ -40,12 +43,16 @@
   // No tariff yet: the editor is the page (nothing to go back to).
   let mode = $derived(tariff ? editing : 'new');
   let notices = $derived(alerts.of(['price_change', 'hc_changed']));
-  let stateText = $derived(settings ? (row ? m.tariff.sinceLine(m.tariffSummary.options[row.option], fmtDateLong(row.valid_from)) : m.tariff.none) : null);
+  let stateText = $derived(settings ? (row ? m.tariff.sinceLine(m.tariff.options[row.option], fmtDateLong(row.valid_from)) : m.tariff.none) : null);
 
+  let formEl = $state<HTMLElement>();
   function open(next: 'new' | 'fix') {
     changed = new Set();
     savedShown = false;
     editing = next;
+    // A phone: the editor opens under the summary, mostly below the fold; bring its top (the date, focused) up so
+    // the pinned « Enregistrer » never sits over the first fields.
+    if (!desktop.matches) void tick().then(() => formEl?.scrollIntoView({ block: 'start', behavior: dur(T.move) ? 'smooth' : 'auto' }));
   }
 
   function saved(s: SettingsView) {
@@ -76,33 +83,26 @@
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events (the links inside are the controls) -->
     <ul class="notices" onclick={noticeClick}>{#each notices as a (a.id)}<li><AlertCallout alert={a} /></li>{/each}</ul>
   {/if}
-  <div class="cols" class:solo={!tariff}>
+  <div class="cols" class:solo={!tariff} class:editing={!!mode && !!tariff}>
     {#if tariff}
-      <div class="left">
-        <section class="w" aria-labelledby="tariff-title">
-          <div class="wh">
-            <h2 id="tariff-title">{m.tariff.inForce}</h2>
-            {#if savedShown}<p class="ok" role="status" in:fade={{ duration: dur(T.state) }} out:fade={{ duration: dur(T.exit) }}>{m.tariff.saved}</p>{/if}
+      <section class="w sum" aria-labelledby="tariff-title">
+        <div class="wh">
+          <h2 id="tariff-title">{m.tariff.inForce}</h2>
+          {#if savedShown}<p class="ok" role="status" in:fade={{ duration: dur(T.state) }} out:fade={{ duration: dur(T.exit) }}>{m.tariff.saved}</p>{/if}
+        </div>
+        <TariffSummary {tariff} {today} {changed} />
+        {#if !mode}
+          <div class="actions" in:fade={{ duration: dur(T.state) }}>
+            <button type="button" class="btn btn-primary" onclick={() => open('new')}>{m.tariff.newPrice}</button>
+            <button type="button" class="btn" onclick={() => open('fix')}>{m.tariff.fix}</button>
           </div>
-          <TariffSummary {tariff} {today} {changed} />
-          {#if !mode}
-            <div class="actions" in:fade={{ duration: dur(T.state) }}>
-              <button type="button" class="btn btn-primary" onclick={() => open('new')}>{m.tariff.newPrice}</button>
-              <button type="button" class="btn" onclick={() => open('fix')}>{m.tariff.fix}</button>
-            </div>
-          {/if}
-        </section>
-        <section class="w" aria-labelledby="history-title">
-          <div class="wh">
-            <h2 id="history-title">{m.tariff.history}</h2>
-            <span class="aside">{m.tariff.historyMeta(tariff.prices.length)}</span>
-          </div>
-          <PriceHistory {tariff} />
-        </section>
-      </div>
+        {/if}
+      </section>
     {/if}
+    <!-- The editor comes right after what it edits: beside the summary on a wide screen, under it on a phone (before
+         the history), so « Nouveau prix… » opens where the thumb already is. -->
     {#if mode}
-      <section class="w form" aria-labelledby="form-title" in:rise out:fade={{ duration: dur(T.exit) }}>
+      <section class="w form" bind:this={formEl} aria-labelledby="form-title" in:rise out:fade={{ duration: dur(T.exit) }}>
         <div class="wh">
           <h2 id="form-title">{mode === 'fix' ? m.tariff.fix : m.tariff.newTitle}</h2>
           <span class="aside">{m.tariff.draft}</span>
@@ -111,6 +111,15 @@
           <TariffForm {settings} mode={mode} autofocus={!!tariff} onsaved={saved} oncancel={tariff ? () => (editing = null) : null}
             contractSlots={(alerts.of(['hc_changed'])[0]?.params.slots as Slot[] | undefined) ?? null} />
         {/key}
+      </section>
+    {/if}
+    {#if tariff}
+      <section class="w hist" aria-labelledby="history-title">
+        <div class="wh">
+          <h2 id="history-title">{m.tariff.history}</h2>
+          <span class="aside">{m.tariff.historyMeta(tariff.prices.length)}</span>
+        </div>
+        <PriceHistory {tariff} />
       </section>
     {/if}
   </div>
@@ -137,15 +146,30 @@
     padding: 0;
     list-style: none;
   }
+  /* Wide: the summary and the history in a 400 px column, the editor beside them (it spans both rows); a phone
+     stacks summary, editor, history in DOM order. */
   .cols {
     display: grid;
     grid-template-columns: minmax(0, 400px) minmax(0, 1fr);
+    grid-template-areas: 'sum form' 'hist form';
+    grid-template-rows: auto 1fr;
     align-items: start;
-    gap: 18px;
+    gap: 14px 18px;
     max-width: 1100px;
+  }
+  .sum {
+    grid-area: sum;
+  }
+  .hist {
+    grid-area: hist;
+  }
+  .form {
+    grid-area: form;
+    scroll-margin-top: 12px;
   }
   .cols.solo {
     grid-template-columns: minmax(0, 720px);
+    grid-template-areas: 'form';
   }
   .left {
     display: grid;
@@ -210,7 +234,14 @@
     .cols,
     .cols.solo {
       grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: none;
+      grid-template-rows: none;
       gap: 12px;
+    }
+    .sum,
+    .hist,
+    .form {
+      grid-area: auto;
     }
     .w {
       padding: 14px 16px;

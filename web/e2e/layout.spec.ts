@@ -258,7 +258,8 @@ test.describe('Maison without layout shift', () => {
 
   test('/ room tiles have one height per width whatever their state', async ({ page }) => {
     // At a fixed time (every simulated room in its Éco period), never the hour the suite runs at: during
-    // Éco a tile adds « Pris en compte à … » under its −/+, so a run straddling a room's switch compared
+    // Éco a tile's state line reads « Éco · Confort à … » (two lines at 320 px) and the desktop widget adds a
+    // line under its −/+, so a run straddling a room's switch compared
     // tiles in different states (CLAUDE.md « Time in tests »).
     await pinYesterdayAt(page, 3);
     for (const width of [320, 1440]) {
@@ -274,7 +275,8 @@ test.describe('Maison without layout shift', () => {
 // Maison's grid signals (the Réseau chip, Maintenant, Demain) arrive with the stream's snapshot and the
 // tariff: the tableau is drawn once they are in, so nothing moves when they land — under the HC/HP demo
 // (an EcoWatt signal) and under Tempo (the day's colour as well), fonts loaded, blocked or late, fr and en.
-// The phone header's actions stay on one row whatever the font (HouseActions `menu`: fixed 44 px icon buttons).
+// The phone header's actions share the title's row whatever the font (HouseActions `menu`: « Partir… » in words
+// and the ⋯ button; the title gives way, never the row).
 test.describe('layout of / with the grid signals', () => {
   test.skip(({ isMobile }) => isMobile, 'runs once, at explicit widths');
   test.describe.configure({ mode: 'serial' });

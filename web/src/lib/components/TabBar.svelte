@@ -122,12 +122,66 @@
     background: var(--bad);
     box-shadow: 0 0 0 2px var(--side);
   }
+  /* Typing: iOS keeps the layout viewport under the keyboard, so a fixed bar would ride up over the field or
+     float mid-screen. While a text field has focus the bar steps down out of the way (fixed: nothing reflows)
+     and comes back when the keyboard goes. Pickers (date, time, select) keep it. */
+  .tabbar {
+    transition: transform var(--t-enter) var(--ease-out), visibility 0s;
+  }
+  :global(
+      html:has(
+          :is(
+              input:not([type='checkbox'], [type='radio'], [type='range'], [type='button'], [type='submit'], [type='date'], [type='time'], [type='color'], [type='file']),
+              textarea,
+              [contenteditable='true']
+            ):focus
+        )
+    )
+    .tabbar {
+    transform: translateY(110%);
+    visibility: hidden;
+    transition:
+      transform var(--t-exit) var(--ease-in),
+      visibility 0s var(--t-exit);
+  }
+  /* A phone on its side (short viewport): iOS's compact tab bar, the label beside the glyph, a shorter bar. */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .tabbar {
+      padding-top: 2px;
+    }
+    a {
+      grid-auto-flow: column;
+      grid-auto-columns: max-content;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      min-height: 44px;
+      font-size: 12px;
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
     .tabbar:global([data-thumb='live'])::before {
       transition: none;
     }
     a:active .ic {
       transform: none;
+    }
+    .tabbar,
+    :global(html:has(:is(input, textarea, [contenteditable='true']):focus)) .tabbar {
+      transition: opacity var(--t-state) ease, visibility 0s;
+    }
+    :global(
+        html:has(
+            :is(
+                input:not([type='checkbox'], [type='radio'], [type='range'], [type='button'], [type='submit'], [type='date'], [type='time'], [type='color'], [type='file']),
+                textarea,
+                [contenteditable='true']
+              ):focus
+          )
+      )
+      .tabbar {
+      transform: none;
+      opacity: 0;
     }
   }
 </style>

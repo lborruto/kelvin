@@ -2,7 +2,7 @@
   import { tick, untrack } from 'svelte';
   import { roomName } from '#lib/setup.js';
   import { fade, fly, slide } from 'svelte/transition';
-  import { beforeNavigate, goto } from '$app/navigation';
+  import { beforeNavigate } from '$app/navigation';
   import { page } from '$app/state';
   import { DAYS, type Day, type HolidayPrograms, type Pending, type ProgramKind } from '#lib/api/types.js';
   import { run, retry } from '#lib/actions.js';
@@ -12,9 +12,11 @@
   import ChoiceSheet from '#lib/components/ChoiceSheet.svelte';
   import ProgramTemps from '#lib/components/room/ProgramTemps.svelte';
   import Sheet from '#lib/components/Sheet.svelte';
+  import DayAgenda from '#lib/components/DayAgenda.svelte';
   import DayEditor from '#lib/components/DayEditor.svelte';
-  import GroupedList from '#lib/components/GroupedList.svelte';
-  import ListRow from '#lib/components/ListRow.svelte';
+  import DayStrip from '#lib/components/DayStrip.svelte';
+  import PeriodSheet from '#lib/components/PeriodSheet.svelte';
+  import { addPeriod, daysWith, dropPeriod, firstFree, samePeriod, setPeriod, validPeriod } from '#lib/components/periodEdit.js';
   import Icon from '#lib/components/Icon.svelte';
   import Notice from '#lib/components/Notice.svelte';
   import PendingTag from '#lib/components/PendingTag.svelte';
@@ -25,7 +27,6 @@
   import { dur, easeOut, rise, T } from '#lib/motion.js';
   import { holidayFromUsual, roomKind, stateLine, storedWeek } from '#lib/holidays.js';
   import { errorText, m, pendingError } from '#lib/i18n/index.js';
-  import { ROUTES } from '#lib/paths.js';
   import {
     baseOf,
     changedDays,
@@ -46,7 +47,7 @@
   import { announcer } from '#lib/stores/announcer.svelte.js';
   import { holidays } from '#lib/stores/holidays.svelte.js';
   import { house } from '#lib/stores/house.svelte.js';
-  import { toasts } from '#lib/stores/toasts.svelte.js';
+  import { toasts, TTL } from '#lib/stores/toasts.svelte.js';
   import { parisMinuteOfDay, parisParts } from '#lib/time.js';
 
   interface SentEntry {
@@ -74,9 +75,8 @@
   // After a 409 mid-send: the rooms not written yet (the first of them refused); null otherwise.
   let unsentRooms = $state<string[] | null>(null);
 
-  // The day in the editor (today first), and on a phone whether the day view replaces the week.
+  // The day in the editor (today first): beside the week on desktop, under the day strip on a phone.
   let selected = $state<Day>(parisParts(Date.now()).weekday);
-  let dayView = $state(false);
   // The days a copy just changed: their bars pulse once.
   let pulse = $state<{ days: Day[]; n: number } | null>(null);
   let showChanges = $state(false);
@@ -106,7 +106,7 @@
     return rs.length > 0 && rs.every((r) => r.reachable === false);
   };
 
-  // `?room=` (the room panel's « Modifier les horaires ») and `?day=` (the phone day view).
+  // `?room=` (the room panel's « Modifier les horaires ») and `?day=` (a day to open on arrival).
   const asDay = (v: string | null): Day | null => (v && (DAYS as readonly string[]).includes(v) ? (v as Day) : null);
   let roomParam = $derived(page.url.searchParams.get('room'));
   let dayParam = $derived(asDay(page.url.searchParams.get('day')));
@@ -131,7 +131,6 @@
     const d = dayParam;
     untrack(() => {
       if (d) selected = d;
-      dayView = !!d;
     });
   });
 
@@ -315,8 +314,8 @@
   let roomOptions = $derived(
     rooms.map((r) => ({ value: r.id, label: roomName(r), hint: isOffline(r.id) ? m.program.offline : undefined }))
   );
-  // The phone shows one day at a time once a day is opened (`?day=`); desktop shows both.
-  let phoneDay = $derived(!desktop.matches && dayView && !vOffline);
+  // A phone reads the week as a strip of days over the selected day's agenda; an offline room keeps the week picture.
+  let phoneAgenda = $derived(!desktop.matches && !vOffline);
   let tabOptions = $derived(
     (['usual', 'holiday'] as const).map((k) => ({ value: k, label: m.holidays.tab[k], hint: k === kind.on ? m.holidays.inForce : undefined }))
   );
@@ -342,7 +341,6 @@
           ? m.program.daysChanged(changes.length)
           : m.program.noDaysChanged
   );
-  const lockText = (d: Day) => (dayLocks[d] === 'midnight' ? m.program.lockedMidnight : m.program.lockedUnrecognised);
   // A retry would overwrite later edits of the room being edited, so it is only offered while the draft is the sent week.
   let statuses = $derived(
     sentList
@@ -357,12 +355,6 @@
 
   const fmtSegs = (segs: { start: number; end: number }[]) =>
     segs.length ? segs.map((s) => `${fromMin(s.start)}–${fromMin(s.end)}`).join(', ') : m.program.noSlots;
-  const dayHref = (d: Day | null) => {
-    const q = new URLSearchParams();
-    if (roomId) q.set('room', roomId);
-    if (d) q.set('day', d);
-    return `${ROUTES.schedule}?${q}`;
-  };
 
   function pickRoom(id: string) {
     if (id === roomId) return;
@@ -386,18 +378,9 @@
   }
   function openDay(d: Day) {
     selected = d;
-    if (desktop.matches) return;
-    dayView = true;
-    void goto(dayHref(d));
   }
   function step(delta: number) {
     selected = shiftDay(selected, delta);
-    if (dayView && !desktop.matches) void goto(dayHref(selected), { replace: true, reset: false });
-  }
-  function toWeek(e: MouseEvent) {
-    e.preventDefault();
-    dayView = false;
-    void goto(dayHref(null));
   }
   // A drag in the agenda edits that day and brings it into the editor.
   function dragDay(d: Day, segs: Seg[]) {
@@ -554,6 +537,99 @@
       saving = false;
     }
   }
+  // The phone's period sheet: one Confort period across the days that hold it (`periodEdit`). Every change goes
+  // into the draft at once (Annuler in the send bar undoes them all); nothing is sent before « Envoyer ».
+  // `days`: where the period applies (edits reach them); `added`: days the sheet gave it to; `own`: a day that held
+  // it and was unticked keeps its own copy, unchanged (ticked again, it takes the period's times).
+  let period = $state<{ day: Day; seg: Seg; days: Day[]; added: Day[]; own: Partial<Record<Day, Seg>> } | null>(null);
+  let periodOpen = $state(false);
+  let periodTrigger = $state<HTMLElement | null>(null);
+  let periodMsg = $state('');
+  let addEl = $state<HTMLButtonElement>();
+  // What the agenda and the sheet may change now: the draft unless a send is on its way, the kept week unless saving.
+  let editable = $derived(stored ? !!sDraft && !saving : !!draft && !busy && !vOffline);
+  let periodIndex = $derived(period && vWeek ? vWeek[period.day].findIndex((s) => samePeriod(s, period!.seg)) : -1);
+  function putWeek(next: Week) {
+    if (stored) {
+      if (sDraft && !saving) sDraft = next;
+    } else if (draft && !busy) draft = next;
+  }
+  function openPeriod(i: number, el: HTMLElement) {
+    const seg = vWeek?.[selected][i];
+    if (!seg || !editable) return;
+    period = { day: selected, seg, days: daysWith(vWeek!, seg, vLocks), added: [], own: {} };
+    periodMsg = '';
+    periodTrigger = el;
+    periodOpen = true;
+  }
+  function setPeriodTimes(to: Seg) {
+    if (!period || !vWeek || !editable) return;
+    const next = setPeriod(vWeek, period.days, period.seg, to, slotStep);
+    if (!next) {
+      periodMsg = m.program.dayError.overlap;
+      return;
+    }
+    putWeek(next);
+    period.seg = to;
+    periodMsg = '';
+  }
+  function togglePeriodDay(d: Day): boolean {
+    if (!period || !vWeek || !editable || d === period.day || vLocks[d]) return false;
+    if (period.days.includes(d)) {
+      // A day the sheet gave the period to loses it; a day that had it keeps its own copy, untouched.
+      if (period.added.includes(d)) {
+        putWeek(dropPeriod(vWeek, [d], period.seg));
+        period.added = period.added.filter((x) => x !== d);
+      } else period.own[d] = period.seg;
+      period.days = period.days.filter((x) => x !== d);
+    } else {
+      const mine = period.own[d];
+      // A time the radiator holds off the step stays on its own day: another day takes only times on the step.
+      if (!validPeriod(period.seg, slotStep)) {
+        periodMsg = m.program.offStep(slotStep);
+        return false;
+      }
+      const next = mine ? setPeriod(vWeek, [d], mine, period.seg, slotStep) : addPeriod(vWeek, d, period.seg);
+      if (!next) {
+        periodMsg = m.program.noRoomOn(m.days[d]);
+        return false;
+      }
+      putWeek(next);
+      if (mine) delete period.own[d];
+      else period.added = [...period.added, d];
+      period.days = DAYS.filter((x) => x === d || period!.days.includes(x));
+    }
+    periodMsg = '';
+    return true;
+  }
+  function deletePeriod() {
+    if (!period || !vWeek || !editable) return;
+    const before = vWeek;
+    const n = period.days.length;
+    const next = dropPeriod(before, period.days, period.seg);
+    putWeek(next);
+    // The period's button is gone: focus lands on « Ajouter une plage ».
+    periodTrigger = addEl ?? null;
+    periodOpen = false;
+    toasts.push(() => m.program.removed(n), 'info', TTL.info, {
+      label: () => m.program.restore,
+      // Only while nothing else changed the week since (compared by value: the draft is a state proxy): a later edit
+      // is never overwritten.
+      run: () => {
+        if (editable && JSON.stringify(stored ? sDraft : draft) === JSON.stringify(next)) putWeek(before);
+      }
+    });
+  }
+  function addOnSelected() {
+    if (!vWeek || !editable || vLocks[selected]) return;
+    const seg = firstFree(vWeek[selected], slotStep);
+    if (seg) putWeek({ ...vWeek, [selected]: [...vWeek[selected], seg].sort((a, b) => a.start - b.start) });
+  }
+  // A send starting, another room or day, the other programme: the sheet has nothing left to edit.
+  $effect(() => {
+    if (periodOpen && (!editable || !period || period.day !== selected || periodIndex < 0)) periodOpen = false;
+  });
+
   async function retryEntry(id: string) {
     const entry = sentList.find((e) => e.pendingId === id);
     const np = await retry(id);
@@ -580,22 +656,40 @@
   </div>
 {/snippet}
 
-{#snippet phoneTemps()}{@render temps(true)}{/snippet}
-
-{#snippet back()}
-  <a class="back" href={dayHref(null)} onclick={toWeek}><Icon name="chevron-left" size={20} />{m.program.weekOf(roomId ? roomTitle(roomId) : '')}</a>
+<!-- Phone: Confort and Éco are one tap from their sheet; the whole line is the button. -->
+{#snippet phoneTemps()}
+  {#if tempsEditable && !offline}
+    <button type="button" class="temps-btn" aria-haspopup="dialog" onclick={(e) => openTemps(e.currentTarget)}>
+      <span class="k"><i class="sw c" aria-hidden="true"></i>{m.level.comfort} <b class="num">{fmtTemp(room?.comfort)}</b></span>
+      <span class="k"><i class="sw e" aria-hidden="true"></i>{m.level.eco} <b class="num">{fmtTemp(room?.eco)}</b></span>
+      <span class="visually-hidden">{m.program.editTemps}</span>
+      <span class="chev" aria-hidden="true"><Icon name="chevron" size={16} /></span>
+    </button>
+  {:else}
+    {@render temps(true)}
+  {/if}
 {/snippet}
 
-{#snippet editor(compact: boolean)}
-  <DayEditor day={selected} segs={vWeek![selected]} {today} {nowMinute} {compact} {slotStep} room={editorRoom}
+{#snippet editor()}
+  <DayEditor day={selected} segs={vWeek![selected]} {today} {nowMinute} {slotStep} room={editorRoom}
     edited={vChanges.includes(selected)} pending={vBusy} locked={vLocks[selected] ?? null} locks={vLocks}
     onchange={(segs) => setDay(selected, segs)} onprev={() => step(-1)} onnext={() => step(1)} oncopy={applyCopy}
-    copyNote={stored ? m.holidays.copyNote : undefined}
-    back={compact ? back : undefined} below={compact && !vLocks[selected] ? phoneTemps : undefined} />
+    copyNote={stored ? m.holidays.copyNote : undefined} />
+{/snippet}
+
+<!-- Phone: the week as a strip of days, the selected day read top to bottom; a period opens its sheet. -->
+{#snippet phoneWeek()}
+  <div class="phone-week">
+    <DayStrip week={vWeek!} {today} {selected} changed={vChanges} locks={vLocks} pending={vBusy} onselect={openDay} />
+    <DayAgenda day={selected} segs={vWeek![selected]} base={(stored ? sBaseline : baseline)?.[selected] ?? null} {today} {nowMinute}
+      comfort={fmtTemp(room?.comfort)} eco={fmtTemp(room?.eco)} edited={vChanges.includes(selected)} pending={vBusy || !editable}
+      locked={vLocks[selected] ?? null} locks={vLocks} onopen={openPeriod} onadd={addOnSelected} oncopy={applyCopy}
+      copyNote={stored ? m.holidays.copyNote : undefined} bind:addEl />
+  </div>
 {/snippet}
 
 {#snippet removeLink()}
-  {#if holOn && shownTab === 'holiday' && kind.hasHoliday && !sDirty && !unsent && !phoneDay}
+  {#if holOn && shownTab === 'holiday' && kind.hasHoliday && !sDirty && !unsent}
     <button type="button" class="remove" aria-haspopup="dialog" aria-disabled={saving || busy}
       onclick={(e) => !saving && !busy && askRemove(e.currentTarget)}>{m.holidays.remove}</button>
   {/if}
@@ -693,8 +787,7 @@
   {/if}
 {/snippet}
 
-{#if !phoneDay}
-  <header class="head">
+<header class="head">
     <div class="titles">
       <h1 class="t-page">{m.nav.schedule}</h1>
       {#if desktop.matches}<p class="lede">{m.program.ecoRest}</p>{/if}
@@ -709,10 +802,9 @@
   {#if howOpen && house.loaded && !offline}
     <div class="howto" id="kv-howto" transition:slide|global={{ duration: dur(T.enter), easing: easeOut }}>
       {#if !desktop.matches}<p><b>{m.program.ecoRest}</b></p>{/if}
-      <p>{m.program.howToBody}</p>
+      <p>{desktop.matches ? m.program.howToBody : m.program.howToPhone}</p>
     </div>
   {/if}
-{/if}
 {#if !house.loaded}
   <!-- The page's shape until the house is known: the room chips, the temperatures and plan, the agenda, the editor. -->
   <div class="sk" aria-hidden="true">
@@ -727,18 +819,6 @@
   </div>
 {:else if !rooms.length}
   <p class="muted">{m.program.noRooms}</p>
-{:else if phoneDay && vWeek && radiators.length}
-  <!-- Phone: one day at a time, back to the week. -->
-  <div class="dayview">
-    {@render editor(true)}
-    {#if vLocks[selected]}
-      <GroupedList label={m.program.roomTemps} level="p" tag="ul" class="temps-grp">
-        <ListRow tag="li" label={m.level.comfort} value={fmtTemp(room?.comfort)} />
-        <ListRow tag="li" label={m.level.eco} value={fmtTemp(room?.eco)} />
-      </GroupedList>
-    {/if}
-    {@render sendArea()}
-  </div>
 {:else}
   <div class="rooms-row">
     <div class="rooms">
@@ -751,7 +831,7 @@
   {#if roomId && !radiators.length}
     <p class="muted">{m.program.noRadiator}</p>
   {:else if shown}
-    {#if !desktop.matches}{@render temps(false)}{/if}
+    {#if !desktop.matches}{@render phoneTemps()}{/if}
     {#if holOn}
       <!-- Two programmes a room: the one the radiators hold (« en cours ») and the one Kelvin keeps for the other season. -->
       <div class="hol">
@@ -788,23 +868,21 @@
       <p class="warn"><Icon name="alert" size={14} /> {m.program.mismatch}</p>
     {/if}
 
-    <div class="grid" class:solo={vOffline || !desktop.matches}>
-      <div class="calw" class:compact={!desktop.matches}>
-        <WeekCalendar week={vWeek} {today} {nowMinute} {slotStep} selected={desktop.matches && !vOffline ? selected : null} changed={vChanges}
-          locks={vLocks} {pulse} pending={vBusy} interactive={!vOffline} compact={!desktop.matches} onselect={openDay} intro={introOnce()}
-          onedit={desktop.matches && !vOffline ? dragDay : undefined} />
-      </div>
-      {#if desktop.matches && !vOffline}
-        <aside class="side" in:rise>
-          {@render editor(false)}
-          {@render sendArea()}
-        </aside>
-      {/if}
-    </div>
-    {#if !desktop.matches && !vOffline}
-      <div class="week-notes">
-        <p class="note">{m.program.tapDay}</p>
-        {#if !stored}{#each lockedList as d (d)}<p class="note" data-lock={d}><Icon name="lock" size={12} />{m.program.dayReason(m.days[d], lockText(d))}</p>{/each}{/if}
+    {#if phoneAgenda}
+      {@render phoneWeek()}
+    {:else}
+      <div class="grid" class:solo={vOffline || !desktop.matches}>
+        <div class="calw" class:compact={!desktop.matches} data-week>
+          <WeekCalendar week={vWeek} {today} {nowMinute} {slotStep} selected={desktop.matches && !vOffline ? selected : null} changed={vChanges}
+            locks={vLocks} {pulse} pending={vBusy} interactive={!vOffline} compact={!desktop.matches} onselect={openDay} intro={introOnce()}
+            onedit={desktop.matches && !vOffline ? dragDay : undefined} base={vOffline ? null : stored ? sBaseline : baseline} />
+        </div>
+        {#if desktop.matches && !vOffline}
+          <aside class="side" in:rise>
+            {@render editor()}
+            {@render sendArea()}
+          </aside>
+        {/if}
       </div>
     {/if}
     {#if !desktop.matches || vOffline}<div class="foot">{@render sendArea()}</div>{/if}
@@ -816,6 +894,12 @@
   <Sheet title={m.program.tempsTitle(roomTitle(roomId))} open={tempsOpen} trigger={tempsTrigger} onclose={() => (tempsOpen = false)} width={420}>
     <div class="temps-sheet"><ProgramTemps roomId={roomId} paused={!house.online || offline} /></div>
   </Sheet>
+{/if}
+
+{#if house.loaded && period && vWeek}
+  <PeriodSheet open={periodOpen} day={period.day} index={Math.max(0, periodIndex)} seg={period.seg} days={period.days} week={vWeek} locks={vLocks}
+    {slotStep} pending={!editable} message={periodMsg} note={stored ? m.holidays.copyNote : m.program.copyNote} trigger={periodTrigger}
+    onset={setPeriodTimes} ontoggle={togglePeriodDay} ondelete={deletePeriod} onclose={() => (periodOpen = false)} />
 {/if}
 
 {#if house.loaded && roomId && holOn}
@@ -1007,6 +1091,52 @@
     background: var(--in);
     box-shadow: inset 0 0 0 1px var(--field);
   }
+  /* Phone: the temperatures as one row-button (s1, 44 px), the chevron saying it opens. */
+  .temps-btn {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 18px;
+    width: 100%;
+    min-height: 44px;
+    margin: 0 0 8px;
+    padding: 6px 12px 6px 14px;
+    border: 0;
+    border-radius: var(--r-group);
+    background: var(--s1);
+    color: var(--tx);
+    font: inherit;
+    font-size: 14px;
+    text-align: left;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition:
+      background-color var(--t-state) ease,
+      transform var(--t-press) ease;
+  }
+  .temps-btn:active {
+    transform: scale(0.98);
+  }
+  @media (hover: hover) {
+    .temps-btn:hover {
+      background: var(--s2);
+    }
+  }
+  .temps-btn .chev {
+    display: grid;
+    margin-left: auto;
+    color: var(--mu);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .temps-btn:active {
+      transform: none;
+    }
+  }
+  .phone-week {
+    display: grid;
+    gap: 16px;
+    min-width: 0;
+  }
   .small {
     font-size: 12px;
   }
@@ -1156,20 +1286,9 @@
     gap: 12px;
     min-width: 0;
   }
-  .week-notes {
-    margin-top: 10px;
-  }
-  .week-notes .note {
-    display: flex;
-    align-items: baseline;
-    gap: 6px;
-    margin: 0;
-  }
-  .dayview {
-    display: grid;
-    gap: 12px;
-    min-width: 0;
-  }
+
+
+
   /* Under the week the send area's pieces belong to main itself, so the dock can stay sticky over the whole
      page (a sticky element never leaves its parent). */
   .foot {
@@ -1178,19 +1297,8 @@
   .foot > :global(*) {
     margin-top: 12px;
   }
-  .dayview > :global(.grph) {
-    margin-bottom: -6px;
-  }
-  .back {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    min-height: 44px;
-    min-width: 0;
-    font-size: 15px;
-    color: var(--mu);
-    text-decoration: none;
-  }
+
+
   .warn {
     display: flex;
     align-items: center;

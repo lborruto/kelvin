@@ -76,16 +76,24 @@
     return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
   }
 
+  /** Where a press is the control's, never the sheet's: buttons, fields, sliders (a dial), radios, tabs, and anything
+   * a caller marks `data-no-drag`. */
+  const NO_DRAG =
+    'button, a, input, select, textarea, label, [role="button"], [role="slider"], [role="radio"], [role="tab"], [role="switch"], [contenteditable="true"], [data-no-drag]';
+
   const isSheet = () => variant === 'sheet' || (variant === 'auto' && !matchMedia('(min-width: 1024px)').matches);
 
   /** A drag starts on the grab bar or the title row, never on a control inside them. */
   function down(e: PointerEvent) {
     if (grip || !isSheet() || e.button !== 0 || !e.isPrimary) return;
-    if ((e.target as Element | null)?.closest?.('button, a, input, select, textarea, [role="button"]')) return;
+    if ((e.target as Element | null)?.closest?.(NO_DRAG)) return;
     const now = performance.now();
     grip = { id: e.pointerId, y: e.clientY, lastY: e.clientY, lastT: now, v: 0 };
     dragging = true;
-    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    // The wrapper of a custom header has no box: capture on what was pressed (its moves bubble to the wrapper).
+    const el = e.currentTarget as HTMLElement;
+    const at = getComputedStyle(el).display === 'contents' ? (e.target as HTMLElement) : el;
+    at.setPointerCapture?.(e.pointerId);
   }
   function move(e: PointerEvent) {
     if (!grip || e.pointerId !== grip.id) return;
@@ -127,7 +135,12 @@
     </div>
     {#if header}
       <h2 id="{uid}-title" class="visually-hidden">{title}</h2>
-      {@render header()}
+      <!-- A custom header drags the sheet like the default title row (outside its controls). The wrapper has no
+           box (`display: contents`), so the caller's header lays out exactly as before; the pointer is captured on
+           the pressed element and its moves bubble here. -->
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div class="head-drag" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={cancel}
+        onlostpointercapture={cancel}>{@render header()}</div>
     {:else}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div class="head" class:hidden-title={hideTitle} onpointerdown={down} onpointermove={move} onpointerup={up}
@@ -208,6 +221,9 @@
   .grab-zone {
     display: none;
   }
+  .head-drag {
+    display: contents;
+  }
   .head {
     display: flex;
     align-items: center;
@@ -284,7 +300,15 @@
       transition: none;
     }
     .body {
-      padding: 0 18px calc(24px + env(safe-area-inset-bottom));
+      /* Footer actions sit above the home indicator; a landscape notch never covers the edges. */
+      padding: 0 max(18px, env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+    }
+    .head-drag {
+      display: contents;
+    }
+    /* A vertical pan on a custom header is the sheet's (a horizontal one stays the content's: a chip row). */
+    .head-drag > :global(*) {
+      touch-action: pan-x;
     }
     .grab-zone {
       display: grid;

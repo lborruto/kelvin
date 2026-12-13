@@ -50,7 +50,14 @@
   let p = $derived(readonly ? null : primarySetpoint(status, rads, override, expected, inFlight));
   // Programme in an Éco period: −/+ sets Confort, which applies at the next comfort slot.
   let waitAt = $derived(p?.waiting ? nextComfortAt(program, now) : null);
-  let line = $derived(tileLine(status, heating, override, program, now, layout === 'tile'));
+  let base = $derived(tileLine(status, heating, override, program, now, layout === 'tile'));
+  // A phone tile during Éco says it in its one state line, under the name: « Éco · Confort à 06:15 » (« En chauffe ·
+  // Confort à 06:15 »), the time the −/+ value below takes effect, instead of a third line under the control.
+  let line = $derived(
+    layout === 'tile' && p?.waiting
+      ? { lead: heating ? m.room.heatingNow : m.level.eco, tone: heating ? ('warm' as const) : ('tx' as const), rest: m.maison.waitShort(waitAt == null ? null : fmtTime(waitAt)) }
+      : base
+  );
   let variant = $derived<'normal' | 'off' | 'absence' | 'readonly' | 'offline'>(
     offline ? 'offline' : readonly ? 'readonly' : status.kind === 'off' ? 'off' : status.kind === 'away' ? 'absence' : 'normal'
   );
@@ -90,8 +97,8 @@
 {#snippet stepper()}{#if p}<Stepper size={layout === 'tile' ? 'sm' : 'md'} block caption={primaryLabel(p.kind)}
     label={`${name} · ${primaryLabel(p.kind)}`} value={p.value} min={p.min} max={p.max} pending={p.pending} disabled={!house.online}
     announce={false} format={layout === 'tile' ? (v) => fmtTempShort(v) : undefined}
-    onchange={(v) => run(() => sendPrimary(room.id, p!, v, Date.now()))} />{#if p.waiting}<p class="wait">{#if layout === 'tile'}{m.maison.waitShort(waitAt == null ? null : fmtTime(waitAt))}{:else}{m.roomSheet.waitComfort(waitAt == null ? null : fmtTime(waitAt))}{#if rc.boost > 0}{' · '}<a
-          href={roomSheetHref(ROUTES.rooms, room.id, { boost: true })}>{m.roomSheet.heatNow}</a>{/if}{/if}</p>{/if}{/if}{/snippet}
+    onchange={(v) => run(() => sendPrimary(room.id, p!, v, Date.now()))} />{#if p.waiting && layout === 'widget'}<p class="wait">{m.maison.waitShort(waitAt == null ? null : fmtTime(waitAt))}{#if rc.boost > 0}{' · '}<a
+          href={roomSheetHref(ROUTES.rooms, room.id, { boost: true })}>{m.roomSheet.heatNow}</a>{/if}</p>{/if}{/if}{/snippet}
 {#snippet pendingTag()}<PendingTag {pending} radiators={room.radiator_ids} onretry={retry} ondismiss={(id) => house.dismiss(id)} />{/snippet}
 {#snippet sparkLine()}<MiniSpark points={points.map((x) => ({ t: x.t, v: x.v }))} {setpoint} {bands} {start} {end} {now} dim={variant !== 'normal'} />{/snippet}
 

@@ -1,4 +1,4 @@
-<!-- A route's header (direction-2 §1.2, DESIGN « PageHeader »): the h1 (22/700), one muted 13 px state line
+<!-- A route's header (direction-2 §1.2, DESIGN « PageHeader »): the h1 (the page title, 32 phone / 30 desktop), one muted 13 px state line
      (one line, ellipsised: it never reflows) and right-aligned actions. Desktop: one row; phone: the h1 row
      with its (icon) actions, then the state line. A sub-page puts its back link above the h1 (`back`). -->
 <script lang="ts">
@@ -60,13 +60,14 @@
     min-height: 44px;
     min-width: 0;
   }
+  /* The page title scale (`.t-page`: 32 phone / 30 desktop), the same as every route's own h1. */
   h1 {
     margin: 0;
     min-width: 0;
-    font-size: 22px;
+    font-size: var(--fs-title);
     font-weight: 700;
-    letter-spacing: -0.01em;
-    line-height: 1.25;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
     overflow-wrap: anywhere;
   }
   .actions {

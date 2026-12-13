@@ -1,3 +1,6 @@
+<!-- An alert on the screen it concerns (Énergie, Tarif): the Notice's shape (radius 16, s2 60 % with a hairline;
+     bad tint and edge for a must-fix one), its words from `alertText`, « Masquer » at the end. Réglages and Maison
+     list every alert in Maison's AlertsWidget. -->
 <script lang="ts">
   import { fade } from 'svelte/transition';
   import type { Alert } from '#lib/api/types.js';
@@ -33,19 +36,20 @@
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: start;
     gap: 8px;
-    padding: 8px 4px 8px 12px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--s1);
+    padding: 8px 4px 8px 14px;
+    border-radius: var(--r-group);
+    background: color-mix(in srgb, var(--s2) 60%, transparent);
+    box-shadow: inset 0 0 0 1px var(--line);
     font-size: 13px;
   }
   .callout :global(svg:first-child) {
     margin-top: 3px;
     color: var(--mu);
   }
+  /* The Notice's shape and tones (DESIGN « Notice »): one look for every calm message on a screen. */
   .callout.bad {
-    border-color: color-mix(in srgb, var(--bad) 60%, var(--line));
-    background: color-mix(in srgb, var(--bad) 8%, var(--s1));
+    background: var(--bad-tint);
+    box-shadow: inset 0 0 0 1px var(--bad-edge);
   }
   .callout.bad :global(svg:first-child) {
     color: var(--bad);

@@ -184,6 +184,12 @@ html {
   /* The rem the --w-* widths are written in. */
   font-size: 15px;
 }
+/* Phone: an overscroll reveals the page's own ground, never a second colour. */
+@media (max-width: 1023px) {
+  html {
+    background: var(--bg);
+  }
+}
 body {
   margin: 0;
   background: var(--bg);

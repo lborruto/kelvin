@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { HcLens, TariffOption, TempoLens } from '#lib/api/types.js';
   import { fmtEurExact, fmtKwhExact, fmtKwhParts, fmtPct1, fmtPrice, fmtSigned, fmtSignedPrice } from '#lib/format.js';
-  import { SERIES } from '#lib/energy.js';
+  import { SERIES, seriesBackground } from '#lib/energy.js';
   import { m } from '#lib/i18n/index.js';
   import { ROUTES, ENERGY_ANCHORS } from '#lib/paths.js';
   import { shiftValue } from '#lib/power.js';
@@ -16,7 +16,7 @@
     hpKwh: number | null;
     option?: TariffOption | null;
     tempo?: TempoLens | null;
-    /** The period's kWh and its HC kWh: the ring's words, matched to the total (Tableau board). */
+    /** The period's kWh and its HC kWh: the bars' words, matched to the total (Tableau board). */
     kwh?: number | null;
     hcKwh?: number | null;
     class?: string;
@@ -25,8 +25,6 @@
   let words = $derived(kwh != null && hcKwh != null && hpKwh != null ? fmtKwhParts(kwh, [hcKwh, hpKwh]).parts : null);
   const uid = $props.id();
   let pct = $state(10);
-  /** The ring's circumference (r = 44). */
-  const C = 2 * Math.PI * 44;
   let value = $derived(lens && lens.delta_price != null && hpKwh != null ? shiftValue(pct / 100, hpKwh, lens.delta_price) : null);
 </script>
 
@@ -44,24 +42,27 @@
     </p>
     {#if lens?.hc_share != null}
       {@const f = Math.min(1, Math.max(0, lens.hc_share))}
-      {@const arc = Math.max(0, C * f - (f < 1 ? 2 : 0))}
-      <!-- The split as a ring (Tableau « Heures creuses / pleines »): heures pleines (dark blue) all round, heures creuses
-           (light blue, hatched) from 12 o'clock. Decorative: the sentence above and the hidden line say it. -->
-      <div class="ring">
-      <svg class="donut" viewBox="0 0 116 116" width="116" height="116" aria-hidden="true">
-        <circle cx="58" cy="58" r="44" fill="none" stroke={SERIES.hp} stroke-width="18" />
-        {#if f > 0}
-          <circle class="arc" cx="58" cy="58" r="44" fill="none" stroke={SERIES.hc} stroke-width="18" stroke-dasharray="{arc} {C}" style:--arc={arc} transform="rotate(-90 58 58)" />
-          <circle class="arc" cx="58" cy="58" r="44" fill="none" stroke="url(#hc-hatch)" stroke-width="18" stroke-dasharray="{arc} {C}" style:--arc={arc} transform="rotate(-90 58 58)" />
+      {@const t = lens.slot_share != null ? Math.min(1, Math.max(0, lens.slot_share)) : null}
+      <!-- The sentence as a picture: two 100 % bars on one scale, the off-peak part hatched from the left, the energy
+           over the hours, so the eye compares the two hatched lengths. The Résumé already draws the kWh split as a bar;
+           a ring here said it a second time, and two parts read better as lengths than as angles. Decorative: the
+           sentence above and the hidden line say it. -->
+      <div class="pair" aria-hidden="true">
+        <span class="plbl">{m.hcHp.barEnergy}</span>
+        <span class="pbar"><span class="hc" style:flex-basis="{f * 100}%" style:background={seriesBackground('hc')}></span><span class="hp" style:background={SERIES.hp}></span></span>
+        <span class="pval num">{fmtPct1(lens.hc_share)}</span>
+        {#if t != null}
+          <span class="plbl">{m.hcHp.barHours}</span>
+          <span class="pbar then"><span class="hc" style:flex-basis="{t * 100}%" style:background={seriesBackground('hc')}></span><span class="hp" style:background={SERIES.hp}></span></span>
+          <span class="pval num">{fmtPct1(lens.slot_share)}</span>
         {/if}
-      </svg>
+      </div>
       {#if words}
         <p class="rw num" aria-hidden="true">
           <span><Swatch series="hc" />{m.energyUi.hcPart(words[0])}</span>
           <span><Swatch series="hp" />{m.energyUi.hpPart(words[1])}</span>
         </p>
       {/if}
-      </div>
       <p class="visually-hidden">{m.hcHp.share} {fmtPct1(lens.hc_share)}, {m.hcHp.slots(fmtPct1(lens.slot_share))}</p>
     {:else}
       <!-- The backend gives no lens for a tariff without HC slots. -->
@@ -107,7 +108,7 @@
     margin: 0;
     font-size: 13px;
   }
-  /* Beside taller widgets the card is stretched: the ring sits in the middle of the room it is given and « Détails »
+  /* Beside taller widgets the card is stretched: the bars sit in the middle of the room they are given and « Détails »
      on the bottom edge, level with its neighbours', instead of a void under the content. */
   .panel {
     display: flex;
@@ -117,43 +118,59 @@
     margin-top: 8px;
     border-top: 1px solid var(--line);
   }
-  .ring {
-    display: flex;
-    flex-wrap: wrap;
+  /* Two bars on one scale: label, bar, share; the bars sit in the middle of the room the card is given, « Détails »
+     on the bottom edge, level with its neighbours'. */
+  .pair {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
-    gap: 10px 18px;
-    margin-block: auto;
-    padding-top: 10px;
+    gap: 10px 12px;
+    margin-top: auto;
+    padding-top: 14px;
+    font-size: 12.5px;
   }
-  .donut {
-    display: block;
+  .plbl {
+    color: var(--mu);
+  }
+  .pval {
+    min-width: 3.6em;
+    text-align: right;
+    color: var(--tx);
+  }
+  .pbar {
+    display: flex;
+    gap: 1px;
+    height: 10px;
+    border-radius: 3px;
+    overflow: hidden;
+    background: var(--in);
+  }
+  .pbar span {
+    min-width: 0;
+    transform-origin: left;
+    animation: kv-fill var(--t-data) var(--ease-out) both;
+  }
+  .pbar .hc {
     flex: none;
   }
-  /* Arrival, once: the off-peak arc sweeps from 12 o'clock to its share; another period moves it there. */
-  .arc {
-    animation: sweep var(--t-focal) var(--ease-out) both;
-    transition: stroke-dasharray var(--t-data) var(--ease-out);
+  .pbar .hp {
+    flex: 1 1 auto;
   }
-  @keyframes sweep {
-    from {
-      stroke-dashoffset: calc(var(--arc) * 1px);
-      opacity: 0.4;
-    }
-    to {
-      stroke-dashoffset: 0;
-    }
+  /* The second bar follows the first by one beat: energy, then the hours it is compared with (within --t-focal). */
+  .pbar.then span {
+    animation-delay: 80ms;
   }
   @media (prefers-reduced-motion: reduce) {
-    .arc {
-      animation: kv-fade-in var(--t-exit) linear both;
-      transition: none;
+    .pbar span {
+      animation: none;
     }
   }
   .rw {
-    display: grid;
-    gap: 8px;
-    margin: 0;
-    font-size: 13.5px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin: 12px 0 auto;
+    font-size: 12.5px;
   }
   .rw span {
     display: inline-flex;

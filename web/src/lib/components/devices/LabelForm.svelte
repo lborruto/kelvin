@@ -44,65 +44,67 @@
   }
 </script>
 
+<!-- A name field (a new room, a rename): the caption above the field, the problem under the field in words saying
+     what to do (checked as you type: a name already taken says so at once), then « Créer » / « Enregistrer »
+     and « Annuler ». -->
 <form class="label-form" onsubmit={submit} novalidate in:rise={{ y: 4 }}>
-  <label class="field" for="{uid}-input">
-    <span>{name}</span>
-    <input
-      id="{uid}-input"
-      bind:this={input}
-      bind:value
-      autocomplete="off"
-      aria-invalid={showProblem}
-      aria-describedby={showProblem ? `${uid}-problem` : undefined}
-      oninput={() => (touched = true)}
-    />
-  </label>
+  <div class="col">
+    <label class="field" for="{uid}-input">
+      <span>{name}</span>
+      <input
+        id="{uid}-input"
+        bind:this={input}
+        bind:value
+        autocomplete="off"
+        autocapitalize="sentences"
+        enterkeyhint="done"
+        aria-invalid={showProblem}
+        aria-describedby={showProblem ? `${uid}-problem` : undefined}
+        oninput={() => (touched = true)}
+      />
+    </label>
+    {#if showProblem && problem !== null}<p class="problem" id="{uid}-problem" role="alert" in:fade={{ duration: dur(T.state) }}>{problemText(problem)}</p>{/if}
+  </div>
   <div class="buttons">
     <button type="submit" class="btn btn-sm btn-primary" aria-disabled={busy || submitting}>{submitText}</button>
     {#if oncancel}<button type="button" class="btn btn-sm btn-ghost" onclick={oncancel}>{m.common.cancel}</button>{/if}
   </div>
-  {#if showProblem && problem !== null}<p class="problem" id="{uid}-problem" in:fade={{ duration: dur(T.state) }}>{problemText(problem)}</p>{/if}
 </form>
 
 <style>
   .label-form {
     display: flex;
     flex-wrap: wrap;
-    align-items: end;
+    align-items: start;
     gap: 8px 10px;
     width: 100%;
     margin-top: 8px;
+  }
+  .col {
+    display: grid;
+    gap: 6px;
+    flex: 1 1 200px;
+    min-width: 0;
   }
   .field {
     display: grid;
     gap: 4px;
     font-size: 12px;
     color: var(--mu);
-    flex: 1 1 200px;
-    min-width: 0;
   }
+  /* The global field (s2 well, --field edge, 12 px radius); only its width here. */
   input {
-    min-height: var(--ctl-h);
     width: 100%;
-    box-sizing: border-box;
-    font: inherit;
-    font-size: var(--fs-field);
-    color: var(--tx);
-    background: var(--s2);
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    padding: 0 12px;
   }
-  input[aria-invalid='true'] {
-    border-color: color-mix(in srgb, var(--bad) 60%, var(--line));
-  }
+  /* The buttons sit on the field's line: the caption's height above them. */
   .buttons {
     display: flex;
     gap: 8px;
+    padding-top: 20px;
   }
   .problem {
-    flex-basis: 100%;
     margin: 0;
-    font-size: 12px;
+    font-size: 13px;
+    color: var(--bad);
   }
 </style>

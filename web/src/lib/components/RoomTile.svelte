@@ -244,13 +244,29 @@
     display: grid;
     min-width: 0;
   }
+  /* A long name (« Chambre des enfants ») and a long state (« En chauffe · Confort à 06:15 ») take a second line on
+     a phone tile rather than losing their end; the control sits at the tile's foot, so the −/+ of a row stay level. */
   .tile .n {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
     font-size: 15px;
     font-weight: 600;
     line-height: 1.2;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+  }
+  .tile .s {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+  }
+  .tile .ctl,
+  .tile .note-line {
+    margin-top: auto;
   }
   .s {
     display: block;

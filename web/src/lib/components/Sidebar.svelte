@@ -92,6 +92,9 @@
     padding: 20px 12px 16px;
     border-right: 1px solid var(--line);
     background: var(--side);
+    /* Chrome, not content: a long press or a drag-select never highlights the nav. */
+    -webkit-user-select: none;
+    user-select: none;
   }
   .brand {
     display: flex;
@@ -242,5 +245,92 @@
     margin: 10px 4px 0;
     padding: 10px 8px 0;
     border-top: 1px solid var(--line);
+  }
+
+  /* 1024–1279 px: a rail (Material: a permanent drawer only from the large window class), so the page keeps
+     140 px more. Same DOM, same order and names: each item stacks its glyph over an 11 px label, a room row
+     shows its glyph and reading over its name, the status footer wraps under its ring. The sliding mark
+     measures whatever box is current, so it follows. */
+  @media (min-width: 1024px) and (max-width: 1279px) {
+    .sidebar {
+      padding: 16px 8px 12px;
+    }
+    .brand {
+      justify-content: center;
+      margin: -4px 0 10px;
+    }
+    .brand :global(.wordmark > span) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .nav {
+      flex-direction: column;
+      justify-content: center;
+      gap: 3px;
+      min-height: 54px;
+      padding: 6px 2px;
+      font-size: 11px;
+      line-height: 1.2;
+      text-align: center;
+    }
+    .nav .nm {
+      max-width: 100%;
+    }
+    .head {
+      margin: 14px 0 4px;
+      font-size: 10px;
+      text-align: center;
+    }
+    .room {
+      display: grid;
+      grid-template-areas: 'ic t' 'nm nm';
+      grid-template-columns: auto auto;
+      justify-content: center;
+      align-items: center;
+      column-gap: 3px;
+      row-gap: 2px;
+      min-height: 50px;
+    }
+    .room .ic {
+      grid-area: ic;
+    }
+    .room .ic :global(svg) {
+      width: 14px;
+      height: 14px;
+    }
+    .room .t {
+      grid-area: t;
+      margin: 0;
+      color: var(--tx);
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+    .room .nm {
+      grid-area: nm;
+      font-size: 10.5px;
+    }
+    .room:not([aria-current]) .nm {
+      color: var(--mu);
+    }
+    .room.off .nm {
+      color: var(--fa);
+    }
+    .status {
+      margin: 8px 0 0;
+      padding: 8px 0 0;
+    }
+    .status :global(.source-line) {
+      flex-direction: column;
+      gap: 4px;
+      font-size: 10.5px;
+      text-align: center;
+    }
+    .status :global(.words) {
+      white-space: normal;
+    }
   }
 </style>

@@ -21,7 +21,8 @@ test('a zone, then a holiday programme created from the usual one, saved and kep
   try {
     // Off: Programme is the page it always was.
     await page.goto(`/schedule?room=${ROOM}`);
-    await expect(page.locator('.calw')).toBeVisible();
+    // The week: the agenda on desktop, the day strip on a phone (both `[data-week]`, a `li[data-day]` per day).
+    await expect(page.locator('[data-week]')).toBeVisible();
     await expect(page.getByRole('radiogroup', { name: 'Programme affiché' })).toHaveCount(0);
 
     await page.goto('/home');
@@ -35,9 +36,11 @@ test('a zone, then a holiday programme created from the usual one, saved and kep
     await expect(upcoming.getByRole('listitem').first()).toContainText(/du \S+ \d{1,2}\S* \S+ au \S+ \d{1,2}\S* \S+/, { timeout: 20_000 });
     await expect(page.getByText(/^Calendrier scolaire · simulateur · relevé /)).toBeVisible();
 
-    await page.getByRole('link', { name: 'Régler le programme vacances' }).click();
-    await expect(page).toHaveURL(/\/schedule/);
-    await page.goto(`/schedule?room=${ROOM}`);
+    // « Programme vacances par pièce »: each room says whether it has one, and leads to its Programme.
+    const rooms = page.getByRole('region', { name: 'Programme vacances par pièce' });
+    await expect(rooms.getByRole('link', { name: /^Salon\b.*Pas de programme vacances/ })).toBeVisible();
+    await rooms.getByRole('link', { name: /^Salon\b/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/schedule\\?room=${ROOM}$`));
     const tabs = page.getByRole('radiogroup', { name: 'Programme affiché' });
     await expect(tabs).toBeVisible();
     // Whatever the date, exactly one tab is the programme in force; with no holiday programme yet it is « Habituel ».
@@ -46,10 +49,10 @@ test('a zone, then a holiday programme created from the usual one, saved and kep
     await expect(page.getByRole('heading', { name: 'Pas encore de programme vacances pour Salon' })).toBeVisible();
     await page.getByRole('button', { name: 'Créer à partir du programme habituel' }).click();
     await expect(page.getByText('Programme vacances pas encore enregistré')).toBeVisible();
-    await expect(page.locator('.calw')).toBeVisible();
+    await expect(page.locator('[data-week]')).toBeVisible();
     // Monday now reads like Saturday.
     const blocks = (day: string) =>
-      page.locator(`.calw li[data-day=${day}] .blk`).evaluateAll((els) => els.map((e) => e.getAttribute('style')).join('|'));
+      page.locator(`[data-week] li[data-day=${day}] .blk`).evaluateAll((els) => els.map((e) => e.getAttribute('style')).join('|'));
     const saturday = await blocks('saturday');
     expect(saturday.length).toBeGreaterThan(0);
     await expect.poll(() => blocks('monday')).toBe(saturday);
@@ -65,7 +68,7 @@ test('a zone, then a holiday programme created from the usual one, saved and kep
     await page.reload();
     await page.getByRole('radiogroup', { name: 'Programme affiché' }).getByRole('radio', { name: 'Vacances' }).click();
     await expect(page.getByText('Kelvin garde ce programme et le mettra sur les radiateurs aux prochaines vacances.')).toBeVisible();
-    await expect(page.locator('.calw')).toBeVisible();
+    await expect(page.locator('[data-week]')).toBeVisible();
     // A block that leaves fades out for 150 ms: the week is read once it has settled.
     await expect.poll(() => blocks('monday')).toBe(saturday);
 

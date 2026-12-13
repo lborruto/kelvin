@@ -3,16 +3,17 @@
      Desktop (`onedit`): drag a block, or its top or bottom edge, in the room's steps (30 minutes on Sauter) with a time bubble; a click
      selects it; dragging on an empty area of a day with fewer than 3 periods draws out a 1 h period. Every
      change goes through `#lib/program.js` (snap, one step before midnight at the latest, neighbours never overlap). The compact
-     agenda (a phone) is a picture: a tap opens the day. Locked days are hatched and never take an edit. -->
+     agenda (a phone, for an offline room: the day strip and agenda replace it otherwise) is a picture. Locked days are hatched and never take an edit. -->
 <script lang="ts">
   import { DAYS, type Day, type DayLock } from '#lib/api/types.js';
   import { m } from '#lib/i18n/index.js';
-  import { comfortMinutes, DEFAULT_STEP, drawSlot, fmtDuration, fromMin, moveSlot, resizeSlot, slotTimes, type Seg, type Week } from '#lib/program.js';
+  import { DEFAULT_STEP, drawSlot, fromMin, moveSlot, resizeSlot, type Seg, type Week } from '#lib/program.js';
   import { untrack } from 'svelte';
   import { fade } from 'svelte/transition';
   import { dur, easeOut, reducedMotion, T, thumb } from '#lib/motion.js';
   import Icon from './Icon.svelte';
   import { slotKeys } from './slotKeys.js';
+  import { dayButtonName, daySentence, type DayFacts } from './dayName.js';
 
   interface Props {
     week: Week;
@@ -36,10 +37,12 @@
     onedit?: (day: Day, segs: Seg[]) => void;
     /** The week's blocks grow in, day after day, when this agenda is first drawn (the caller asks once per visit). */
     intro?: boolean;
+    /** The week as last sent (or saved): a block not in it is an unsent edit and wears the dashed signature. */
+    base?: Week | null;
   }
   let {
     week, today, nowMinute, selected = null, changed = [], locks = {}, pulse = null, pending = false, interactive = true,
-    compact = false, slotStep = DEFAULT_STEP, onselect, onedit, intro = false
+    compact = false, slotStep = DEFAULT_STEP, onselect, onedit, intro = false, base = null
   }: Props = $props();
 
   // First data: the blocks grow once (a class the timer takes away, so a period added later never replays it).
@@ -75,7 +78,6 @@
   const pct = (min: number) => `${(min / 1440) * 100}%`;
   let hours = $derived(compact ? [0, 6, 12, 18, 24] : [0, 3, 6, 9, 12, 15, 18, 21, 24]);
   let stop = $derived(selected ?? today);
-  const lockText = (l: DayLock) => (l === 'midnight' ? m.program.lockedMidnight : m.program.lockedUnrecognised);
   const canEdit = (d: Day) => !!onedit && interactive && !compact && !pending && !locks[d];
   // A block writes « Confort » and its times when it is tall enough, its times alone a little shorter.
   const px = (s: Seg) => ((s.end - s.start) / 1440) * bodyH;
@@ -85,19 +87,8 @@
 
   // `head`: the header button's name, « lun. modifié (Lundi, …) »: what it shows first, then the day in full
   // (« modifié » is already in what it shows, so the details leave it out).
-  function name(d: Day, head = false): string {
-    const lock = locks[d];
-    const segs = week[d];
-    const parts = [m.days[d]];
-    if (d === today) parts.push(m.program.todayTag);
-    if (lock !== 'unrecognised') {
-      parts.push(segs.length ? m.program.list(slotTimes(segs)) : m.program.allEco);
-      if (segs.length) parts.push(m.program.comfortFor(fmtDuration(comfortMinutes(segs))));
-    }
-    if (changed.includes(d) && !head) parts.push(m.program.edited);
-    if (lock) parts.push(lockText(lock));
-    return head ? `${shown(d)} (${parts.join(', ')})` : parts.join(', ');
-  }
+  let facts = $derived<DayFacts>({ week, today, changed, locks });
+  const name = (d: Day, head = false): string => (head ? dayButtonName(d, shown(d), facts) : daySentence(d, facts));
 
   // Arrows move between days (and, beside an editor, select the day at once).
   function key(e: KeyboardEvent, i: number) {
@@ -215,7 +206,7 @@
           {#each segs as s, j (ids[j])}
             {@const isSel = sel?.day === d && sel.i === j}
             {@const h = px(s)}
-            <span class="blk" class:sel={isSel} class:grab={canEdit(d)} class:held={isSel && drag?.kind === 'move' && drag.day === d}
+            <span class="blk" class:sel={isSel} class:unsent={!!base && !base[d].some((b) => b.start === s.start && b.end === s.end)} class:grab={canEdit(d)} class:held={isSel && drag?.kind === 'move' && drag.day === d}
               style:top={pct(s.start)} style:height={pct(s.end - s.start)}
               in:pop out:fade={{ duration: dur(T.exit) }} onpointerdown={(e) => grab(e, d, j, 'move')}>
               {#if !compact && h >= 34}<b>{m.level.comfort}</b>{/if}
@@ -501,6 +492,11 @@
     box-shadow:
       0 0 0 2px var(--tx),
       0 8px 18px rgba(0, 0, 0, 0.5);
+  }
+  /* Not sent yet: the dashed signature, inside the block so neighbours never touch it. */
+  .blk.unsent {
+    outline: 1.5px dashed var(--tx);
+    outline-offset: -3px;
   }
   .locked .blk {
     background: color-mix(in srgb, var(--heat) 45%, var(--s1));

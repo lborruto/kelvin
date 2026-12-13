@@ -79,13 +79,17 @@ describe('EnergyBars on the board', () => {
   });
 });
 
-describe('HcHpPanel ring', () => {
-  it('the ring’s words are the period’s HC and HP, matched to the total kWh', () => {
+describe('HcHpPanel bars', () => {
+  it('two decorative bars, energy over hours, and the words are the period’s HC and HP, matched to the total kWh', () => {
     const { container } = render(HcHpPanel, {
       lens: { hc_share: 0.335, slot_share: 0.333, avg_price: 0.25, delta_price: 0.07 }, tariff: true, option: 'hchp',
       kwh: 359.5, hcKwh: 120.44, hpKwh: 239.06
     });
-    expect(container.querySelector('svg.donut')).toHaveAttribute('aria-hidden', 'true');
+    const pair = container.querySelector('.pair')!;
+    expect(pair).toHaveAttribute('aria-hidden', 'true');
+    expect([...pair.querySelectorAll('.plbl, .pval')].map((e) => e.textContent)).toEqual(['Énergie', '33,5\u00a0%', 'Heures', '33,3\u00a0%']);
+    const hc = [...pair.querySelectorAll<HTMLElement>('.pbar .hc')].map((e) => e.style.flexBasis);
+    expect(hc).toEqual(['33.5%', '33.3%']);
     expect(text(container.querySelector('.rw')!)).toBe('Heures creuses 120,4 kWh Heures pleines 239,1 kWh');
   });
 });

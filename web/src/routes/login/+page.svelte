@@ -160,7 +160,7 @@
 
     <label class="field">
       <span>Email</span>
-      <input type="email" name="email" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false"
+      <input type="email" name="email" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" autocorrect="off" enterkeyhint="next"
         bind:this={emailEl} bind:value={email}
         aria-invalid={invalid === 'email' || invalid === 'both' ? 'true' : undefined}
         aria-describedby={error && invalid !== 'password' ? 'login-error' : undefined} />
@@ -169,7 +169,7 @@
       <label for="login-password">{m.login.password}</label>
       <div class="pw">
         <input id="login-password" type={revealed ? 'text' : 'password'} name="password" autocomplete="current-password"
-          autocapitalize="none" spellcheck="false" bind:this={passwordEl} bind:value={password}
+          autocapitalize="none" spellcheck="false" autocorrect="off" enterkeyhint="go" bind:this={passwordEl} bind:value={password}
           aria-invalid={invalid === 'password' || invalid === 'both' ? 'true' : undefined}
           aria-describedby={error && invalid !== 'email' ? 'login-error' : undefined} />
         <!-- A toggle: its name stays « Afficher le mot de passe », aria-pressed says whether it is shown. -->
@@ -207,7 +207,9 @@
     display: grid;
     justify-items: center;
     align-content: start;
-    padding: clamp(28px, calc(50svh - 300px), 160px) 16px 32px;
+    /* Outside the shell: its own safe areas (a landscape notch, the home indicator under the language switch). */
+    padding: clamp(28px, calc(50svh - 300px), 160px) max(16px, env(safe-area-inset-right))
+      calc(32px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
     background: var(--bg);
   }
   .box {

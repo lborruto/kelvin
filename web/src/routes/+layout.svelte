@@ -192,8 +192,10 @@
     animation: none;
   }
   /* Phone: the 16 px gutter, clear of the tab bar. Desktop: 28 × 32 (spec §1). */
+  /* viewport-fit=cover: a landscape iPhone puts its notch and rounded corners in the side insets. */
   main {
-    padding: 12px var(--gutter) calc(var(--tabbar-h) + 28px + env(safe-area-inset-bottom));
+    padding: 12px max(var(--gutter), env(safe-area-inset-right)) calc(var(--tabbar-h) + 28px + env(safe-area-inset-bottom))
+      max(var(--gutter), env(safe-area-inset-left));
     max-width: 1480px;
     min-width: 0;
   }
@@ -267,5 +269,17 @@
     .progress {
       left: var(--side-w);
     }
+  }
+  /* 1024–1279 px: the sidebar is a rail (Sidebar.svelte), so the page is not squeezed. */
+  @media (min-width: 1024px) and (max-width: 1279px) {
+    .app {
+      grid-template-columns: 88px minmax(0, 1fr);
+    }
+    .progress {
+      left: 88px;
+    }
+  }
+  .skip {
+    margin: env(safe-area-inset-top) 0 0 env(safe-area-inset-left);
   }
 </style>

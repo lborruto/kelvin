@@ -382,4 +382,94 @@
       font-size: 32px;
     }
   }
+  /* A one-column board (a phone; `board` is the page's `.cq`): the answer leads the page, the main chart comes right
+     after it, then the key figures as a row of three tiles that jump to their sections. The Résumé's box steps aside
+     (`display: contents`) so its two parts are the board's own cells: the answer keeps `order: -1`, the key figures
+     keep their place in the DOM, after the leading chart. Nothing is drawn twice; the DOM and its names are unchanged. */
+  @container board (max-width: 639px) {
+    .hero,
+    .grid {
+      display: contents;
+    }
+    .answer {
+      order: -1;
+      grid-column: 1 / -1;
+      padding: 16px 18px;
+      border-radius: var(--r-widget);
+      background: var(--s1);
+    }
+    .keys {
+      grid-column: 1 / -1;
+      background: var(--s1);
+      border-radius: var(--r-widget);
+    }
+  }
+  /* From 340 px of board the three figures sit abreast: label, then the figure and its words, a chevron top right.
+     Fixed height, so a period without one of them (an empty tile) moves nothing. */
+  @container board (min-width: 340px) and (max-width: 639px) {
+    .keys {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--gap-w);
+      min-height: 0;
+      padding: 0;
+      background: none;
+    }
+    .keys li {
+      min-height: 0;
+    }
+    .keys li + li {
+      border-top: 0;
+    }
+    .keys a {
+      grid-template-columns: minmax(0, 1fr) 14px;
+      grid-template-rows: auto minmax(0, 1fr);
+      align-items: start;
+      gap: 2px 4px;
+      height: 82px;
+      padding: 10px 10px 10px 12px;
+      border-radius: var(--r-tile);
+      background: var(--s1);
+      transition: transform var(--t-press) var(--ease-out);
+    }
+    .keys a:active {
+      transform: scale(0.97);
+    }
+    .klabel {
+      font-size: 12px;
+      line-height: 1.25;
+    }
+    /* The figure on the same line in all three tiles, with or without words under it. */
+    .kval {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      align-self: end;
+      align-content: start;
+      justify-items: start;
+      min-height: calc(16px * 1.2 + 11px * 1.3);
+    }
+    .v {
+      font-size: 16px;
+      line-height: 1.2;
+    }
+    .ksub {
+      line-height: 1.3;
+    }
+    .chev {
+      grid-column: 2;
+      grid-row: 1;
+    }
+    .chev :global(svg) {
+      width: 14px;
+      height: 14px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .keys a {
+      transition: none;
+    }
+    .keys a:active {
+      transform: none;
+    }
+  }
 </style>

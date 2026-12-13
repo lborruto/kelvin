@@ -98,7 +98,7 @@
   .cols {
     display: flex;
     flex-direction: column;
-    max-width: 1160px;
+    max-width: 1100px;
   }
   .left {
     display: contents;

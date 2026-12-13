@@ -150,7 +150,10 @@ describe('Maison on the phone', () => {
     const { container } = render(Tableau);
     await settle();
     const plus = screen.getByRole('button', { name: 'Augmenter Chambre 1 · Confort' });
-    expect(plus.closest('.ctl')!.querySelector('.wait')).toHaveTextContent(/^Pris en compte à \d\d:\d\d$/); // real timers: the next comfort slot from now
+    // The tile's one state line says it (round 2): « Éco · Confort à 17:30 », no third line under the control.
+    const tile = plus.closest('.rt')!;
+    expect(tile.querySelector('.s')).toHaveTextContent(/^(Éco|En chauffe) · Confort à \d\d:\d\d$/); // real timers: the next comfort slot from now
+    expect(tile.querySelector('.wait')).toBeNull();
     expect(container.querySelector('.rt')).toBeTruthy();
     for (let i = 0; i < 2; i++) {
       await fireEvent.pointerDown(plus);
@@ -162,12 +165,22 @@ describe('Maison on the phone', () => {
     expect(api.roomSetpoint).toHaveBeenCalledWith('ch1', 'comfort', 21);
   });
 
-  it('a phone menu holds the house actions; the away icon opens the sheet', async () => {
+  it('a phone menu holds the house actions; « Partir… » is named in words beside the title', async () => {
     standard();
-    render(Tableau);
+    const { container } = render(Tableau);
     await settle();
     expect(screen.getAllByRole('button', { name: 'Plus d’actions pour la maison' })).toHaveLength(1);
-    expect(screen.getAllByRole('button', { name: 'Partir…' }).length).toBeGreaterThan(0);
+    expect(within(container.querySelector('.phone-actions') as HTMLElement).getByRole('button', { name: 'Partir…' })).toHaveTextContent('Partir…');
+  });
+
+  it('an absence running: the phone header button reads « Absence » in cool, its end in its name', async () => {
+    const away = { id: 'o', kind: 'away', room_id: null, radiator_ids: ['a'], temperature: 12, ends_at: Date.parse('2026-10-18T16:00:00Z') / 1000, restoring: false };
+    load([room('salon', 'Salon', ['a'])], [rad('a', 'salon')], [away]);
+    const { container } = render(Tableau);
+    await settle();
+    const b = within(container.querySelector('.phone-actions') as HTMLElement).getByRole('button', { name: /^Absence · / });
+    expect(b).toHaveTextContent(/^Absence$/);
+    expect(b).toHaveClass('on');
   });
 
   it('everything off: « Arrêt » with no −/+, the banner offers the way back', async () => {
@@ -228,8 +241,27 @@ describe('Maison on the phone', () => {
     expect(screen.getByRole('heading', { name: 'Alertes · 2' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /^Ajouter les prix/ })).toHaveAttribute('href', '/home/tariff');
     expect(container.querySelector('li.bad')).toBeNull();
+    // Phone (round 2): folded to « Alertes · 2 › » over a peek; no « Masquer tout » until unfolded, the rows inert.
+    const toggle = screen.getByRole('button', { name: 'Alertes · 2' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(container.querySelector('.peek')).toHaveTextContent(/Chambre 2/);
+    expect(screen.queryByRole('button', { name: 'Masquer tout' })).toBeNull();
+    await fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
     await fireEvent.click(screen.getByRole('button', { name: 'Masquer tout' }));
     expect(api.dismissAlert).toHaveBeenCalledTimes(2);
+  });
+
+  it('alerts start unfolded on a phone when one must be fixed', async () => {
+    api.alerts.mockResolvedValue([
+      { id: 4, kind: 'command_failed', severity: 'bad', params: { room_id: 'salon' }, first_seen: 0, last_seen: 0, resolved_at: null, dismissed: false }
+    ]);
+    standard();
+    alerts.applySummary({ active: 1, highest: 'bad' });
+    render(Tableau);
+    await settle();
+    expect(screen.getByRole('button', { name: 'Alertes · 1' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'Masquer tout' })).toBeInTheDocument();
   });
 
   it('an alert the server raises or resolves after the first frame moves nothing until the owner asks (CLS)', async () => {
@@ -252,6 +284,9 @@ describe('Maison on the phone', () => {
     expect(screen.queryByRole('button', { name: 'Masquer tout' })).toBeNull();
     await fireEvent.click(screen.getByRole('button', { name: 'Mettre à jour les alertes' }));
     expect(screen.getByRole('heading', { name: 'Alertes · 2' })).toBeInTheDocument();
+    // Folded on a phone: « Masquer tout » comes with the rows.
+    expect(screen.queryByRole('button', { name: 'Masquer tout' })).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Alertes · 2' }));
     expect(screen.getByRole('button', { name: 'Masquer tout' })).toBeInTheDocument();
     // Resolved: the row stays until the owner asks, and no toast for a row that leaves.
     api.alerts.mockResolvedValue([unreachable]);
@@ -316,8 +351,8 @@ describe('Maison on the phone', () => {
     expect(container.querySelector('.maison')).not.toHaveAttribute('data-sveltekit-noscroll');
     const tile = screen.getByRole('link', { name: /^Salon,/ });
     expect(tile.closest('[data-sveltekit-noscroll]')).not.toBeNull();
-    expect(screen.getByRole('link', { name: /^Chauffe temp\. · .* · Salon$/ }).closest('[data-sveltekit-noscroll]')).not.toBeNull();
-    for (const name of [/^Programme · .* · Salon$/, /^Programme$/, /^Énergie/]) {
+    expect(screen.getByRole('link', { name: /^Chauffe temporaire · .* · Salon$/ }).closest('[data-sveltekit-noscroll]')).not.toBeNull();
+    for (const name of [/^Radiateurs · .* · Salon$/, /^Programme$/, /^Énergie/]) {
       for (const a of screen.getAllByRole('link', { name })) expect(a.closest('[data-sveltekit-noscroll]')).toBeNull();
     }
   });
@@ -350,14 +385,17 @@ describe('Maison on desktop', () => {
     await settle();
     expect(screen.getAllByRole('button', { name: 'Tout éteindre' }).length).toBeGreaterThan(0);
     const heads = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
-    expect(heads).toEqual(['Salon', 'Chambre 1', 'Hors ligne · 1', 'Programme d’aujourd’hui', 'Énergie et réseau']);
+    // Round 2: one « Pièces » head over the columns (each widget names its room), level with « Hors ligne ».
+    expect(heads).toEqual(['Pièces', 'Hors ligne · 1', 'Programme d’aujourd’hui', 'Énergie et réseau']);
     const salon = screen.getByRole('region', { name: 'Salon' });
-    expect(within(salon).getByText('2 radiateurs')).toBeInTheDocument();
-    expect(within(salon).getByRole('link', { name: /^Chauffe temp\. · Lancer… · Salon$/ })).toHaveAttribute('href', '/?sheet=salon&boost=1');
-    expect(within(salon).getByRole('link', { name: /^Programme · → Confort 17:30 · Salon$/ })).toHaveAttribute('href', '/schedule?room=salon');
+    expect(within(salon).getByRole('link', { name: /^Chauffe temporaire · Lancer… · Salon$/ })).toHaveAttribute('href', '/?sheet=salon&boost=1');
     expect(within(salon).getByRole('link', { name: /^Radiateurs · 2 en chauffe · baie 19,7° · entrée 19,5° · Salon$/ })).toBeInTheDocument();
-    // One radiator that reports windows: the Fenêtre tile instead.
-    expect(within(screen.getByRole('region', { name: 'Chambre 1' })).getByRole('link', { name: /^Fenêtre · Fermée · Chambre 1$/ })).toBeInTheDocument();
+    // Not drawn: the Programme tile (the state line and « Programme d’aujourd’hui » say it) and « Fenêtre · Fermée »;
+    // one radiator: no Radiateurs tile (the widget's reading is that radiator's).
+    expect(within(salon).queryByRole('link', { name: /^Programme · / })).toBeNull();
+    const ch1 = screen.getByRole('region', { name: 'Chambre 1' });
+    expect(within(ch1).queryByRole('link', { name: /^Fenêtre · / })).toBeNull();
+    expect(within(ch1).queryByRole('link', { name: /^Radiateurs · / })).toBeNull();
     expect(container.querySelector('.bill')).toHaveTextContent(`Octobre, jusqu’au 12`);
     expect(container.querySelector('.bill')).toHaveTextContent(`≈ 194,80 € fin du mois`);
     expect(container.querySelector('.bill')).toHaveTextContent(`septembre : 118,40 €`);
@@ -389,8 +427,9 @@ describe('Maison on desktop', () => {
     );
     render(Tableau);
     await settle();
-    expect(screen.getByRole('link', { name: /^Chauffe temp\. · jusqu’à 20:42 · Salon$/ })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /^Fenêtre · Ouverte · Chambre 1$/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^Chauffe temporaire · jusqu’à 20:42 · Salon$/ })).toBeInTheDocument();
+    // An open window is the room's state (bad), not a tile of its own.
+    expect(within(screen.getByRole('region', { name: 'Chambre 1' })).getByText('Fenêtre ouverte')).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: /^Chambre 1 · / })).toBeNull();
   });
 
@@ -410,17 +449,20 @@ describe('Maison on desktop', () => {
     expect(screen.getByRole('heading', { name: 'Energy and grid' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Today’s schedule' })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Summary' })).toHaveTextContent('Climate');
-    expect(screen.getByText('2 radiators')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Rooms' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^Radiators · .* · Living room$|^Radiators · .* · Salon$/ })).toBeInTheDocument();
   });
 
   it('the house root reads « Maison » in French and “Home” in English, whatever the backend calls it', async () => {
     load([room('root', 'Ma maison', ['a'], { is_root: true })], [rad('a', 'root')]);
     render(Tableau);
     await settle();
-    expect(screen.getAllByRole('heading', { name: 'Maison' }).length).toBe(2);
+    expect(screen.getByRole('region', { name: 'Maison' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^Maison,/ })).toBeInTheDocument();
     applyLocale('en');
     flushSync();
-    expect(screen.getAllByRole('heading', { name: 'Home' }).length).toBe(2);
+    expect(screen.getByRole('region', { name: 'Home' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^Home,/ })).toBeInTheDocument();
   });
 });
 
