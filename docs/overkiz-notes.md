@@ -298,6 +298,26 @@ and the mode, so the room showed « Confort 17 » with its −/+ live, and the t
 it. Since then an override stays « restoring » (no −/+) until one targeted read of each restored
 radiator (`OverrideManager._read_back`, in the next override tick) brings Kelvin's copy back.
 
+## A restore to programme names Confort (2026-12-13, owner's report; read-only check)
+
+« Absence à 17 °C », then « Terminer »: every room in programme still showed « Confort 17 », and
+the owner set Confort again by hand in each room. Kelvin's `command_log`, its `samples` and the
+server log (nothing sent for this check) show the same thing after each of the last four aways:
+
+- The restore (`setTargetTemperature <previous>`, then `setOperatingMode internal`) was confirmed
+  in 2 s and the samples hold the earlier target from then on: the radiators were put back.
+- Kelvin's Confort stayed at the away's setpoint all the same: the « Confort 21 » the owner sent
+  about ten seconds later was confirmed **by an event** (it would have been immediate had Kelvin's
+  copy said 21), so neither the restore nor its read back had brought
+  `core:ComfortRoomTemperatureState` back.
+- `setComfortTemperature <x>` sent in programme mode right after a restore whose target was
+  already x makes the radiator report Confort within 2 s (eight sends, all confirmed by an event).
+
+Since then a restore that puts a radiator back in programme sends `setTargetTemperature`,
+`setOperatingMode`, then `setComfortTemperature <the Confort read before the override>`, in one
+action. Three commands for one device in one action is not verified on a real radiator yet (two
+are); the order is the one of the owner's own sends.
+
 ## A command is posted once (2026-11-11, owner's check on real radiators)
 
 Since 0.3.6 Kelvin no longer sends a command through pyoverkiz's `execute_action_group`, whose
