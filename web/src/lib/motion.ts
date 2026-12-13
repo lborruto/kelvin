@@ -8,7 +8,7 @@
  */
 import type { TransitionConfig } from 'svelte/transition';
 
-export const T = { press: 100, state: 160, move: 200, enter: 220, exit: 150, morph: 250, data: 360 } as const;
+export const T = { press: 100, state: 160, move: 200, enter: 220, exit: 150, morph: 250, data: 360, focal: 520 } as const;
 
 const REDUCE = '(prefers-reduced-motion: reduce)';
 
@@ -58,4 +58,68 @@ export function rise(_node: Element, { y = 8, duration = T.enter, delay = 0 } = 
 /** A live figure acknowledging an update: dips to 45 % and comes back. Never on first render. */
 export function flash(_node: Element, { duration = 400 } = {}): TransitionConfig {
   return { duration: dur(duration), easing: easeOut, css: (t) => `opacity: ${0.45 + 0.55 * t}` };
+}
+
+/** The delay of the `i`-th sibling of a list that arrives as a list: `step` ms apart, never past `cap` in total. */
+export function stagger(i: number, step = 28, cap = 168): number {
+  return reducedMotion() ? 0 : Math.min(Math.max(0, i) * step, cap);
+}
+
+/**
+ * A figure changing value: the new one arrives from the side it moved to (`dir` 1 up, −1 down) while the old one
+ * leaves the other way. Used by `Tick`; opacity only under reduced motion (duration 0).
+ */
+export function roll(
+  _node: Element,
+  { dir = 1, duration = T.move, leaving = false }: { dir?: number; duration?: number; leaving?: boolean } = {}
+): TransitionConfig {
+  if (reducedMotion()) return { duration: 0 };
+  const sign = (dir >= 0 ? 1 : -1) * (leaving ? -1 : 1);
+  return { duration, easing: easeOut, css: (t, u) => `opacity: ${t}; transform: translateY(${sign * u * 0.45}em)` };
+}
+
+/**
+ * A sliding selection mark. The action measures the child matching `selector` (the checked segment, the current
+ * nav item) and writes its box on the node as `--th-x`, `--th-y`, `--th-w`, `--th-h` (px, relative to the node);
+ * the component draws one absolutely positioned mark from them and transitions its transform. `data-thumb` is
+ * `none` when nothing matches, `set` on the first measure (place it without travel) and `live` afterwards.
+ */
+export function thumb(node: HTMLElement, selector: string): { update: (s: string) => void; destroy: () => void } {
+  let sel = selector;
+  let seen = false;
+  const measure = () => {
+    const el = node.querySelector<HTMLElement>(sel);
+    if (!el || typeof el.getBoundingClientRect !== 'function') {
+      node.dataset.thumb = 'none';
+      seen = false;
+      return;
+    }
+    const a = node.getBoundingClientRect();
+    const b = el.getBoundingClientRect();
+    if (!b.width && !b.height) return;
+    node.style.setProperty('--th-x', `${b.left - a.left + node.scrollLeft}px`);
+    node.style.setProperty('--th-y', `${b.top - a.top + node.scrollTop}px`);
+    node.style.setProperty('--th-w', `${b.width}px`);
+    node.style.setProperty('--th-h', `${b.height}px`);
+    node.dataset.thumb = seen ? 'live' : 'set';
+    seen = true;
+  };
+  measure();
+  const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+  ro?.observe(node);
+  const mo =
+    typeof MutationObserver === 'function'
+      ? new MutationObserver(measure)
+      : null;
+  mo?.observe(node, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-checked', 'aria-current', 'aria-selected', 'class'] });
+  return {
+    update(s: string) {
+      sel = s;
+      measure();
+    },
+    destroy() {
+      ro?.disconnect();
+      mo?.disconnect();
+    }
+  };
 }
