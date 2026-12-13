@@ -6,7 +6,7 @@ import { CLS_WIDTHS, clsWidths, FONT_MODES, measureCls } from './cls';
 // add their routes here (and run their own interactions through measureCls).
 const ROUTES = ['/', '/schedule', '/energy', '/home'];
 // Maison sub-pages (UX batches 8–10).
-ROUTES.push('/home/tariff', '/home/linky', '/home/sources', '/home/weather', '/home/account', '/home/devices');
+ROUTES.push('/home/tariff', '/home/linky', '/home/sources', '/home/weather', '/home/holidays', '/home/account', '/home/devices');
 // UX batch 13: the phone room page and the 404 (/login has its own matrix in login.spec.ts).
 ROUTES.push('/?sheet=p-salon', '/no-such-page');
 // Programme (Tableau): the day view (a phone width) beside the agenda, and an offline room's read-only agenda.
@@ -145,6 +145,49 @@ test.describe('CLS when the weather reading arrives after the first frame', () =
       await expect(page.getByRole('button', { name: /^Dehors 4,2\s?°C, détails$/ }).first()).toBeAttached();
       // ≈ 0 here; right after Climat it measured 0.0017–0.0041 (320 → 1440 px).
       expect(cls, `/ at ${width} px, the weather reading after the first frame`).toBeLessThan(0.001);
+    });
+  }
+});
+
+// « Vacances » (school holidays) arriving after the first frame: a holiday begins at midnight and the radiators take
+// their holiday programme a minute later, so the chip comes with an SSE `holidays` event on an open page. It is the
+// last chip of the one-line row (after « Dehors »): its arrival moves nothing.
+test.describe('CLS when a holiday programme starts after the first frame', () => {
+  test.skip(({ isMobile }) => isMobile, 'explicit widths');
+  test.use({ serviceWorkers: 'block' });
+  const LATE_MS = 1200;
+  for (const width of [320, 390, 1024, 1440]) {
+    test(`/ at ${width} px · a late holiday chip moves nothing`, async ({ page }) => {
+      test.setTimeout(60_000);
+      await page.setViewportSize({ width, height: 900 });
+      const cls = await measureCls(page, '/', {
+        fonts: 'normal',
+        windowMs: LATE_MS + 1800,
+        routes: (p) =>
+          p.addInitScript((late) => {
+            // A made-up holiday around today, whatever the date: the chip's wording is not what is measured.
+            const iso = (d: Date) => d.toISOString().slice(0, 10);
+            const day = 86_400_000;
+            const running = {
+              enabled: true,
+              current: { name: 'Vacances de Noël', start: iso(new Date(Date.now() - 3 * day)), end: iso(new Date(Date.now() + 10 * day)) },
+              next: null,
+              switched: ['x'],
+              programmed: ['x']
+            };
+            const Real = window.EventSource;
+            class Late extends Real {
+              addEventListener(type: string, fn: EventListenerOrEventListenerObject, opts?: boolean | AddEventListenerOptions) {
+                const call = (e: Event) => (typeof fn === 'function' ? fn.call(this, e) : fn.handleEvent(e));
+                if (type === 'holidays') setTimeout(() => call(new MessageEvent('holidays', { data: JSON.stringify(running) })), late);
+                return super.addEventListener(type, fn, opts);
+              }
+            }
+            window.EventSource = Late;
+          }, LATE_MS)
+      });
+      await expect(page.getByRole('link', { name: /^Vacances\s+programme vacances jusqu’au / }).first()).toBeAttached();
+      expect(cls, `/ at ${width} px, the holiday chip after the first frame`).toBeLessThan(0.001);
     });
   }
 });
