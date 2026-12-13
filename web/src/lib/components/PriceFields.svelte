@@ -3,6 +3,8 @@
      decimals, 0, above 5 €/kWh) is flagged as soon as the field is left: red edge, aria-invalid and one line under
      the fields, before anything is saved. -->
 <script lang="ts">
+  import { fade } from 'svelte/transition';
+  import { dur, T } from '#lib/motion.js';
   import type { TariffOption, TempoColour } from '#lib/api/types.js';
   import { m } from '#lib/i18n/index.js';
   import { priceProblem, RATE_KEYS } from '#lib/tariff.js';
@@ -37,7 +39,7 @@
       </label>
     {/each}
   </div>
-  {#if bad.length}<p class="bad" id="{uid}-bad">{m.tariff.priceInvalid}</p>{/if}
+  {#if bad.length}<p class="bad" id="{uid}-bad" in:fade={{ duration: dur(T.state) }}>{m.tariff.priceInvalid}</p>{/if}
 </fieldset>
 
 <style>

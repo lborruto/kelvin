@@ -4,6 +4,8 @@
      « Voir les appareils » opens the sub-device list (DeviceRow, raw states in its own details) below the row.
      A setup write in flight draws the shared dashed edge; the rename form (`children`) sits under the row. -->
 <script lang="ts">
+  import { fade } from 'svelte/transition';
+  import { dur, rise, T } from '#lib/motion.js';
   import { untrack, type Snippet } from 'svelte';
   import type { Pending, Radiator, SetupDevice, SetupRadiator } from '#lib/api/types.js';
   import { fmtTime, fmtWeekdayTime, parisTodayIso } from '#lib/format.js';
@@ -60,7 +62,7 @@
   ]);
 </script>
 
-<li class="radiator">
+<li class="radiator" in:rise out:fade={{ duration: dur(T.exit) }}>
   <div class="top">
     <PendingEdge pending={pending?.status === 'sending' || pending?.status === 'pending'} confirmed={pending?.status === 'confirmed'} />
     <span class="glyph" class:off={reachable === false} aria-hidden="true"><Icon name={reachable === false ? 'plug-off' : 'rad'} size={18} /></span>

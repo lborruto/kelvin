@@ -10,7 +10,10 @@
 <script lang="ts">
   import type { Day, DayLock } from '#lib/api/types.js';
   import { m } from '#lib/i18n/index.js';
+  import { fade } from 'svelte/transition';
+  import { dur, easeOut, reducedMotion, T } from '#lib/motion.js';
   import { addSlot, DEFAULT_STEP, fromMin, moveSlot, removeSlot, resizeSlot, type Seg } from '#lib/program.js';
+  import { slotKeys } from './slotKeys.js';
 
   interface Props {
     segs: Seg[];
@@ -59,7 +62,20 @@
   let inert = $derived(pending || !!locked || !editable);
   let hourStep = $derived(step ?? (editable ? 3 : 6));
   let showHours = $derived(editable || ticks);
-  let dragging = $state(false);
+  // What the pointer holds: a block (lifted), or one of its edges.
+  let held = $state<'move' | 'start' | 'end' | null>(null);
+  let dragging = $derived(held !== null);
+  // Just released: the block settles on its step (--t-snap).
+  let snapping = $state(false);
+  let snapTimer: ReturnType<typeof setTimeout> | undefined;
+  // While the pointer is down the block follows it exactly (within its neighbours); the model, the time bubble
+  // and what is sent are the step it will land on.
+  let live = $state<{ i: number; start: number; end: number } | null>(null);
+  // A block keeps its element from one render to the next: it travels to new times, only a period added or
+  // removed arrives or leaves.
+  const keysOf = slotKeys();
+  let ids = $derived(keysOf(segs));
+  const shownSeg = (s: Seg, i: number): Seg => (live && live.i === i ? live : s);
   let active = $state<number | null>(null);
   let width = $state(0);
 
@@ -85,36 +101,80 @@
     if (inert) return;
     (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
     drag = { i, kind, origin: minuteAt(e.clientX), base: segs };
-    dragging = true;
+    held = kind;
+    clearTimeout(snapTimer);
+    snapping = false;
     active = i;
     moved = false;
   }
   function move(e: PointerEvent) {
     if (!drag || inert) return;
-    const at = minuteAt(e.clientX);
+    // An edge moves by what the pointer moved since it took it (no jump to the pointer on the grab).
+    const delta = minuteAt(e.clientX) - drag.origin;
     moved = true;
     const next =
       drag.kind === 'move'
-        ? moveSlot(drag.base, drag.i, at - drag.origin, slotStep)
-        : resizeSlot(drag.base, drag.i, drag.kind, at, slotStep);
+        ? moveSlot(drag.base, drag.i, delta, slotStep)
+        : resizeSlot(drag.base, drag.i, drag.kind, drag.base[drag.i][drag.kind] + delta, slotStep);
     const s = next[drag.i];
-    if (s)
+    if (s) {
+      const v = follow(drag.base, drag.i, drag.kind, delta);
+      live = { i: drag.i, ...v };
       bubble =
         drag.kind === 'start'
-          ? { at: s.start, text: m.program.bubbleStart(fromMin(s.start)) }
+          ? { at: v.start, text: m.program.bubbleStart(fromMin(s.start)) }
           : drag.kind === 'end'
-            ? { at: s.end, text: m.program.bubbleEnd(fromMin(s.end)) }
-            : { at: (s.start + s.end) / 2, text: `${fromMin(s.start)}–${fromMin(s.end)}` };
+            ? { at: v.end, text: m.program.bubbleEnd(fromMin(s.end)) }
+            : { at: (v.start + v.end) / 2, text: `${fromMin(s.start)}–${fromMin(s.end)}` };
+    }
     onchange?.(next);
+  }
+  // Where the pointer has the block, off the step: between its neighbours, never shorter than one step.
+  function follow(base: Seg[], i: number, kind: 'move' | 'start' | 'end', delta: number): Seg {
+    const s = base[i];
+    const lo = i > 0 ? base[i - 1].end : 0;
+    const hi = i < base.length - 1 ? base[i + 1].start : 1440 - slotStep;
+    const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(Math.max(a, b), v));
+    if (kind === 'move') {
+      const start = clamp(s.start + delta, lo, hi - (s.end - s.start));
+      return { start, end: start + (s.end - s.start) };
+    }
+    return kind === 'start'
+      ? { start: clamp(s.start + delta, lo, s.end - slotStep), end: s.end }
+      : { start: s.start, end: clamp(s.end + delta, s.start + slotStep, hi) };
   }
   $effect(() => {
     if (active != null && active >= segs.length) active = null;
   });
   // The last block touched keeps its handles (the one being adjusted), until another is.
   function up() {
+    if (drag && live) {
+      snapping = true;
+      clearTimeout(snapTimer);
+      snapTimer = setTimeout(() => (snapping = false), 140);
+    }
     drag = null;
-    dragging = false;
+    held = null;
+    live = null;
     bubble = null;
+  }
+  // The system took the pointer (the page scrolled, a gesture): the day goes back to how the drag found it.
+  function cancel() {
+    if (drag && moved) onchange?.(drag.base);
+    moved = false;
+    up();
+  }
+  $effect(() => () => clearTimeout(snapTimer));
+  // A period added arrives, one removed leaves (opacity and a slight scale; nothing under reduced motion).
+  // Nothing arrives with the component itself: only what is added once it is on screen.
+  let ready = false;
+  $effect(() => {
+    const t = setTimeout(() => (ready = true));
+    return () => clearTimeout(t);
+  });
+  function pop(_node: Element, { duration = T.enter as number } = {}) {
+    if (!ready || reducedMotion()) return { duration: 0 };
+    return { duration, easing: easeOut, css: (t: number) => `opacity: ${t}; transform: scale(${0.9 + 0.1 * t})` };
   }
   function barDown() {
     moved = false;
@@ -145,15 +205,17 @@
   {#if editable}
     <span class="visually-hidden" id="{uid}-hint">{m.program.blockHint}</span>
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-    <div class="bar" class:pending class:dragging class:locked={!!locked} class:unknown={locked === 'unrecognised'}
+    <div class="bar" class:pending class:dragging class:snapping class:locked={!!locked} class:unknown={locked === 'unrecognised'}
       role={locked === 'unrecognised' ? 'img' : undefined}
       aria-label={locked === 'unrecognised' ? m.program.unknownDayLabel(label) : undefined} data-testid="bar-{day}" bind:this={bar}
-      bind:clientWidth={width} onclick={addAt} onpointerdown={barDown} onpointermove={move} onpointerup={up} onpointercancel={up}>
+      bind:clientWidth={width} onclick={addAt} onpointerdown={barDown} onpointermove={move} onpointerup={up} onpointercancel={cancel}>
       {#each TICKS as h (h)}<span class="tick" style:left={pct(h * 60)}></span>{/each}
-      {#each locked === 'unrecognised' ? [] : segs as s, i (i)}
-        <div class="block" class:active={active === i} role="button" tabindex={locked ? -1 : 0} aria-roledescription={m.program.slotRole}
+      {#each locked === 'unrecognised' ? [] : segs as s, i (ids[i])}
+        {@const v = shownSeg(s, i)}
+        <div class="block" class:active={active === i} class:lifted={held === 'move' && active === i} role="button" tabindex={locked ? -1 : 0} aria-roledescription={m.program.slotRole}
           aria-describedby="{uid}-hint" aria-label="{label} {fromMin(s.start)}–{fromMin(s.end)}"
-          style:left={pct(s.start)} style:width={pct(s.end - s.start)}
+          style:left={pct(v.start)} style:width={pct(v.end - v.start)}
+          in:pop out:fade={{ duration: dur(T.exit) }}
           onpointerdown={(e) => down(e, i, 'move')} onkeydown={(e) => key(e, i)} onfocus={() => !inert && (active = i)}
           onclick={(e) => e.stopPropagation()}>
           {#if fits(s)}<span class="times num" aria-hidden="true">{fromMin(s.start)}–{fromMin(s.end)}</span>{/if}
@@ -163,9 +225,9 @@
           {/if}
         </div>
       {/each}
-      {#if now != null}<span class="now" style:left={pct(now)}></span>{/if}
+      {#if now != null}<span class="now" style:left={pct(now)} transition:fade={{ duration: dur(T.state) }}></span>{/if}
       <!-- Near an end of the day the bubble leans inwards, so it never leaves the bar's width. -->
-      {#if bubble}<span class="bubble num" class:lead={bubble.at < 240} class:trail={bubble.at > 1200} aria-hidden="true"
+      {#if bubble}<span in:fade={{ duration: dur(T.press) }} class="bubble num" class:lead={bubble.at < 240} class:trail={bubble.at > 1200} aria-hidden="true"
           style:left={pct(bubble.at)}>{bubble.text}</span>{/if}
     </div>
   {:else}
@@ -203,10 +265,6 @@
     cursor: copy;
     touch-action: pan-y;
   }
-  /* While a block is dragged, the page must not scroll under the finger. */
-  .bar.dragging {
-    touch-action: none;
-  }
   .bar.pending,
   .bar.locked {
     cursor: default;
@@ -232,7 +290,38 @@
     border-radius: min(8px, calc(var(--bar-h) / 5));
     background: color-mix(in srgb, var(--heat) 80%, var(--in));
     cursor: grab;
-    touch-action: none;
+    /* A finger moving along the bar drags the block; one moving up or down scrolls the page (the browser then
+       cancels the pointer and the day goes back as it was). */
+    touch-action: pan-y;
+  }
+  /* The editor's blocks travel to their new times (another day, a field, an arrow key) and fill in when a send
+     is confirmed; under the pointer nothing is eased, and a release settles on the step. */
+  .bar:not(.ro) .block {
+    transition:
+      left var(--t-move) var(--ease-out),
+      width var(--t-move) var(--ease-out),
+      background-color var(--t-morph) ease,
+      box-shadow var(--t-state) ease,
+      transform var(--t-press) ease;
+  }
+  .bar.dragging .block {
+    transition:
+      background-color var(--t-state) ease,
+      box-shadow var(--t-state) ease,
+      transform var(--t-press) ease;
+  }
+  .bar.snapping .block {
+    transition-duration: var(--t-snap), var(--t-snap), var(--t-morph), var(--t-state), var(--t-press);
+  }
+  /* Held: the block is picked up (full heat, raised over the well). */
+  .bar .block.lifted {
+    z-index: 2;
+    background: var(--heat);
+    box-shadow:
+      0 0 0 2px var(--tx),
+      0 8px 16px rgba(0, 0, 0, 0.5);
+    transform: translateY(-2px);
+    cursor: grabbing;
   }
   /* Read-only: a picture, nothing to grab; its marker stays inside the well. */
   .bar.ro {
@@ -285,15 +374,20 @@
     position: absolute;
     top: 0;
     bottom: 0;
-    width: 10px;
+    /* A short block keeps a middle to be moved by. */
+    width: min(10px, 30%);
     cursor: ew-resize;
-    touch-action: none;
+    touch-action: pan-y;
   }
-  /* A larger invisible grip than the visible edge, for fingers. */
+  /* A larger invisible grip than the visible edge, for fingers: it reaches outwards (on the block being
+     adjusted), never over the block's middle. */
   .handle::before {
     content: '';
     position: absolute;
-    inset: -6px -8px;
+    inset: -6px 0 -6px -8px;
+  }
+  .handle.end::before {
+    inset: -6px -8px -6px 0;
   }
   /* The ink handles show on the block being adjusted, pointed at or focused. */
   .handle::after {
@@ -379,7 +473,20 @@
   }
   @media (max-width: 599px) {
     .handle::before {
-      inset: -6px -12px;
+      inset: -6px 0 -6px -12px;
+    }
+    .handle.end::before {
+      inset: -6px -12px -6px 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bar:not(.ro) .block {
+      transition:
+        background-color var(--t-morph) ease,
+        box-shadow var(--t-state) ease;
+    }
+    .block.lifted {
+      transform: none;
     }
   }
 </style>

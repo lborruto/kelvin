@@ -181,8 +181,15 @@
     display: none;
     view-transition-name: sidebar;
   }
-  .tabs {
-    view-transition-name: tabbar;
+  /* The chrome is not part of a page change: no cross-fade of its own. Only the new (live) image is shown, so
+     the selection mark is seen sliding to the new page's item while the page settles in. */
+  :global(::view-transition-old(sidebar)),
+  :global(::view-transition-old(tabbar)) {
+    display: none;
+  }
+  :global(::view-transition-new(sidebar)),
+  :global(::view-transition-new(tabbar)) {
+    animation: none;
   }
   /* Phone: the 16 px gutter, clear of the tab bar. Desktop: 28 × 32 (spec §1). */
   main {

@@ -3,6 +3,8 @@
      pièce with its reason when it cannot go). Two radiators with one name get a muted hint with « Renommer »
      (the only text button inside a room block). Each radiator is a RadiatorDevices row. -->
 <script lang="ts">
+  import { fade } from 'svelte/transition';
+  import { dur, rise, T } from '#lib/motion.js';
   import type { Snippet } from 'svelte';
   import type { Pending, Radiator, SetupDevice, SetupRadiator, SetupRoom } from '#lib/api/types.js';
   import { m } from '#lib/i18n/index.js';
@@ -41,7 +43,7 @@
   let twins = $derived(sameNamed(radiators));
 </script>
 
-<section class="panel room" aria-labelledby="{uid}-name">
+<section class="panel room" aria-labelledby="{uid}-name" in:rise out:fade={{ duration: dur(T.exit) }}>
   <PendingEdge shape="rect" rx={16} pending={pending?.status === 'sending' || pending?.status === 'pending'} confirmed={pending?.status === 'confirmed'} />
   <header>
     <div class="title">

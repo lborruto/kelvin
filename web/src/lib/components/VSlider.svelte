@@ -38,6 +38,8 @@
     pending?: boolean;
     width?: number;
     height?: number;
+    /** A CSS length capping `height` (a short phone: « calc(100dvh - 420px) »); the track never goes under 132 px. */
+    maxHeight?: string;
     /** The idle time after a release (pointer or key) before the one send. */
     debounceMs?: number;
     onchange: (v: number) => unknown;
@@ -48,7 +50,7 @@
     draft?: SendDraft;
   }
   let {
-    value, label, min = 10, max = 26, step = 0.5, measured = null, dim = false, pending = false, width = 120, height = 300,
+    value, label, min = 10, max = 26, step = 0.5, measured = null, dim = false, pending = false, width = 120, height = 300, maxHeight,
     debounceMs = SEND_IDLE_MS, onchange, shown: shownOut = $bindable(null), draft
   }: Props = $props();
 
@@ -137,7 +139,7 @@
 
 <div bind:this={track} class="vs" class:dim class:dragging class:snapping role="slider" tabindex="0" aria-label={label}
   aria-orientation="vertical" aria-valuemin={min} aria-valuemax={max} aria-valuenow={shown ?? undefined}
-  aria-valuetext={fmtTemp(shown)} aria-disabled={dim} style:width="{width}px" style:height="{height}px"
+  aria-valuetext={fmtTemp(shown)} aria-disabled={dim} style:width="{width}px" style:height="{height}px" style:max-height={maxHeight ? `max(132px, ${maxHeight})` : undefined}
   style:--r="{Math.round(width * 0.28)}px" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onkeydown={key} onkeyup={keyUp}>
   <span class="fill" class:pending={pending || unsent} style:height="{pct(shown)}%"></span>
   {#each ticks as t (t)}<i class:whole={t % 1 === 0} style:bottom="{pct(t)}%"></i>{/each}
@@ -181,7 +183,19 @@
   .snapping .grip {
     transition:
       height var(--t-snap) linear,
-      bottom var(--t-snap) linear;
+      bottom var(--t-snap) linear,
+      transform var(--t-press) ease,
+      opacity var(--t-state) ease;
+  }
+  /* A value stepped from elsewhere (−/+, the keyboard, the radiator's answer) glides to its place; the drag itself
+     follows the finger with no easing. The track is clipped and out of flow: nothing around it moves. */
+  .vs:not(.dragging, .snapping) .fill,
+  .vs:not(.dragging, .snapping) .grip {
+    transition:
+      height var(--t-move) var(--ease-out),
+      bottom var(--t-move) var(--ease-out),
+      transform var(--t-state) var(--ease-out),
+      opacity var(--t-state) ease;
   }
   /* Pending: the fill's top edge dashed until the radiator reports the value (the shared signature). */
   .fill.pending::before {
@@ -270,6 +284,31 @@
     border-radius: 3px;
     background: var(--bg);
     opacity: 0.45;
+  }
+  /* Held: the handle answers the finger (wider, darker) and the track's ticks stay still. */
+  .dragging .grip {
+    transform: scaleX(1.22);
+    opacity: 0.8;
+    transition:
+      transform var(--t-press) ease,
+      opacity var(--t-press) ease;
+  }
+  @media (hover: hover) {
+    .vs:not(.dim):hover .grip {
+      opacity: 0.65;
+    }
+  }
+  .vs:focus-visible .grip {
+    opacity: 0.8;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .vs .fill,
+    .vs .grip {
+      transition: opacity var(--t-state) ease !important;
+    }
+    .dragging .grip {
+      transform: none;
+    }
   }
   .dim {
     opacity: 0.35;

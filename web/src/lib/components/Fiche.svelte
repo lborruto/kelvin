@@ -32,7 +32,7 @@
   import { fade } from 'svelte/transition';
   import { m } from '#lib/i18n/index.js';
   import { desktop } from '#lib/media.svelte.js';
-  import { dur, T } from '#lib/motion.js';
+  import { dur, easeOut, reducedMotion, T } from '#lib/motion.js';
   import { portal } from '#lib/portal.js';
   import type { Provenance } from '#lib/provenance.js';
   import ChoiceSheet from './ChoiceSheet.svelte';
@@ -68,12 +68,22 @@
 
   let card = $state<HTMLDivElement>();
   let pos = $state({ left: -9999, top: 0 });
+  /** The corner nearest its figure: the card grows from there. */
+  let origin = $state('top left');
+  /** Arrives from its figure's side: a short fade and a scale from 0.97. Opacity only under reduced motion. */
+  function arrive(_node: Element, { duration = T.state } = {}) {
+    if (reducedMotion()) return { duration: 0 };
+    return { duration, easing: easeOut, css: (t: number, u: number) => `opacity: ${t}; transform: scale(${1 - 0.03 * u})` };
+  }
   let mode = $derived<'card' | 'sheet'>(desktop.matches ? 'card' : 'sheet');
 
   function place() {
     if (!anchor || !card) return;
     const a = anchor.getBoundingClientRect();
-    pos = fichePlace(a, { width: card.offsetWidth || FICHE_W, height: card.offsetHeight }, { width: innerWidth, height: innerHeight });
+    const h = card.offsetHeight;
+    const at = fichePlace(a, { width: card.offsetWidth || FICHE_W, height: h }, { width: innerWidth, height: innerHeight });
+    origin = at.left >= a.right ? 'top left' : at.top >= a.bottom ? 'top right' : at.top + h <= a.top ? 'bottom right' : 'top right';
+    pos = at;
   }
 
   $effect(() => {
@@ -140,7 +150,9 @@
       {onfocusout}
       onpointerenter={() => onenter?.()}
       onpointerleave={() => onleave?.()}
-      transition:fade|global={{ duration: dur(T.state) }}>
+      style:transform-origin={origin}
+      in:arrive|global
+      out:fade|global={{ duration: dur(T.exit) }}>
       {#if pinned}
         <button type="button" class="btn btn-icon x" aria-label={m.fiche.close}
           onclick={() => { anchor?.focus(); onclose(); }}><Icon name="x" size={16} /></button>

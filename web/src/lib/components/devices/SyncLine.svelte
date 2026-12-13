@@ -3,6 +3,8 @@
      and a ghost « Synchroniser » (spinner glyph while it runs; paused with « possible à 14:30 » when the budget
      is spent). A change made in the Cozytouch app and not read yet is said under it. -->
 <script lang="ts">
+  import { fade } from 'svelte/transition';
+  import { dur, T } from '#lib/motion.js';
   import { api } from '#lib/api/client.js';
   import type { SyncStatus } from '#lib/api/types.js';
   import { fmtAgo, fmtDateTime, fmtTime } from '#lib/format.js';
@@ -64,7 +66,7 @@
     <Freshness state={fresh} />
     <Fig value={words} title={m.devices.syncTitle}
       rows={[{ label: m.devices.lastFull, value: info.lastMs === null ? '—' : fmtDateTime(info.lastMs), note: info.lastMs === null ? m.devices.neverSynced : null }]}
-      {notes} provenance={provenance('cozytouch', { at: info.lastMs ?? undefined }, now)}><span class="words">{words}</span></Fig>
+      {notes} provenance={provenance('cozytouch', { at: info.lastMs ?? undefined }, now)}>{#key fresh}<span class="words" in:fade={{ duration: dur(T.enter) }}>{words}</span>{/key}</Fig>
   </p>
   <div class="act">
     <button type="button" class="btn btn-sm btn-ghost" aria-disabled={paused}

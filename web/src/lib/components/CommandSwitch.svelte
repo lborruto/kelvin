@@ -1,5 +1,6 @@
 <script lang="ts" generics="T extends string">
   import { m } from '#lib/i18n/index.js';
+  import { thumb } from '#lib/motion.js';
   import { Settle } from '#lib/settle.svelte.js';
   import PendingEdge from './PendingEdge.svelte';
 
@@ -31,7 +32,7 @@
   }
 </script>
 
-<div class="seg" role="radiogroup" aria-label={label} aria-busy={waiting} style:--cols={cols}>
+<div class="seg" role="radiogroup" aria-label={label} aria-busy={waiting} style:--cols={cols} use:thumb={'button.on'}>
   {#each options as o, i (o.value)}
     {@const on = current === o.value}
     {@const isPending = waiting && pending === o.value}
@@ -45,8 +46,10 @@
 
 <style>
   /* Compact scale: 36 px segments in a 40 px well, each with a 44 px hit area (.hit). Rows of
-     segments (CommandSwitch) are 8 px apart so the hit areas never overlap. */
+     segments (CommandSwitch) are 8 px apart so the hit areas never overlap. One s2 mark sits under the chosen
+     level and slides to the next (`thumb`: no travel on first paint); the dashed → solid edge stays on the button. */
   .seg {
+    position: relative;
     display: grid;
     grid-template-columns: repeat(var(--cols, 3), 1fr);
     gap: 8px 2px;
@@ -77,6 +80,39 @@
     background: var(--s2);
     color: var(--tx);
     --edge-rest: var(--mu);
+  }
+  .seg::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: var(--th-w, 0);
+    height: var(--th-h, 0);
+    border-radius: calc(var(--ctl-radius) - 2px);
+    background: var(--s2);
+    transform: translate(var(--th-x, 0), var(--th-y, 0));
+    opacity: 0;
+    pointer-events: none;
+  }
+  .seg:global([data-thumb='set'])::before,
+  .seg:global([data-thumb='live'])::before {
+    opacity: 1;
+  }
+  .seg:global([data-thumb='live'])::before {
+    transition: transform var(--t-move) var(--ease-out);
+  }
+  .seg:global([data-thumb='set']) button.on,
+  .seg:global([data-thumb='live']) button.on {
+    background: transparent;
+  }
+  button:not(.on, [aria-disabled='true']):active {
+    color: var(--tx);
+    background: color-mix(in srgb, var(--s2) 60%, transparent);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .seg:global([data-thumb='live'])::before {
+      transition: none;
+    }
   }
   button[aria-disabled='true'] {
     cursor: default;

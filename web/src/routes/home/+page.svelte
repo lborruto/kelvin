@@ -10,7 +10,7 @@
   import { api } from '#lib/api/client.js';
   import type { HolidaySettings, LinkyStatus, McpTokenList, SessionInfo, SettingsView, Sources, WeatherSettings } from '#lib/api/types.js';
   import { alertText } from '#lib/alerts-text.js';
-  import AlertList from '#lib/components/AlertList.svelte';
+  import AlertsWidget from '#lib/components/dashboard/AlertsWidget.svelte';
   import CozytouchStatus from '#lib/components/CozytouchStatus.svelte';
   import HomeCard from '#lib/components/HomeCard.svelte';
   import Segmented from '#lib/components/Segmented.svelte';
@@ -24,6 +24,7 @@
   import { fmtAgo, fmtCoord, fmtEurExact, fmtIsoWeekdayShort, fmtPrice, fmtWeekdayTime, parisTodayIso } from '#lib/format.js';
   import { isRunning, lastDay, periodRange } from '#lib/holidays.js';
   import { LOCALE_NAMES, LOCALES, locale, m, setLocale } from '#lib/i18n/index.js';
+  import { stagger } from '#lib/motion.js';
   import { linkyFresh, linkyLine, linkyProblem } from '#lib/linky.js';
   import { dayBlocks, hcText, offpeakSlots } from '#lib/maintenant.js';
   import { navAlerts } from '#lib/navAlerts.js';
@@ -98,6 +99,14 @@
   // Everything below the header comes in one frame, once the house and the alerts are known: an alert's height
   // depends on how its text wraps (the font), so nothing already on screen is pushed down when it lands.
   let ready = $derived(house.loaded && alerts.answered);
+  // The cards arrive (a short stagger) only when they take the skeleton's place: on a return from a sub-page the
+  // data is already there and the layout's page transition is the whole arrival.
+  const arriving = !(house.loaded && alerts.answered);
+  const arrive = (i: number) => (arriving ? stagger(i) : undefined);
+  // The alerts are Maison's widget (one shape for both screens); it draws the store's list, which this page keeps fresh.
+  $effect(() => {
+    if (auth.loggedIn !== false && alerts.due) void alerts.load(); // not while signing out (a 401 would re-ask the login)
+  });
   let shownAlerts = $derived((alerts.list ?? []).filter((a) => alertText(a) !== null));
   let alertsSection = $derived((alerts.error && alerts.list === null) || shownAlerts.length > 0);
 
@@ -158,6 +167,8 @@
     if (!p) return null;
     return isRunning(p, today) ? m.holidays.card.running(p.name, fmtIsoWeekdayShort(lastDay(p))) : m.holidays.card.next(p.name, periodRange(p, false));
   });
+  // The calendar's own freshness under the holidays card, as Linky and Météo have theirs.
+  let calendar = $derived(sources?.find((r) => r.key === 'calendar') ?? null);
   let accountSummary = $derived(auth.email ?? '—');
   let activeTokens = $derived(mcp?.enabled ? mcp.tokens.filter((t) => t.revoked_at === null).length : null);
   let accountLine = $derived(
@@ -180,21 +191,20 @@
     </div></div>
   {:else}
     {#if alertsSection}
-      <section id={ANCHORS.alerts} class="alerts" aria-labelledby="alerts-title">
-        <div class="areah"><h2 id="alerts-title">{m.alerts.title}</h2></div>
-        <AlertList />
-      </section>
+      <div id={ANCHORS.alerts} class="alerts" role="group" aria-label={m.alerts.title}>
+        <AlertsWidget list={shownAlerts} error={alerts.error && alerts.list === null} />
+      </div>
     {/if}
 
     <div class="cards-wrap">
       <div class="cards">
         <div class="list">
-          <HomeCard href={ROUTES.devices} icon="grid" title={m.devices.title} summary={devicesSummary} vt="home-devices">
+          <HomeCard href={ROUTES.devices} icon="grid" title={m.devices.title} summary={devicesSummary} vt="home-devices" arrive={arrive(0)}>
             {#if offlineRooms.length}<p>{m.home.cardDevicesOff(offlineRooms.length)}</p>{/if}
             {#if auth.server && !canEditSetup(auth.server)}<p>{m.home.readOnlyServer}</p>{/if}
             {#snippet foot()}<CozytouchStatus {now} />{/snippet}
           </HomeCard>
-          <HomeCard href={ROUTES.tariff} icon="tag" title={m.tariff.title} summary={tariffSummary} vt="home-tariff">
+          <HomeCard href={ROUTES.tariff} icon="tag" title={m.tariff.title} summary={tariffSummary} vt="home-tariff" arrive={arrive(1)}>
             {#if tariffRow}
               <p class="prices">
                 {#each RATE_KEYS[tariffRow.option].slice(0, tariffRow.option === 'tempo' ? 0 : 2) as k (k)}
@@ -213,31 +223,34 @@
               {:else if tariffBlocks}<TariffBand blocks={tariffBlocks} label={m.tariffSummary.hoursLabel(hcText(tariffBlocks))} ticks={false} height={8} />{/if}
             {/snippet}
           </HomeCard>
-          <HomeCard href={ROUTES.linky} icon="meter" title="Linky" summary={linkySummary} vt="home-linky">
+          <HomeCard href={ROUTES.linky} icon="meter" title="Linky" summary={linkySummary} vt="home-linky" arrive={arrive(2)}>
             {#if linky?.last_ok_at}<p>{m.linky.sync(fmtAgo(linky.last_ok_at * 1000, now))}</p>
             {:else if linky && linky.state !== 'off'}<p>{m.home.cardLinkyWhat}</p>{/if}
             {#snippet foot()}
               {#if linky && linky.state !== 'off'}<SourceLine source="Linky" text={linky.last_ok_at ? fmtAgo(linky.last_ok_at * 1000, now) : '—'} state={linkyFresh(linky, now)} />{/if}
             {/snippet}
           </HomeCard>
-          <HomeCard href={ROUTES.sources} icon="sync" title={m.sources.title} summary={sourcesSummary} vt="home-sources">
+          <HomeCard href={ROUTES.sources} icon="sync" title={m.sources.title} summary={sourcesSummary} vt="home-sources" arrive={arrive(3)}>
             {#if sources}<p>{sources.map((s) => s.name).join(', ')}</p>{/if}
           </HomeCard>
-          <HomeCard href={ROUTES.weather} icon="weather" title={m.weather.title} summary={weatherSummary} vt="home-weather">
+          <HomeCard href={ROUTES.weather} icon="weather" title={m.weather.title} summary={weatherSummary} vt="home-weather" arrive={arrive(4)}>
             {#snippet foot()}
               {#if weatherLoc && weather.view}<SourceLine source={modelName(viewModel(weather.view))} text={weatherAt ? fmtAgo(weatherAt, now) : '—'}
                   state={weatherFresh(weather.view, now)} />{/if}
             {/snippet}
           </HomeCard>
-          <HomeCard href={ROUTES.holidays} icon="school" title={m.holidays.title} summary={holidaySummary} vt="home-holidays">
+          <HomeCard href={ROUTES.holidays} icon="school" title={m.holidays.title} summary={holidaySummary} vt="home-holidays" arrive={arrive(5)}>
             {#if holidayLine}<p>{holidayLine}</p>{/if}
+            {#snippet foot()}
+              {#if holidaySettings?.zone && calendar?.at}<SourceLine source={calendar.name} text={fmtAgo(calendar.at, now)} state={calendar.state} />{/if}
+            {/snippet}
           </HomeCard>
-          <HomeCard href={ROUTES.account} icon="user" title={m.account.title} summary={accountSummary} vt="home-account">
+          <HomeCard href={ROUTES.account} icon="user" title={m.account.title} summary={accountSummary} vt="home-account" arrive={arrive(6)}>
             {#if accountLine}<p>{accountLine}</p>{/if}
           </HomeCard>
         </div>
-        <section class="display" aria-labelledby="display-title">
-          <h2 id="display-title">{m.home.display}</h2>
+        <section class="display" class:arrive={arriving} style:--arrive="{stagger(7)}ms" aria-labelledby="display-title">
+          <h2 id="display-title" class="grph">{m.home.display}</h2>
           <div class="grp">
             <div class="li setrow">
               <span class="lbl">{m.settings.language}</span>
@@ -303,44 +316,41 @@
   .cards :global(.more p) {
     margin: 0;
   }
-  /* Affichage: a card among the cards (wide), a grouped list of its own (phone). */
+  /* Affichage is not a link card: a labelled grouped list (the kit's `.grph` + `.grp`), beside Compte on a wide
+     screen and under the list on a phone. */
   .display {
-    display: flex;
-    flex-direction: column;
-    min-height: 150px;
-    padding: 18px 20px;
-    border-radius: var(--r-widget);
-    background: var(--s1);
+    grid-column: span 2;
     min-width: 0;
   }
+  .display.arrive {
+    animation: kv-rise var(--t-enter) var(--ease-out) var(--arrive, 0ms) backwards;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .display.arrive {
+      animation-name: kv-fade-in;
+    }
+  }
   .display h2 {
-    margin: 0 0 4px;
-    font-size: 16px;
-    font-weight: 600;
-  }
-  .display .grp {
-    padding: 0;
-    background: none;
-    border-radius: 0;
-  }
-  .display .li {
-    min-height: 44px;
+    margin-top: 0;
   }
   .setrow {
     flex-wrap: wrap;
     justify-content: space-between;
     gap: 6px 12px;
   }
-  .lbl {
-    color: var(--mu);
-    font-size: 14px;
-  }
+  .setrow,
   .display :global(.toggle) {
-    color: var(--mu);
-    font-size: 14px;
+    font-size: 15px;
+  }
+  /* A label that takes two lines (320 px) keeps air above and below. */
+  .display .li {
+    padding: 8px 0;
   }
   .note {
-    margin: 6px 0 0;
+    margin: 6px 16px 0;
+  }
+  .display-sk {
+    grid-column: span 2;
   }
   .ver {
     margin: 12px 0 0;
@@ -351,6 +361,10 @@
   @container home-cards (max-width: 959px) {
     .cards {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .display,
+    .display-sk {
+      grid-column: auto;
     }
   }
   /* The list form: one grouped list of 64 px rows (iPhone Réglages density), then Affichage on its own. */
@@ -364,6 +378,7 @@
       padding: 0 16px;
       border-radius: var(--r-group);
       background: var(--s1);
+      overflow: hidden;
     }
     .list > :global(.hcard:not(:first-child)) {
       border-top: 1px solid var(--line);
@@ -372,35 +387,8 @@
       min-height: 64px;
       border-radius: 0;
     }
-    .display {
-      min-height: 0;
-      padding: 0;
-      background: none;
-      border-radius: 0;
-    }
     .display h2 {
-      margin: 18px 16px 6px;
-      font-size: 13px;
-      font-weight: 500;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      color: var(--mu);
-    }
-    .display .grp {
-      padding: 0 16px;
-      background: var(--s1);
-      border-radius: var(--r-group);
-    }
-    .display .li {
-      min-height: 52px;
-    }
-    .lbl,
-    .display :global(.toggle) {
-      color: var(--tx);
-      font-size: 15px;
-    }
-    .note {
-      margin: 6px 16px 0;
+      margin-top: 18px;
     }
     .display-sk {
       min-height: 160px;

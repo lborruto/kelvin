@@ -33,10 +33,12 @@
     chartHeight?: number;
     /** A weather place is set: the day's outdoor hours are asked, for the readout's « Dehors » and the hourly line. */
     outdoorOn?: boolean;
+    /** The panel is given more height than its content (Jour, Semaine beside the Résumé): the chart takes it. */
+    fill?: boolean;
   }
   let {
     dayIso, day, error, view, split, canPrev, canNext, onstep, onretry, curveSince, quota, index = $bindable(null), bar = null,
-    chartHeight = 140, outdoorOn = false
+    chartHeight = 140, outdoorOn = false, fill = false
   }: Props = $props();
 
   // The day's published outdoor hours (one request per day, asked again after 10 min while the day runs).
@@ -97,7 +99,7 @@
 {/snippet}
 
 {#snippet body()}
-  <div class="body" style:--chart-h="{chartHeight}px">
+  <div class="body" class:fill style:--chart-h="{chartHeight}px">
     {#if error}
       <p class="error" role="status">{error} <button type="button" class="btn btn-sm" onclick={onretry}>{m.curvePanel.retry}</button></p>
     {:else if shown}
@@ -114,6 +116,7 @@
           {idle}
           {outdoor}
           height={chartHeight}
+          {fill}
           bind:index />
         {#if !shown.complete}<p class="muted note">{m.curvePanel.incomplete(shown.points, halfHoursIn(shown.date))}</p>{/if}
         {#if reconcile}<p class="muted note num">{reconcile}</p>{/if}
@@ -128,7 +131,7 @@
   </div>
 {/snippet}
 
-<section class="panel wide" id={ANCHORS.curve} aria-labelledby="{ANCHORS.curve}-title">
+<section class="panel wide" class:fill id={ANCHORS.curve} aria-labelledby="{ANCHORS.curve}-title">
   <div class="head">
     <h2 id="{ANCHORS.curve}-title">{m.curvePanel.heading(fmtDateLong(dayIso))}</h2>
     {@render nav()}
@@ -157,6 +160,16 @@
   /* The body keeps the chart's height while a day loads, so the panels below never move. */
   .body {
     min-height: calc(var(--chart-h, 140px) + 96px);
+  }
+  /* Given more height than its content, the panel hands it to the chart (CurveChart's plot is the flexible box). */
+  section.fill {
+    display: flex;
+    flex-direction: column;
+  }
+  .body.fill {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
   }
   .curve-sk {
     height: calc(var(--chart-h, 140px) + 76px);

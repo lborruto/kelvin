@@ -6,6 +6,8 @@
      with Annuler focused. The attribution closes the page in both states. It reports the header's state line
      through `onstate` (null while loading keeps the line's height). -->
 <script lang="ts">
+  import { fade } from 'svelte/transition';
+  import { dur, rise, T } from '#lib/motion.js';
   import { tick } from 'svelte';
   import { api } from '#lib/api/client.js';
   import type { WeatherLocationBody, WeatherPlace, WeatherSettings } from '#lib/api/types.js';
@@ -167,7 +169,7 @@
     <p class="lead">{m.weather.lead}</p>
     <Notice title={m.weather.privacyTitle} icon="shield" role={null}>{m.weather.privacy}</Notice>
     <div class="grp pad">{@render search()}</div>
-    {#if formError && !coordsOpen}<p class="error" role="alert">{formError()}</p>{/if}
+    {#if formError && !coordsOpen}<p class="error" role="alert" in:fade={{ duration: dur(T.state) }}>{formError()}</p>{/if}
     <section class="grp coords">
       <Disclosure title={m.weather.useCoords} heading="h2" bind:open={coordsOpen}>
         <form class="form" onsubmit={submitCoords} novalidate>
@@ -182,7 +184,7 @@
               <input class="w-coord" inputmode="decimal" autocomplete="off" bind:value={alt}
                 aria-describedby={formError ? `${uid}-err` : undefined} /></label>
           </div>
-          {#if formError}<p class="error" id="{uid}-err" role="alert">{formError()}</p>{/if}
+          {#if formError}<p class="error" id="{uid}-err" role="alert" in:fade={{ duration: dur(T.state) }}>{formError()}</p>{/if}
           <button type="submit" class="btn btn-primary" aria-disabled={busy}>{m.weather.save}</button>
         </form>
       </Disclosure>
@@ -202,8 +204,8 @@
         <dd class="num"><Freshness state={weatherFresh(weather.view, now)} />{fetchedAt ? fmtTime(fetchedAt) : '—'}</dd>
       </div>
     </GroupedList>
-    {#if formError}<p class="error" role="alert">{formError()}</p>{/if}
-    {#if changing}<div class="grp pad">{@render search()}</div>{/if}
+    {#if formError}<p class="error" role="alert" in:fade={{ duration: dur(T.state) }}>{formError()}</p>{/if}
+    {#if changing}<div class="grp pad" in:rise={{ y: 4 }}>{@render search()}</div>{/if}
     <div class="actions">
       {#if !changing}<button type="button" class="btn btn-ghost" onclick={() => (changing = true)}>{m.weather.change}</button>{/if}
       <button type="button" class="btn danger" aria-disabled={busy} onclick={ask}>{m.weather.remove}</button>

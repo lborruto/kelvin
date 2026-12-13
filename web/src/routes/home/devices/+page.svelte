@@ -271,6 +271,10 @@
   .tag {
     padding-bottom: 8px;
   }
+  /* A rename form inside a room keeps air under it (it may be the room's last line). */
+  .page :global(.room .label-form) {
+    margin: 2px 0 14px;
+  }
   .intro {
     margin: -10px 0 0;
     font-size: 13.5px;

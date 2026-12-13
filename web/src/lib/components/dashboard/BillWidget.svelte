@@ -105,6 +105,14 @@
     height: 100%;
     border-radius: inherit;
     background: var(--tx);
+    /* The month's progress fills from its start once, when the widget is first drawn. */
+    transform-origin: 0 50%;
+    animation: kv-fill var(--t-data) var(--ease-out) backwards;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bar i {
+      animation: kv-fade-in var(--t-state) ease backwards;
+    }
   }
   .foot {
     display: flex;

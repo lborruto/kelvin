@@ -8,6 +8,7 @@
 <script lang="ts">
   import { scaleBand, scaleLinear } from 'd3-scale';
   import { tick, untrack } from 'svelte';
+  import type { TransitionConfig } from 'svelte/transition';
   import ChartInspector from './ChartInspector.svelte';
   import { cardLeft, nearestIndex, stepIndex, swipeDirection } from '#lib/chart.js';
   import type { TempoColour } from '#lib/api/types.js';
@@ -17,6 +18,7 @@
   import { inspectionTable, type Inspection } from '#lib/inspector.js';
   import { desktop } from '#lib/media.svelte.js';
   import { linePaths, maxTicks, tempScale, type Pt, type TempValue } from '#lib/outdoorLine.js';
+  import { dur, easeOut, reducedMotion, T } from '#lib/motion.js';
   import { announcer } from '#lib/stores/announcer.svelte.js';
   import TempoDot from './TempoDot.svelte';
 
@@ -56,6 +58,9 @@
     /** The outdoor temperature, one value per group (same order), on its own °C axis at the right; null hides the
      *  line and its axis. A forecast value is drawn dashed and lighter. */
     line?: TempValue[] | null;
+    /** Where the bars came from: +1 after « next period » (they arrive from the right, the old ones leave to the
+     *  left), −1 after « previous », 0 for anything else (a plain cross-fade under the growing bars). */
+    dir?: -1 | 0 | 1;
   }
   let {
     groups,
@@ -72,7 +77,8 @@
     height = 160,
     tempo = null,
     ghost = null,
-    line = null
+    line = null,
+    dir = 0
   }: Props = $props();
 
   const uid = $props.id();
@@ -132,6 +138,20 @@
     const last = missing.lastIndexOf(false);
     return groups.filter((_, i) => missing[i] && first >= 0 && i > first && i < last);
   });
+  /** A bar's place in the left-to-right sweep (0–1): its arrival is delayed by that share of 160 ms. */
+  const sweep = (i: number) => (groups.length > 1 ? i / (groups.length - 1) : 0);
+  // Period continuity: another set of bars (new signature) replaces the marks as a whole. The old set leaves fast
+  // (a fade, sliding a few px away from where the new one comes from); the new set grows (CSS, above) and, after
+  // ‹ or ›, slides in from that side. Transform and opacity on one <g>; the plot's box never changes.
+  const SLIDE = 16;
+  function arrive(_n: Element, { dir: d }: { dir: number }): TransitionConfig {
+    if (reducedMotion() || !d) return { duration: 0 };
+    return { duration: T.enter, easing: easeOut, css: (t, u) => `opacity: ${t}; transform: translateX(${d * u * SLIDE}px)` };
+  }
+  function leave(_n: Element, { dir: d }: { dir: number }): TransitionConfig {
+    if (reducedMotion()) return { duration: 0 };
+    return { duration: dur(T.exit), css: (t, u) => `opacity: ${t}; transform: translateX(${-d * u * SLIDE}px)` };
+  }
   const fmt = (v: number) => (unit === 'kWh' ? fmtKwh(v) : `${v} ${unit}`);
   const valueOf = (g: Group, key: string) => g.parts.find((p) => p.key === key)?.value ?? null;
   const cell = (v: number | null | undefined) => (v == null ? '—' : fmt(v));
@@ -309,17 +329,22 @@
         {/each}
         <text class="unit t" x={W - PAD.right + 6} y="9">{m.outdoorLine.unitTemp}</text>
       {/if}
+      {#key signature}
+      <g class="set" in:arrive={{ dir }} out:leave={{ dir }}>
       {#each groups as g, gi (g.label)}
+        <!-- One layer per bar: its parts grow together from the baseline (a part growing alone floats above the gap). -->
+        <g class="bar" style:--p={sweep(gi)}>
         {#each stacks(g) as s (s.key)}
           <!-- A part above another leaves a 1 px knockout (the panel shows through) between them. -->
           {@const h = Math.max(0, y(s.y0) - y(s.y1) - (s.y0 > 0 ? 1 : 0))}
-          <rect class="part" style:--i={gi} x={x(g.label)} width={x.bandwidth()} y={y(s.y1)} height={h}
+          <rect class="part" x={x(g.label)} width={x.bandwidth()} y={y(s.y1)} height={h}
             style:fill={colors[s.key] ?? 'var(--mu)'} rx="2" />
           {#if SERIES_HATCH[s.key]}
             <!-- Heures creuses carry the hatch: the pair never rests on colour alone (DESIGN « Tariff blues »). -->
-            <rect class="part hatch" style:--i={gi} x={x(g.label)} width={x.bandwidth()} y={y(s.y1)} height={h} fill="url(#hc-hatch)" rx="2" />
+            <rect class="part hatch" x={x(g.label)} width={x.bandwidth()} y={y(s.y1)} height={h} fill="url(#hc-hatch)" rx="2" />
           {/if}
         {/each}
+        </g>
       {/each}
       {#if ghost && groups[ghost.index] && ghost.value > 0}
         {@const g = groups[ghost.index]}
@@ -333,9 +358,9 @@
         <!-- The outdoor line above the bars, on a subtle halo; the radiator marks come after, so their knockout cuts it
              and the two never merge. -->
         <g class="temp" aria-hidden="true">
-          {#if tPaths.solid}<path class="t-halo" d={tPaths.solid} /><path class="t-line" d={tPaths.solid} />{/if}
+          {#if tPaths.solid}<path class="t-halo" d={tPaths.solid} /><path class="t-line draw" d={tPaths.solid} pathLength="1" />{/if}
           {#if tPaths.dashed}<path class="t-halo" d={tPaths.dashed} /><path class="t-line fc" d={tPaths.dashed} />{/if}
-          {#each tDots as p (p.x)}
+          {#each tDots as p, i (i)}
             <circle class="t-dot-halo" cx={p.x} cy={p.y} r="4" /><circle class="t-dot" class:fc={p.kind === 'fc'} cx={p.x} cy={p.y} r="2.5" />
           {/each}
         </g>
@@ -350,6 +375,8 @@
           {/if}
         {/each}
       {/if}
+      </g>
+      {/key}
       {#if active != null && groups[active]}
         <!-- The inspected (pinned, hovered or focused) bar: a 1 px ink outline; a missing bar outlines its baseline. -->
         {@render outline(active, 'sel')}
@@ -456,17 +483,20 @@
     max-width: 100%;
     overflow: visible;
   }
-  /* Bars grow from the baseline on first draw and on each period change (new keys). */
-  .part {
+  /* Data arrival, once per set of bars (bars are keyed by label, the set by its signature): the bars grow from the
+     baseline, swept left to right over 160 ms; the outdoor line draws over them and the radiator marks fade in last.
+     520 ms in all (--t-focal). A re-render of the same bars replays nothing. */
+  .bar {
     transform-box: fill-box;
     transform-origin: bottom;
     animation: kv-grow var(--t-data) var(--ease-out) both;
-    animation-delay: min(calc(var(--i) * 12ms), 180ms);
+    animation-delay: calc(var(--p, 0) * 160ms);
   }
   .mark,
-  .knock {
+  .knock,
+  .ghost {
     animation: kv-fade-in var(--t-state) ease both;
-    animation-delay: 200ms;
+    animation-delay: 360ms;
   }
   .knock {
     stroke: var(--s1);
@@ -474,11 +504,12 @@
     stroke-linecap: round;
   }
   @media (prefers-reduced-motion: reduce) {
-    .part {
+    .bar {
       animation: kv-fade-in var(--t-exit) linear both;
     }
     .mark,
-    .knock {
+    .knock,
+    .ghost {
       animation: none;
     }
   }
@@ -570,9 +601,17 @@
   }
   .temp {
     pointer-events: none;
-    animation: kv-fade-in var(--t-state) ease both;
-    animation-delay: 200ms;
   }
+  .t-line.draw {
+    animation: kv-draw var(--t-data) var(--ease-out) 160ms both;
+  }
+  .t-halo,
+  .t-line.fc,
+  .t-dot,
+  .t-dot-halo {
+    animation: kv-fade-in var(--t-state) ease 360ms both;
+  }
+
   .t-halo {
     fill: none;
     stroke: var(--s1);
@@ -611,7 +650,11 @@
     pointer-events: none;
   }
   @media (prefers-reduced-motion: reduce) {
-    .temp {
+    .t-line.draw,
+    .t-halo,
+    .t-line.fc,
+    .t-dot,
+    .t-dot-halo {
       animation: none;
     }
   }

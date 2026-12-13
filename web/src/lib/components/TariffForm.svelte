@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { fade } from 'svelte/transition';
+  import { dur, T } from '#lib/motion.js';
   import { untrack } from 'svelte';
   import { api } from '#lib/api/client.js';
   import type { SettingsView, Slot, TariffOption } from '#lib/api/types.js';
@@ -225,8 +227,8 @@
     </fieldset>
   {/if}
 
-  {#if error}<p class="error" role="alert">{error()}</p>{/if}
-  {#if saved}<p class="ok" role="status">{m.tariff.saved}</p>{/if}
+  {#if error}<p class="error" role="alert" in:fade={{ duration: dur(T.state) }}>{error()}</p>{/if}
+  {#if saved}<p class="ok" role="status" in:fade={{ duration: dur(T.state) }}>{m.tariff.saved}</p>{/if}
   <div class="buttons">
     <button type="submit" class="btn btn-primary" aria-disabled={busy}>{busy ? m.tariff.saving : m.tariff.save}</button>
     {#if oncancel}<button type="button" class="btn btn-ghost" onclick={() => oncancel?.()}>{m.common.cancel}</button>{/if}

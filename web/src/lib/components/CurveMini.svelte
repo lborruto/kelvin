@@ -31,6 +31,8 @@
       : null
   );
   let idle = $derived(shown && shown.points > 0 ? readDay(shown, bar, { intervals: shown.intervals, samples: null, room: null, tariff: split }) : null);
+  /** The chart's flex box (zero basis, 124 px floor): beside taller widgets the bars take the height, not a void. */
+  let slot = $state(0);
   let line = $derived(
     idle
       ? ['energy', 'cost', 'power']
@@ -47,13 +49,15 @@
     <button type="button" class="more" aria-label={m.energyBoard.curveMoreName(fmtDateLong(dayIso))} onclick={onopen}>{m.energyBoard.curveMore}</button>
   </div>
   <p class="line num">{line ?? '—'}</p>
+  <div class="chart" bind:clientHeight={slot}>
   {#if !shown}
     <div class="skeleton inset sk" aria-hidden="true"></div>
   {:else if shown.points === 0}
     <p class="why">{m.energyBoard.curveNone}</p>
   {:else}
-    <MiniBars {values} {parts} height={120} gap={1} label={m.energyBoard.curveMiniLabel(fmtDateLong(dayIso))} />
+    <MiniBars {values} {parts} height={Math.max(120, slot - 4)} gap={1} label={m.energyBoard.curveMiniLabel(fmtDateLong(dayIso))} />
   {/if}
+  </div>
 </section>
 
 <style>
@@ -96,8 +100,20 @@
     font-size: var(--fs-label);
     color: var(--mu);
   }
+  .w-curve {
+    display: flex;
+    flex-direction: column;
+  }
+  .chart {
+    flex: 1 1 0;
+    min-height: 124px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
   .sk {
-    height: 124px;
+    flex: 1;
+    min-height: 124px;
   }
   .why {
     margin: 0;

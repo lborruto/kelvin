@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { fade } from 'svelte/transition';
+  import { dur, T } from '#lib/motion.js';
   import { untrack } from 'svelte';
   import { api } from '#lib/api/client.js';
   import type { LinkyStatus } from '#lib/api/types.js';
@@ -99,7 +101,7 @@
     {#if status.token_set}<span class="hint" id="{uid}-keep">{m.linky.keepToken}</span>{/if}
     </div>
     </div>
-    {#if error}<p class="error" role="alert">{error()}</p>{/if}
+    {#if error}<p class="error" role="alert" in:fade={{ duration: dur(T.state) }}>{error()}</p>{/if}
     <button type="submit" class="btn btn-primary" aria-disabled={busy}>{busy ? m.linky.testing : m.linky.saveTest}</button>
   </form>
   <p class="muted small">

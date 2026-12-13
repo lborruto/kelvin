@@ -100,7 +100,7 @@
 <div class="keep" data-sveltekit-noscroll data-sveltekit-keepfocus>
 <RoomTile {name} href={ROUTES.room(room.id)} ariaLabel={label} {reading} lead={line.lead} tone={line.tone} rest={line.rest}
   pending={status.pending} {heating} {variant} {layout} {note} hint={status.hint} chip={readonly ? m.support.readonly : undefined}
-  glyph={variant === 'off' ? 'power' : undefined} dipKey={reading} class={cls}
+  glyph={variant === 'off' ? 'power' : undefined} class={cls}
   control={p && variant === 'normal' ? stepper : undefined} tag={pending ? pendingTag : undefined}
   spark={layout === 'widget' && !offline ? sparkLine : undefined} />
 </div>

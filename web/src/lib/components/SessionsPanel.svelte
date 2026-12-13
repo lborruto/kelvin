@@ -13,6 +13,9 @@
      cannot be signed out here), « Déconnecter » for the others, then « Déconnecter les autres appareils » as a
      danger row that asks first (Annuler focused). -->
 <script lang="ts">
+  import { flip } from 'svelte/animate';
+  import { fade } from 'svelte/transition';
+  import { dur, easeOut, rise, T } from '#lib/motion.js';
   import { tick } from 'svelte';
   import { api, ApiError } from '#lib/api/client.js';
   import { fmtAgo, fmtDateTime } from '#lib/format.js';
@@ -99,7 +102,7 @@
 {:else if list}
   <ul class="list" aria-label={m.sessions.title}>
     {#each list as s (s.id)}
-      <li class="row">
+      <li class="row" in:rise out:fade={{ duration: dur(T.exit) }} animate:flip={{ duration: dur(T.move), easing: easeOut }}>
         <div class="who">
           <span class="name">{deviceName(s)}</span>
           <span class="sub">{s.current ? m.sessions.thisDevice : m.sessions.lastActive(fmtAgo(s.last_seen * 1000, now))}</span>

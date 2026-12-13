@@ -6,6 +6,7 @@
      64 px grouped-list row: disc, title over the one-line summary, chevron (iPhone Réglages density). -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { onNavigate } from '$app/navigation';
   import Icon, { type IconName } from './Icon.svelte';
 
   interface Props {
@@ -20,14 +21,28 @@
     children?: Snippet;
     /** The SourceLine (or the tariff band) at the bottom of the card form. */
     foot?: Snippet;
+    /** The card arrives (rises and fades in once) after this delay in ms, `stagger(i)`; unset: it is simply there. */
+    arrive?: number;
   }
-  let { href, title, summary, icon, vt, children, foot }: Props = $props();
+  let { href, title, summary, icon, vt, children, foot, arrive }: Props = $props();
+
+  // A page that leaves may stay in the DOM for a moment (a child's exit transition holds it), next to the page
+  // that arrives: two elements would then carry the same view-transition-name and the browser would drop the whole
+  // page transition. Once the DOM has changed, the one that is leaving gives its name up.
+  let named: HTMLElement | undefined;
+  onNavigate((nav) => {
+    if (nav.from?.url.pathname === nav.to?.url.pathname) return;
+    return () => {
+      named?.style.setProperty('view-transition-name', 'none');
+    };
+  });
+
 </script>
 
-<article class="hcard">
+<article class="hcard" class:arrive={arrive !== undefined} style:--arrive={arrive !== undefined ? `${arrive}ms` : undefined}>
   <div class="top">
     {#if icon}<span class="disc" aria-hidden="true"><Icon name={icon} size={18} /></span>{/if}
-    <h3><a {href} aria-label={summary ? `${title}, ${summary}` : title} style:view-transition-name={vt}>{title}</a></h3>
+    <h3><a bind:this={named} {href} aria-label={summary ? `${title}, ${summary}` : title} style:view-transition-name={vt}>{title}</a></h3>
     <span class="chev" aria-hidden="true"><Icon name="chevron" size={16} /></span>
   </div>
   {#if summary === null}
@@ -52,13 +67,36 @@
     min-width: 0;
     transition: background-color var(--t-state) ease;
   }
+  /* The card answers a pointer without moving: its surface lightens and its chevron leans towards the page. */
   @media (hover: hover) {
     .hcard:hover {
       background: color-mix(in srgb, var(--s1) 70%, var(--s2));
     }
+    .hcard:hover .chev {
+      color: var(--tx);
+      transform: translateX(3px);
+    }
   }
   .hcard:active {
     background: var(--s2);
+    transition-duration: var(--t-press);
+  }
+  .hcard:active .chev {
+    color: var(--tx);
+    transform: translateX(5px);
+  }
+  /* Arriving once with the data (the overview staggers its cards). */
+  .hcard.arrive {
+    animation: kv-rise var(--t-enter) var(--ease-out) var(--arrive, 0ms) backwards;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hcard.arrive {
+      animation-name: kv-fade-in;
+    }
+    .hcard:hover .chev,
+    .hcard:active .chev {
+      transform: none;
+    }
   }
   .hcard:has(h3 a:focus-visible) {
     outline: 2px solid var(--tx);
@@ -104,6 +142,9 @@
     display: inline-flex;
     flex: none;
     color: var(--mu);
+    transition:
+      transform var(--t-state) var(--ease-out),
+      color var(--t-state) ease;
   }
   .sum,
   .more,
@@ -162,8 +203,33 @@
       border-radius: 0;
       background: none;
     }
-    .hcard:hover {
+    .hcard:hover,
+    .hcard:active {
       background: none;
+    }
+    /* A row of the grouped list: the press tints the row edge to edge (the list clips it to its corners). */
+    .hcard::before {
+      content: '';
+      position: absolute;
+      inset: 0 -16px;
+      background: var(--s2);
+      opacity: 0;
+      transition: opacity var(--t-state) ease;
+      pointer-events: none;
+    }
+    .hcard:active::before {
+      opacity: 1;
+      transition-duration: var(--t-press);
+    }
+    .hcard > * {
+      position: relative;
+    }
+    .hcard:has(h3 a:focus-visible) {
+      outline-offset: -2px;
+      border-radius: var(--r-input);
+    }
+    h3 a::after {
+      inset: 0 -16px;
     }
     .top {
       display: contents;

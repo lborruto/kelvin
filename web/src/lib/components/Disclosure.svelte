@@ -1,7 +1,8 @@
 <!-- L2 of « data on demand » (direction-2 §1.2, DESIGN « Disclosure »): a button row that opens a region.
      The heading (when given) holds the button, never the other way round. Closed, the region is
      `hidden="until-found"`: find-in-page still reaches it and opens it (`beforematch`). It slides by its
-     grid row (0fr → 1fr) over dur(T.enter); reduced motion: instant. `detail` opens it at first render
+     grid row (0fr → 1fr) over dur(T.enter) while its content fades in, and closes faster (--t-exit); reduced
+     motion: instant. `detail` opens it at first render
      when « Afficher les détails techniques » is on. Variants: `row` (a 44 px row, 13 px 600 ink, a chevron
      turning 90°, an optional muted meta on the right) and `inline` (a dotted 13 px muted text button with
      the help glyph, inside a sentence line: its region takes the next line of a wrapping flex parent). -->
@@ -132,13 +133,28 @@
     display: grid;
     flex: none;
     color: var(--mu);
-    transition: transform var(--t-enter) var(--ease-out);
+    transition:
+      transform var(--t-enter) var(--ease-out),
+      color var(--t-state) ease;
+  }
+  .dtitle {
+    transition: opacity var(--t-press) ease;
+  }
+  /* A press answers at once (the row itself never moves). */
+  .dbtn:active .dtitle {
+    opacity: 0.7;
+  }
+  .dbtn:active .chev,
+  .open .chev {
+    color: var(--tx);
   }
   .open .chev {
     transform: rotate(90deg);
   }
+  /* The title is never squeezed; a long meta gives way (ellipsis) on a narrow phone. */
   .dtitle {
-    min-width: 0;
+    flex: none;
+    max-width: 100%;
   }
   .meta {
     margin-left: auto;
@@ -149,6 +165,9 @@
     text-transform: none;
     color: var(--mu);
     white-space: nowrap;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   /* Inline: a dotted text button in a sentence line (Programme « Comment modifier ? »). */
   .inline .dbtn {
@@ -164,13 +183,23 @@
       color: var(--tx);
     }
   }
+  /* Opens in --t-enter; closes faster, in --t-exit (the script keeps it laid out a little longer than that). */
   .region {
     display: grid;
     grid-template-rows: 0fr;
-    transition: grid-template-rows var(--t-enter) var(--ease-out);
+    transition: grid-template-rows var(--t-exit) var(--ease-out);
   }
   .region.expanded {
     grid-template-rows: 1fr;
+    transition-duration: var(--t-enter);
+  }
+  .inner {
+    opacity: 0;
+    transition: opacity var(--t-exit) ease;
+  }
+  .expanded > .inner {
+    opacity: 1;
+    transition: opacity var(--t-enter) ease 40ms;
   }
   .inline .region {
     flex-basis: 100%;
@@ -181,7 +210,9 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .chev,
-    .region {
+    .region,
+    .inner,
+    .expanded > .inner {
       transition: none;
     }
   }

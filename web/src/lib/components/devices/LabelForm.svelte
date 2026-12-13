@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { fade } from 'svelte/transition';
+  import { dur, rise, T } from '#lib/motion.js';
   import { onMount, untrack } from 'svelte';
   import { m } from '#lib/i18n/index.js';
   import { labelProblem, problemText } from '#lib/setup.js';
@@ -42,7 +44,7 @@
   }
 </script>
 
-<form class="label-form" onsubmit={submit} novalidate>
+<form class="label-form" onsubmit={submit} novalidate in:rise={{ y: 4 }}>
   <label class="field" for="{uid}-input">
     <span>{name}</span>
     <input
@@ -59,7 +61,7 @@
     <button type="submit" class="btn btn-sm btn-primary" aria-disabled={busy || submitting}>{submitText}</button>
     {#if oncancel}<button type="button" class="btn btn-sm btn-ghost" onclick={oncancel}>{m.common.cancel}</button>{/if}
   </div>
-  {#if showProblem && problem !== null}<p class="problem" id="{uid}-problem">{problemText(problem)}</p>{/if}
+  {#if showProblem && problem !== null}<p class="problem" id="{uid}-problem" in:fade={{ duration: dur(T.state) }}>{problemText(problem)}</p>{/if}
 </form>
 
 <style>
@@ -84,7 +86,7 @@
     width: 100%;
     box-sizing: border-box;
     font: inherit;
-    font-size: 15px;
+    font-size: var(--fs-field);
     color: var(--tx);
     background: var(--s2);
     border: 1px solid var(--line);

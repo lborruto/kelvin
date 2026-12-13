@@ -19,7 +19,7 @@
   import { fmtDayShort, fmtEurExact, fmtKwhExact, fmtPct, fmtTemp, fmtTempShort, fmtTime, fmtW } from '#lib/format.js';
   import { levelLabel, m, modeLabel } from '#lib/i18n/index.js';
   import { segsText, todaySegs } from '#lib/dashboard.js';
-  import { dur, easeOut, T } from '#lib/motion.js';
+  import { dur, easeOut, rise, T } from '#lib/motion.js';
   import { ENERGY_ANCHORS, ROUTES } from '#lib/paths.js';
   import { comfortBands, fmtDuration, isComfortAt } from '#lib/program.js';
   import { provenance } from '#lib/provenance.js';
@@ -52,6 +52,7 @@
   import Segmented from '../Segmented.svelte';
   import Stepper from '../Stepper.svelte';
   import SupportChip from '../SupportChip.svelte';
+  import Tick from '../Tick.svelte';
   import ThermalStrip from '../ThermalStrip.svelte';
   import VSlider from '../VSlider.svelte';
   import ModeCircles from './ModeCircles.svelte';
@@ -265,6 +266,11 @@
     if (mode === 'program') return levelNow === m.level.comfort ? comfortNow : ecoNow;
     return null;
   });
+  // The phone sheet on a short screen: the slider gives its height back so the modes and their names stay above
+  // the fold (390 × 664 with « Pris en compte à la prochaine plage Confort » cut the names). What stands around the
+  // slider: the bar, the figure, the −/+ row's margins, the modes and one status line, plus the lines under the figure.
+  let belowH = $state(19);
+  const fitSlider = (around: number) => `calc(100dvh - ${around}px - env(safe-area-inset-bottom, 0px))`;
   let shownTarget = $derived(p ? p.value : (status?.target ?? (status?.kind === 'window' ? kept : null)));
   // −/+ in Programme is Confort: during an Éco period the line under it names Confort and its value (never « Éco »).
   let primaryShown = $state<number | null>(null);
@@ -366,8 +372,8 @@
           title={m.roomReading.title(name)} rows={readingRows} provenance={readingProv} /></span>{/if}</p>
 {/snippet}
 
-{#snippet slider(h: number)}
-  <VSlider value={p ? p.value : shownTarget} label={p ? m.roomSheet.setpoint(primaryLabel(p.kind)) : m.room.setpoint} min={Math.min(10, p?.min ?? 10)}
+{#snippet slider(h: number, fit?: string)}
+  <VSlider maxHeight={phone ? fit : undefined} value={p ? p.value : shownTarget} label={p ? m.roomSheet.setpoint(primaryLabel(p.kind)) : m.room.setpoint} min={Math.min(10, p?.min ?? 10)}
     max={Math.max(26, p?.max ?? 26)} measured={reading} dim={!p || paused} pending={p?.pending ?? false} width={phone ? 120 : 140} height={h}
     onchange={(v) => send(v)} draft={p ? draft : undefined} />
 {/snippet}
@@ -384,23 +390,27 @@
   {:else if mode === 'off' && status?.kind === 'off'}
     <p class="display off">{m.mode.off}</p>
     <p class="cap">{m.roomSheet.now(fmtTemp(reading))}</p>
-    <div class="slider">{@render slider(phone ? 220 : 300)}</div>
+    <div class="slider">{@render slider(phone ? 220 : 300, fitSlider(452))}</div>
     <p class="note center">{m.roomSheet.offNote}</p>
   {:else if p}
-    {#snippet below()}<p class="cap">{caption}</p>{#if p!.waiting}<p class="note center wait">{m.roomSheet.waitComfort(waitAt == null ? null : fmtTime(waitAt))}{#if rc.boost > 0 && !boosting}{' · '}<button
-            type="button" class="linkbtn" aria-disabled={paused} onclick={() => !paused && heatNow()}>{m.roomSheet.heatNow}</button>{/if}</p>{/if}{#if p!.kind === 'manual' && rc.manual < rc.total}<p class="note center">{m.roomCaps.partial(rc.manual, rc.total)}</p>{/if}{/snippet}
-    {#snippet between()}{@render slider(phone ? (boosting || room?.window_open ? 196 : 250) : 300)}{/snippet}
+    {#snippet below()}<div class="below-in" bind:clientHeight={belowH}><p class="cap">{caption}</p>{#if p!.waiting}<p class="note center wait">{m.roomSheet.waitComfort(waitAt == null ? null : fmtTime(waitAt))}{#if rc.boost > 0 && !boosting}{' · '}<button
+            type="button" class="linkbtn" aria-disabled={paused} onclick={() => !paused && heatNow()}>{m.roomSheet.heatNow}</button>{/if}</p>{/if}{#if p!.kind === 'manual' && rc.manual < rc.total}<p class="note center">{m.roomCaps.partial(rc.manual, rc.total)}</p>{/if}</div>{/snippet}
+    {#snippet between()}{@render slider(phone ? (boosting || room?.window_open ? 196 : 250) : 300, fitSlider(387 + belowH + (boosting || room?.window_open ? 84 : 0)))}{/snippet}
     <div class="primary">
       <Stepper size="lg" label={m.roomSheet.setpoint(primaryLabel(p.kind))} value={p.value} min={p.min} max={p.max} pending={p.pending}
         disabled={!house.online} announce={false} format={(v) => fmtTempShort(v)} onchange={send} {draft} {below} bind:shown={primaryShown} between={phone ? between : undefined} />
     </div>
     {#if !phone}<div class="slider">{@render slider(320)}</div><p class="note center">{m.roomSheet.sliderNote}</p>{/if}
   {:else}
-    <p class="display num" class:dimmed={status?.kind === 'window'}>{fmtTempShort(shownTarget ?? reading)}</p>
+    <p class="display num" class:dimmed={status?.kind === 'window'}><Tick text={fmtTempShort(shownTarget ?? reading)} value={shownTarget ?? reading} /></p>
     <p class="cap">{caption}</p>
-    <div class="slider">{@render slider(phone ? 220 : 300)}</div>
+    <div class="slider">{@render slider(phone ? 220 : 300, fitSlider(status?.kind === 'window' ? 500 : 420))}</div>
   {/if}
 {/snippet}
+
+<!-- Heat made visible (the focal moment): while the room heats, a soft orange glow breathes behind the large figure
+     and three rings leave it, slowly. Not heating: nothing; an absence: a still, cool tint. Decorative. -->
+{#snippet aura()}<span class="aura" aria-hidden="true"><i></i><i></i><i></i></span>{/snippet}
 
 {#snippet notices()}
   {#if offline}
@@ -598,7 +608,7 @@
       {@render bar()}
       <div class="stack">{@render notices()}</div>
       {#if boosting}{@render boostBlock()}{/if}
-      <div class="hero">{@render hero()}</div>
+      <div class="hero" class:heating class:away={status.kind === 'away'}>{@render aura()}{@render hero()}</div>
       {#if readonly}
         {@render facts()}
       {:else}
@@ -615,7 +625,7 @@
             </button>
           </div>
           {#if more}
-            <div class="rest" id="{uid}-more">
+            <div class="rest" id="{uid}-more" in:rise={{ y: 6 }}>
               {#if !boosting}{@render boostBlock()}{/if}
               {@render today()}
               {@render temps()}
@@ -628,7 +638,7 @@
     {:else}
       <div class="left">
         {@render bar()}
-        <div class="hero">{@render hero()}</div>
+        <div class="hero" class:heating class:away={status.kind === 'away'}>{@render aura()}{@render hero()}</div>
       </div>
       <div class="right">
         <div class="stack">{@render notices()}</div>
@@ -727,6 +737,9 @@
   .sheet .head {
     font-size: 13px;
   }
+  .lead {
+    transition: color var(--t-focal) var(--ease-out);
+  }
   .lead.warm {
     color: var(--heat);
   }
@@ -744,6 +757,110 @@
     justify-items: center;
     width: 100%;
     text-align: center;
+  }
+  /* The aura sits behind everything in the panel (z-index −1 in the panel's own stacking context), centred on the
+     large figure. Radial gradients; only opacity and scale move, on small isolated layers. The wrapper fades with
+     the state (idle ⇄ heating, an absence starting or ending) over --t-focal. */
+  .panel {
+    isolation: isolate;
+  }
+  .hero {
+    position: relative;
+    --aura-y: 60px;
+  }
+  .sheet .hero {
+    --aura-y: 42px;
+  }
+  /* The phone sheet's scroller ends a few px above the glow: it fades out before that edge instead of being cut. */
+  .sheet .aura {
+    mask-image: linear-gradient(to bottom, transparent 18%, #000 52%);
+  }
+  .aura {
+    position: absolute;
+    z-index: -1;
+    top: var(--aura-y);
+    left: 50%;
+    width: min(300px, 88%);
+    aspect-ratio: 1;
+    translate: -50% -50%;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--t-focal) var(--ease-out);
+  }
+  .aura::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: radial-gradient(
+      closest-side,
+      color-mix(in srgb, var(--heat) 30%, transparent),
+      color-mix(in srgb, var(--heat) 14%, transparent) 48%,
+      transparent
+    );
+  }
+  .aura i {
+    position: absolute;
+    inset: 20%;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--heat) 50%, transparent);
+    opacity: 0;
+  }
+  .hero.heating .aura,
+  .hero.away .aura {
+    opacity: 1;
+  }
+  .hero.heating .aura::before {
+    animation: kv-ember 4.8s ease-in-out infinite;
+  }
+  .hero.heating .aura i {
+    animation: rp-ring 4.8s cubic-bezier(0.2, 0.6, 0.35, 1) infinite;
+  }
+  .hero.heating .aura i:nth-child(2) {
+    animation-delay: 1.6s;
+  }
+  .hero.heating .aura i:nth-child(3) {
+    animation-delay: 3.2s;
+  }
+  @keyframes rp-ring {
+    0% {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+    18% {
+      opacity: 0.6;
+    }
+    100% {
+      opacity: 0;
+      transform: scale(1.55);
+    }
+  }
+  /* An absence: no heat, a calm cool tint, still. */
+  .hero.away:not(.heating) .aura::before {
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--cool) 14%, transparent), transparent);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hero.heating .aura::before {
+      animation: none;
+    }
+    .hero.heating .aura i {
+      animation: none;
+      opacity: 0.28;
+      transform: scale(0.85);
+    }
+    .hero.heating .aura i:nth-child(2) {
+      opacity: 0.16;
+      transform: scale(1.2);
+    }
+    .hero.heating .aura i:nth-child(3) {
+      opacity: 0;
+    }
+  }
+  /* A mode change swaps the hero (the figure and −/+, « Arrêt », the plug): the new one fades in, never pops. */
+  .primary,
+  .display,
+  .plug {
+    animation: kv-fade-in var(--t-enter) var(--ease-out) backwards;
   }
   .primary {
     width: 100%;

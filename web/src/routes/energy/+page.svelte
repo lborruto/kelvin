@@ -218,7 +218,16 @@
     loaded?.view === 'day' && chart?.linky ? m.energyBoard.sevenDays(fmtDay(loaded.period.from)) : chart?.linky ? m.energyPage.houseTitle : m.energyPage.radTitle
   );
   let barsAside = $derived(loaded && !dayish && main ? (chart?.linky ? fmtKwhHero(main.period.kwh) : fmtKwhHero(main.period.radiators?.kwh)) : null);
-  let barsHeight = $derived(dayish ? 140 : desktop.matches ? 300 : 160);
+  // The board's own width (its container query's 900 px): from there the leading chart sits beside the Résumé and
+  // takes the height the Résumé gives its row, instead of leaving a band of empty panel under its axis.
+  let boardW = $state(0);
+  let boardWide = $derived(boardW >= 900);
+  /** The room the bars' chart slot was given (its flex box, never its content: see `.bars-w.fill .chart`). */
+  let barsSlot = $state(0);
+  // Under the plot: the axis labels (20 px) and, under Tempo, the day dots (14 px).
+  let barsUnder = $derived(22 + (tempoDots ? 14 : 0));
+  let barsFill = $derived(!dayish && boardWide);
+  let barsHeight = $derived(dayish ? 140 : barsFill ? Math.max(300, barsSlot - barsUnder) : desktop.matches ? 300 : 160);
   let whereAside = $derived(elapsed ? spanLabel(elapsed) || m.roomsEnergy.day(fmtDateLong(elapsed.from)) : null);
   /** Mois: the Courbe opens in a sheet over the board (« par demi-heure › », a day bar's drill). */
   let curveTrigger = $state<HTMLElement | null>(null);
@@ -283,15 +292,18 @@
   // Analyse: Comparaisons and Projection (and Heures creuses / pleines when the Tempo rows took its place in the board).
   let cards = $derived(!loaded || !loaded.main.linky ? 0 : tempoLens ? 3 : 2);
 
+  /** Where the period on its way lies: +1 after ›, −1 after ‹ (a swipe too), 0 otherwise. The bars arrive from there. */
+  let navDir = $state<-1 | 0 | 1>(0);
   /** Runs a navigation and, when it changes the view or the period, says the new period once (all four ways in:
    * the views, ‹ ›, « Dernier jour », a bar drill). A failure is said by the error line (role alert). */
-  function navigate(run: () => void) {
+  function navigate(run: () => void, dir: -1 | 0 | 1 = 0) {
     const key = () => (data.period ? `${data.view} ${data.period.from} ${data.period.to}` : '');
     const before = key();
+    navDir = dir;
     run();
     if (data.period && key() !== before) announcer.say(periodTitle(data.view, data.period));
   }
-  const step = (d: -1 | 1) => navigate(() => data.step(d));
+  const step = (d: -1 | 1) => navigate(() => data.step(d), d);
   const toLatest = () => navigate(() => data.toLatest());
   const toFirst = () => navigate(() => data.toFirst());
   function drill(i: number) {
@@ -419,7 +431,7 @@
 {#if ready}{#each alerts.of(['price_change', 'consent_expiring', 'linky_stalled', 'hc_changed']) as a (a.id)}<AlertCallout alert={a} />{/each}{/if}
 
 {#snippet barsPanel()}
-  <section class="panel bars-w" class:span2={!dayish} aria-labelledby="bars-title">
+  <section class="panel bars-w" class:span2={!dayish} class:fill={barsFill} aria-labelledby="bars-title">
     <div class="whead">
       <div class="wtitle"><h2 id="bars-title">{barsTitle}</h2>{#if barsAside}<span class="aside num">{' · '}{barsAside}</span>{/if}</div>
       {#if chart?.linky}
@@ -439,6 +451,7 @@
       <ul class="legend"><OutdoorToggle forecast={forecastShown} {forecastSlot} /></ul>
       {/if}
     </div>
+    <div class="chart" bind:clientHeight={barsSlot}>
     {#if chart?.linky}
       <EnergyBars
         {groups}
@@ -452,12 +465,11 @@
         tempo={tempoDots}
         ghost={ghost ? { index: ghost.index, value: ghost.value } : null}
         line={tempLine}
+        dir={navDir}
         bind:selected={selectedBar}
         ondrill={drill}
         {drillLabel}
         onswipe={step} />
-      {#if ghost}<p class="muted small">{m.energyBoard.yearGhost(monthName(`${ghost.key}-01`), ghost.label)}</p>{/if}
-      {#if trimmed > 0 && chart.linky_since}<p class="muted small">{m.energyPage.linkySince(fmtDateLong(chart.linky_since))}</p>{/if}
     {:else}
       <EnergyBars
         {groups}
@@ -468,10 +480,16 @@
         label={m.energyPage.radChart(unitWord)}
         height={barsHeight}
         line={tempLine}
+        dir={navDir}
         bind:selected={selectedBar}
         ondrill={drill}
         {drillLabel}
         onswipe={step} />
+    {/if}
+    </div>
+    {#if chart?.linky}
+      {#if ghost}<p class="muted small">{m.energyBoard.yearGhost(monthName(`${ghost.key}-01`), ghost.label)}</p>{/if}
+      {#if trimmed > 0 && chart.linky_since}<p class="muted small">{m.energyPage.linkySince(fmtDateLong(chart.linky_since))}</p>{/if}
     {/if}
   </section>
 {/snippet}
@@ -496,7 +514,7 @@
     </div></div>
   {/if}
 {:else if loaded && main && chart}
-<div class="cq">
+<div class="cq" bind:clientWidth={boardW}>
 {#if linky?.state === 'off'}
   <!-- No Linky: an invitation, then the radiators alone (spec §4 « Sans Linky »). -->
   <section class="invite" aria-labelledby="invite-title">
@@ -530,6 +548,7 @@
       quota={linky?.state === 'quota'}
       bar={dayBar}
       chartHeight={desktop.matches ? 320 : 170}
+      fill={boardWide}
       outdoorOn={weatherOn}
       bind:index={scrub} />
   {/if}
@@ -543,7 +562,7 @@
     <!-- Row 2: Jour and Semaine: Puissance, the split, the rooms; Mois: the split, the Courbe's day, the rooms; Année:
          the months, then the split. -->
     {#if loaded.view === 'year'}
-      <EnergyMonths class="span2" keys={bars.map((b) => b.key)} {details} last={data.last} onopen={drill} />
+      <EnergyMonths class={boardWide ? 'span2 column' : 'span2'} keys={bars.map((b) => b.key)} {details} last={data.last} onopen={drill} />
     {/if}
     {#if dayish}
       <PowerPanel view={loaded.view} day={powerDay} week={main.period.curve} failed={!!data.dayError} />
@@ -872,12 +891,32 @@
     gap: 4px 14px;
     margin-bottom: 10px;
   }
-  @container (min-width: 700px) {
+  /* Beside the title only where the whole legend fits on its line there (five keys with the outdoor line and its
+     « prévision »); below that it takes its own line under the title, so a key never wraps alone. */
+  @container (min-width: 900px) {
     .whead {
       flex-direction: row;
       justify-content: space-between;
       align-items: baseline;
     }
+    .wtitle {
+      flex: none;
+      white-space: nowrap;
+    }
+    .whead .legend {
+      justify-content: flex-end;
+    }
+  }
+  /* Beside the Résumé the chart takes the row's height: its slot is a flex box with a zero basis and a fixed floor,
+     so the panel's own height never depends on the chart drawn in it (the row is as tall as the Résumé, the chart
+     follows; nothing feeds back). */
+  .bars-w.fill {
+    display: flex;
+    flex-direction: column;
+  }
+  .bars-w.fill .chart {
+    flex: 1 1 0;
+    min-height: 340px;
   }
   .wtitle {
     font-size: 15px;
@@ -913,7 +952,8 @@
     .panels > :global(.analysis) {
       grid-column: 1 / -1;
     }
-    /* Année: the months span two rows, the split and the rooms beside them. */
+    /* Année: the months span two rows, the split and the rooms beside them; they take that height as one column of
+       twelve even rows (EnergyMonths `column`). */
     .panels.year > :global(.months) {
       grid-row: span 2;
     }

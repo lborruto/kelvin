@@ -153,9 +153,18 @@
     height: 45px;
     margin-top: 6px;
   }
+  /* Stretched beside taller widgets: « Détails » sits on the bottom edge, level with its neighbours'. */
+  .panel {
+    display: flex;
+    flex-direction: column;
+  }
   .panel :global(.disclosure.more) {
-    margin-top: 6px;
+    margin-top: auto;
     border-top: 1px solid var(--line);
+  }
+  /* Never closer than 6 px to the line above it. */
+  .panel > :global(:nth-last-child(2)) {
+    margin-bottom: 6px;
   }
   .line {
     font-size: 13px;
@@ -194,10 +203,12 @@
     height: 100%;
     transform-origin: left;
     transition: transform var(--t-data) var(--ease-out);
+    animation: kv-fill var(--t-data) var(--ease-out) both;
   }
   @media (prefers-reduced-motion: reduce) {
     .meter span {
       transition: none;
+      animation: none;
     }
   }
 </style>

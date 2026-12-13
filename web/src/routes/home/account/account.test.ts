@@ -22,7 +22,7 @@ vi.mock('#lib/api/client.js', () => ({
   },
   ApiError: class extends Error {}
 }));
-vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
+vi.mock('$app/navigation', () => ({ goto: vi.fn(), onNavigate: () => {} }));
 
 beforeEach(() => {
   vi.clearAllMocks();

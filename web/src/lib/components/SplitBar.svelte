@@ -49,7 +49,7 @@
   .bar span {
     min-width: 0;
     transform-origin: left;
-    animation: grow var(--t-data) var(--ease-out) both;
+    animation: kv-fill var(--t-data) var(--ease-out) both;
   }
   .hc {
     flex: none;
@@ -61,11 +61,6 @@
   .none .hc,
   .full .hp {
     display: none;
-  }
-  @keyframes grow {
-    from {
-      transform: scaleX(0);
-    }
   }
   @media (prefers-reduced-motion: reduce) {
     .bar span {

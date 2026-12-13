@@ -6,6 +6,9 @@
      or a bottom sheet on a phone, with the Claude Code and Claude Desktop snippets; closing it drops the secret
      from the page (never kept client-side). -->
 <script lang="ts">
+  import { flip } from 'svelte/animate';
+  import { fade } from 'svelte/transition';
+  import { dur, easeOut, rise, T } from '#lib/motion.js';
   import { api } from '#lib/api/client.js';
   import type { McpAuditRow, McpCreated, McpToken, McpTokenList } from '#lib/api/types.js';
   import { fmtAgo, fmtDateTime } from '#lib/format.js';
@@ -137,7 +140,7 @@
     {:else}
       <ul class="list" aria-label={m.mcp.title}>
         {#each list.tokens as t (t.id)}
-          <li class="row" class:revoked={t.revoked_at !== null}>
+          <li class="row" class:revoked={t.revoked_at !== null} in:rise out:fade={{ duration: dur(T.exit) }} animate:flip={{ duration: dur(T.move), easing: easeOut }}>
             <span class="disc" aria-hidden="true"><Icon name="key" size={16} /></span>
             <div class="who">
               <span class="name">{t.name} <span class="hint mono">{m.mcp.hint(t.hint)}</span></span>
@@ -271,6 +274,14 @@
   .sub {
     font-size: 12.5px;
     color: var(--mu);
+  }
+  /* A token being revoked dims in place. */
+  .name,
+  .sub {
+    transition: color var(--t-morph) ease;
+  }
+  .disc {
+    transition: opacity var(--t-morph) ease;
   }
   .revoked {
     color: var(--fa);

@@ -137,6 +137,10 @@
   --t-focal: 520ms;
   --t-snap: 60ms;
 
+  /* Depth: what is raised and touchable (a sliding thumb, a knob, a toast) carries one offset shadow and a lit face. */
+  --shadow-raised: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 1px 1px rgba(0, 0, 0, 0.4), 0 4px 10px -3px rgba(0, 0, 0, 0.65);
+  --face-raised: linear-gradient(#404047, var(--s3));
+
   /* The off-peak hatch (45°, ground at 40 %, 1 px every 4 px) laid over an --hc fill. */
   --hc-hatch: repeating-linear-gradient(45deg, color-mix(in srgb, var(--bg) 40%, transparent) 0 1px, transparent 1px 4px);
 

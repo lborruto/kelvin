@@ -6,6 +6,7 @@
   import { announcer } from '#lib/stores/announcer.svelte.js';
   import Icon from './Icon.svelte';
   import PendingEdge from './PendingEdge.svelte';
+  import Tick from './Tick.svelte';
   import { HOLD_DELAY_MS, HOLD_REPEAT_MS, SEND_IDLE_MS } from '#lib/send.js';
   import { SendDraft } from '#lib/sendDraft.svelte.js';
 
@@ -60,6 +61,23 @@
   $effect(() => {
     shownOut = shown;
   });
+  // The figure rolls to its new value (Tick), one step at a time. A value that runs (the room sheet's slider dragged
+  // through ten steps in a breath) is written plainly instead: rolling figures would pile up on one another.
+  const RUN_MS = 140;
+  let running = $state(false);
+  let changedAt = 0;
+  let runTimer: ReturnType<typeof setTimeout> | undefined;
+  $effect.pre(() => {
+    void shown;
+    const t = performance.now();
+    const fast = changedAt > 0 && t - changedAt < RUN_MS;
+    changedAt = t;
+    if (!fast) return;
+    untrack(() => (running = true));
+    clearTimeout(runTimer);
+    runTimer = setTimeout(() => (running = false), RUN_MS * 2);
+  });
+  $effect(() => () => clearTimeout(runTimer));
   // The value the radiator was asked for; confirmed when it reports exactly that (shared rule).
   const settle = new Settle(() => (pending ? (d.local ?? value) : null), () => value);
   // At a bound the button stays focusable (aria-disabled): a disabled button would drop focus to <body>.
@@ -166,7 +184,7 @@
   <button type="button" class="hit dec" aria-label={m.stepper.decrease(label)} aria-disabled={atMin}
     onpointerdown={(e) => startHold(e, -1)} onpointerup={() => lift(-1)} onpointerleave={endHold} onpointercancel={endHold}
     onkeydown={(e) => key(e, -1)}><Icon name="minus" size={size === 'lg' ? 24 : size === 'sm' ? 15 : 17} /></button>
-  <output class="num">{#if caption}<small aria-hidden="true">{caption}</small>{/if}<span class="val">{format(shown)}<PendingEdge pending={pending || unsent}
+  <output class="num">{#if caption}<small aria-hidden="true">{caption}</small>{/if}<span class="val">{#if running}{format(shown)}{:else}<Tick text={format(shown)} value={shown} />{/if}<PendingEdge pending={pending || unsent}
         confirmed={settle.confirmed} /></span></output>
   {#if below}<div class="below">{@render below()}</div>{/if}
   {#if between}<div class="mid">{@render between()}</div>{/if}
@@ -259,9 +277,14 @@
     cursor: pointer;
     touch-action: manipulation;
     user-select: none;
+    /* Raised and touchable: a top light and a short offset shadow, which the press flattens. */
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.07),
+      0 2px 5px -2px rgba(0, 0, 0, 0.55);
     transition:
       background-color var(--t-state) ease,
       opacity var(--t-state) ease,
+      box-shadow var(--t-press) ease,
       transform var(--t-press) ease;
     --ctl-h: var(--b);
     --hit-x: min(0px, calc((var(--b) - var(--ctl-hit)) / 2));
@@ -274,12 +297,29 @@
       background: color-mix(in srgb, var(--s3) 70%, var(--tx));
     }
   }
+  /* The press acknowledges at once (the step itself comes on the release): the disc sinks and lights up. */
   button:active:not([aria-disabled='true']) {
     transform: scale(0.94);
+    background: color-mix(in srgb, var(--s3) 60%, var(--tx));
+    box-shadow:
+      inset 0 1px 2px rgba(0, 0, 0, 0.5),
+      0 0 0 0 rgba(0, 0, 0, 0);
+  }
+  .lg button {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.07),
+      0 6px 14px -8px rgba(0, 0, 0, 0.7);
+  }
+  .lg button:active:not([aria-disabled='true']) {
+    transform: scale(0.95);
+    box-shadow:
+      inset 0 1px 2px rgba(0, 0, 0, 0.5),
+      0 0 0 0 rgba(0, 0, 0, 0);
   }
   button[aria-disabled='true'] {
     opacity: 0.35;
     cursor: default;
+    box-shadow: none;
   }
   output {
     display: grid;

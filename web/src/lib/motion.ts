@@ -8,7 +8,7 @@
  */
 import type { TransitionConfig } from 'svelte/transition';
 
-export const T = { press: 100, state: 160, move: 200, enter: 220, exit: 150, morph: 250, data: 360, focal: 520 } as const;
+export const T = { press: 100, state: 160, modal: 180, move: 200, enter: 220, exit: 150, morph: 250, data: 360, focal: 520 } as const;
 
 const REDUCE = '(prefers-reduced-motion: reduce)';
 
@@ -87,6 +87,7 @@ export function roll(
 export function thumb(node: HTMLElement, selector: string): { update: (s: string) => void; destroy: () => void } {
   let sel = selector;
   let seen = false;
+  let box = '';
   const measure = () => {
     const el = node.querySelector<HTMLElement>(sel);
     if (!el || typeof el.getBoundingClientRect !== 'function') {
@@ -94,13 +95,23 @@ export function thumb(node: HTMLElement, selector: string): { update: (s: string
       seen = false;
       return;
     }
-    const a = node.getBoundingClientRect();
-    const b = el.getBoundingClientRect();
-    if (!b.width && !b.height) return;
-    node.style.setProperty('--th-x', `${b.left - a.left + node.scrollLeft}px`);
-    node.style.setProperty('--th-y', `${b.top - a.top + node.scrollTop}px`);
-    node.style.setProperty('--th-w', `${b.width}px`);
-    node.style.setProperty('--th-h', `${b.height}px`);
+    // Offsets ignore transforms (a modal scaling in); a child positioned by another box falls back to rects.
+    let x: number, y: number, w: number, h: number;
+    if (el.offsetParent === node) {
+      [x, y, w, h] = [el.offsetLeft, el.offsetTop, el.offsetWidth, el.offsetHeight];
+    } else {
+      const a = node.getBoundingClientRect();
+      const b = el.getBoundingClientRect();
+      [x, y, w, h] = [b.left - a.left + node.scrollLeft, b.top - a.top + node.scrollTop, b.width, b.height];
+    }
+    if (!w && !h) return;
+    const next = `${x},${y},${w},${h}`;
+    if (next === box && seen) return;
+    box = next;
+    node.style.setProperty('--th-x', `${x}px`);
+    node.style.setProperty('--th-y', `${y}px`);
+    node.style.setProperty('--th-w', `${w}px`);
+    node.style.setProperty('--th-h', `${h}px`);
     node.dataset.thumb = seen ? 'live' : 'set';
     seen = true;
   };
@@ -122,4 +133,10 @@ export function thumb(node: HTMLElement, selector: string): { update: (s: string
       mo?.disconnect();
     }
   };
+}
+
+/** A floating card arriving: fades and grows from `origin` (the corner nearest its trigger). Fade only when leaving. */
+export function pop(_node: Element, { from = 0.96, duration = T.modal, origin = 'top' }: { from?: number; duration?: number; origin?: string } = {}): TransitionConfig {
+  if (reducedMotion()) return { duration: 0 };
+  return { duration, easing: easeOut, css: (t) => `opacity: ${t}; transform: scale(${from + (1 - from) * t}); transform-origin: ${origin}` };
 }
