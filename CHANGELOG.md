@@ -3,6 +3,23 @@
 What changes from one release to the next, in plain words. Versions follow
 [Semantic Versioning](https://semver.org/); the image for each one is tagged with its number.
 
+## 0.7.0
+
+- **Controls that answer your finger.** Buttons, tiles and rows react the moment you touch them,
+  figures roll digit by digit, and the dial marks each half degree as you turn it.
+- **Sheets you can throw.** Drag a sheet down from its handle, its title or the top of its
+  content; a flick sends it away at the speed of your finger, a short drag springs back.
+- **A room sheet that fills the phone.** The dial is larger on tall phones, and « Chauffer
+  maintenant… » turns the dial itself into the temperature of the temporary heat.
+- **Moving between pages.** Tabs cross-fade, Réglages pages slide in and back under a title bar
+  that stays in reach, and the first screen is drawn in the shape of the page that follows.
+- **Maison:** if Kelvin does not answer you get « Kelvin ne répond pas » and « Réessayer »
+  instead of a page that never loads; on a computer the temporary heat is offered once per room.
+- **Énergie and Programme:** a button returns to the latest day, week, month or year, the day's
+  figures line up in a grid, and Programme's day strip shows each date.
+- **Sign-in:** a refused password shakes the form, with the reason under the button.
+- All of this stays still if your device asks for reduced motion.
+
 ## 0.6.1
 
 - **A tidier room sheet.** − and + sit together under the dial instead of covering its ends, the
