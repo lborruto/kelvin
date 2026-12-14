@@ -3,6 +3,12 @@
 What changes from one release to the next, in plain words. Versions follow
 [Semantic Versioning](https://semver.org/); the image for each one is tagged with its number.
 
+## 0.7.1
+
+- **Maison: tomorrow's heating cost always arrives.** When the outdoor reading came after the
+  rest of the page, the « Demain » tile could keep an empty line; it now asks for the forecast.
+- 0.7.0 was never published: its image is this one.
+
 ## 0.7.0
 
 - **Controls that answer your finger.** Buttons, tiles and rows react the moment you touch them,
