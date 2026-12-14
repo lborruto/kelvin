@@ -134,7 +134,7 @@ test.describe('key flows in English', () => {
     expect(total.split(',')[3]).toMatch(/^\d+\.\d{3}$/); // maison_kwh: a decimal point, 3 decimals
   });
 
-  test('Schedule: the week, one day editor, copy and the offline room read in English', async ({ page }) => {
+  test('Schedule: the week, one day editor, copy and the offline room read in English', async ({ page, isMobile }) => {
     await page.goto('/schedule');
     await expect(page.getByRole('heading', { name: 'Schedule', level: 1 })).toBeVisible();
     await expect(page.getByText(/^Now: (Comfort|Eco)/)).toBeVisible();
@@ -142,7 +142,8 @@ test.describe('key flows in English', () => {
     await expect(page.getByText('Chambre 2 is offline')).toBeVisible();
     await page.getByRole('radio', { name: 'Salon' }).click();
     await page.getByRole('button', { name: 'How to edit' }).click();
-    await expect(page.getByText(/drag it to move it/)).toBeVisible();
+    // Desktop drags blocks in the week; a phone taps a period to open its sheet.
+    await expect(page.getByText(isMobile ? /tap a comfort period to change its times/ : /drag it to move it/)).toBeVisible();
     // The rule: under the title on desktop, in the help on a phone.
     await expect(page.getByText('Outside comfort periods, the room is on eco.')).toBeVisible();
     await page.getByRole('button', { name: /^[^(]+\(Monday,/ }).click();

@@ -127,11 +127,12 @@ test.describe('accessibility (axe)', () => {
 });
 
 // Dark only (Tableau): a browser that prefers light still gets the one dark theme.
-test('a light-preferring browser still gets the dark theme', async ({ page }) => {
+test('a light-preferring browser still gets the dark theme', async ({ page, isMobile }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/home');
   await settled(page);
   const [bg, ground] = await page.evaluate(() => [getComputedStyle(document.body).backgroundColor, getComputedStyle(document.documentElement).backgroundColor]);
   expect(bg).toBe('rgb(11, 11, 13)');
-  expect(ground).toBe('rgb(5, 5, 6)');
+  // A phone's overscroll shows the page's own ground; the darker one frames the desktop shell.
+  expect(ground).toBe(isMobile ? 'rgb(11, 11, 13)' : 'rgb(5, 5, 6)');
 });
