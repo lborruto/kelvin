@@ -104,6 +104,9 @@ test.describe('compact controls', () => {
     await page.setViewportSize({ width: 320, height: 800 });
     await page.getByRole('button', { name: /^Confort ·/ }).first().click();
     const sheet = page.getByRole('dialog', { name: 'Plage Confort' });
+    // The sheet slides in: measure once it rests, or three boxes read in a row sit at three heights.
+    await expect(sheet).toBeVisible();
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity));
     for (const edge of ['Début', 'Fin']) {
       const group = sheet.getByRole('group', { name: edge, exact: true });
       const field = group.locator('input[type="time"]');
