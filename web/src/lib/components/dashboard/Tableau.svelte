@@ -83,12 +83,15 @@
   let shownPlace = untrack(() => weather.place);
   $effect(() => {
     const p = weather.place;
+    // Tracked too: a reading that arrives after the house (a place saved meanwhile) must ask for the forecast, or
+    // Demain's weather line would stay a skeleton.
+    const on = weather.on;
     if (!house.loaded) return;
     const moved = p !== shownPlace;
     shownPlace = p;
     untrack(() => {
-      if (moved || !weather.on) energy.clearForecast();
-      if (weather.on) energy.loadForecast();
+      if (moved || !on) energy.clearForecast();
+      if (on) energy.loadForecast();
     });
   });
   $effect(() => {
