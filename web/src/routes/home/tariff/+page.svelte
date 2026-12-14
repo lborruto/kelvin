@@ -52,7 +52,7 @@
     editing = next;
     // A phone: the editor opens under the summary, mostly below the fold; bring its top (the date, focused) up so
     // the pinned « Enregistrer » never sits over the first fields.
-    if (!desktop.matches) void tick().then(() => formEl?.scrollIntoView({ block: 'start', behavior: dur(T.move) ? 'smooth' : 'auto' }));
+    if (!desktop.matches) void tick().then(() => formEl?.scrollIntoView?.({ block: 'start', behavior: dur(T.move) ? 'smooth' : 'auto' }));
   }
 
   function saved(s: SettingsView) {
