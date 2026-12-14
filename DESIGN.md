@@ -353,7 +353,7 @@ It snaps to 0,5 on release (60 ms) and sends once 1,5 s after the last release (
 `Sheet.svelte`: a native modal `<dialog>` (focus trapped, page inert, Esc closes, focus returns to `trigger` or
 whatever had it). Phone (`variant="auto"` below 1024, or `"sheet"`): bottom sheet on `--sheet`, top radius 28,
 grab bar; rises 280 ms, falls 200 ms; dragging follows the finger and dismisses past 30 % of its height or on a fast
-flick; `tall` = full height from 56 px. A drag starts on the grab bar, the title row or a custom `header` (its
+flick; `tall` = full height from 56 px. Opened by a finger (`pointer: coarse`), focus rests on the dialog itself, so no ring is drawn on its first button; with a keyboard it starts on the first control as before. A drag starts on the grab bar, the title row or a custom `header` (its
 wrapper is `display: contents`, so the header lays out as given), never on a control: buttons, links, fields,
 labels, sliders (the Dial), radios, tabs, switches and anything marked `data-no-drag`. The body's side padding is
 at least the safe-area insets (a landscape notch), its bottom clears the home indicator. Desktop: centred modal (`width`, default 460) on `--pop` (or `--modal`
@@ -489,16 +489,16 @@ redirects to `/?sheet=[id]`. `RoomPanel` is its content:
   17,0 °C » after a comfort period; dashed until the radiators confirm), then a muted sub-line when there is one (the
   live power with « Détails techniques », presence, radiators offline, mixed modes) and the PendingTag; × on the
   right. No ⋯ menu: its links close the details.
-- **Dial** (`Dial.svelte`, the one focal object, 280 px phone / 300 px desktop; on a phone capped by the height left
+- **Dial** (`Dial.svelte`, the one focal object, up to 340 px on a phone / 300 px desktop; on a phone capped by the width and the height left
   so the head, the dial, the sentence, the modes and the primary button stand above the fold): a 270° arc open at the
   bottom on a 10–26 °C scale, the s2 track, the target filled from the start in ink and a raised knob at it. The
   **target is the big figure** (« Consigne Confort » above it; « Consigne », « Chauffe temporaire »); the room's
-  reading is a small muted dot on the arc (never heat) and a sentence under the figure, « En chauffe · 20,8 °C dans
+  reading is a small dot just inside the arc (never heat, never on the fill) and a sentence under the figure, « En chauffe · 20,8 °C dans
   la pièce » (the reading a Fig). While the room heats a heat glow lives inside the dial (the aura, « Motion »);
   during a running boost the arc is heat; an absence is a still cool tint. A drag starts only near the knob (within
   30 px along the arc) and follows the finger, snapping on release; a tap elsewhere on the ring steps 0,5 °C towards
   it on release (never a jump), the bottom gap does nothing, a cancelled touch restores what was shown
-  (`touch-action: none` on the ring only). −/+ under the arc's ends step 0,5 °C on the release, hold to repeat. The
+  (`touch-action: none` on the ring only). −/+ sit side by side in the arc's open gap (raised discs, 44 to 56 px with the dial) and step 0,5 °C on the release, hold to repeat. On a tall phone the sheet's zones spread (a gap from the viewport height, 12 to 32 px), so the lower part is not left empty and unfolding the details moves nothing above them. The
   arc is a `role="slider"`: arrows 0,5 °C, PageUp/PageDown 1 °C, Home/End, `aria-valuetext` in words (« 20,5 °C,
   19,6 °C dans la pièce »). Arc and −/+ share one `SendDraft` (one send 1,5 s after the last touch, dashed until
   reported, flushed on close).

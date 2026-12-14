@@ -56,6 +56,8 @@
       returnTo = trigger ?? (document.activeElement as HTMLElement | null);
       drag = 0;
       dialog.showModal();
+      // A finger opened it: focus rests on the sheet itself, not as a ring on its first button (keys still start there).
+      if (window.matchMedia?.('(pointer: coarse)')?.matches) dialog.focus();
     } else if (!open && dialog.open) dialog.close?.();
   });
 
@@ -124,7 +126,7 @@
   const cancel = (e: PointerEvent) => release(e, true);
 </script>
 
-<dialog bind:this={dialog} class="ksheet v-{variant} tone-{tone} {cls}" class:tall class:dragging aria-labelledby="{uid}-title"
+<dialog bind:this={dialog} tabindex="-1" class="ksheet v-{variant} tone-{tone} {cls}" class:tall class:dragging aria-labelledby="{uid}-title"
   style:--w="{width}px" style:--drag="{drag}px" onclose={closed} oncancel={() => (drag = 0)}
   onclick={(e) => onBackdrop(e, dialog) && dialog?.close?.()}>
   <!-- Only the backdrop closes: a tap anywhere in the sheet (its padding too) lands on .body. -->
@@ -156,6 +158,9 @@
 </dialog>
 
 <style>
+  dialog:focus {
+    outline: none;
+  }
   dialog {
     width: min(var(--w), calc(100vw - 32px));
     max-width: none;

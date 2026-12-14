@@ -25,14 +25,14 @@
 
 <!-- The room sheet's dial (round 2, mockups-v2 screen 1): ONE focal object for the setpoint. A 270° arc open at the
      bottom: the track in s2, the target filled from the scale's start (ink; heat while the room heats), a white knob
-     at the target, the room's measured temperature a small muted dot on the same arc (never the heat colour, never a
+     at the target, the room's measured temperature a small dot just inside the arc (never the heat colour, never a
      second big number: the caller says it in words under the figure). The figure in the middle is the target (Nest,
      Home Assistant's default: the dial sets it, so it is the one that changes under the finger).
      The arc is a slider (role, ←/→/↑/↓ 0,5 °C, PageUp/PageDown 1 °C, Home/End, aria-valuetext in words). A finger
      drags the knob along the arc (`touch-action: none` on the ring only: the centre and the corners still scroll
      the sheet); a tap elsewhere on the ring steps 0,5 °C towards it on release (never a jump); the gap at the bottom does nothing;
      a cancelled touch puts back what was shown before. The knob follows the finger and snaps (60 ms) on release;
-     the figure says the snapped value. −/+ under the arc's ends step 0,5 °C on the release (a scroll starting on
+     the figure says the snapped value. −/+ in the arc's open gap step 0,5 °C on the release (a scroll starting on
      them changes nothing), hold to repeat. Both share one `SendDraft`: one send 1,5 s after the last touch,
      dashed until the radiator reports it, flushed when the sheet closes.
      Heat lives inside: a glow behind the figure breathes while the room heats (rings leaving it), still under
@@ -335,12 +335,12 @@
           <path class="value" d={ARC} pathLength="100" style:stroke-dashoffset={100 - fT * 100} />
         {/if}
         {#if measured != null}
-          <g class="rot meas" style:transform="rotate({fM * SWEEP_DEG}deg)"><circle cx="20.302" cy="79.698" r="2.1" /></g>
+          <g class="rot meas" style:transform="rotate({fM * SWEEP_DEG}deg)"><circle cx="25.251" cy="74.749" r="1.7" /></g>
         {/if}
         {#if shown != null && !word && readout == null}
           <g class="rot knob" style:transform="rotate({fT * SWEEP_DEG}deg)">
-            <circle class="halo" cx="20.302" cy="79.698" r="8" />
-            <circle class="cap" cx="20.302" cy="79.698" r="5.4" />
+            <circle class="halo" cx="20.302" cy="79.698" r="7" />
+            <circle class="cap" cx="20.302" cy="79.698" r="4.6" />
           </g>
         {/if}
       </svg>
@@ -381,8 +381,8 @@
     container-type: inline-size;
   }
   .steppers .face {
-    /* −/+ hang a little under the arc's ends. */
-    margin-bottom: 6px;
+    /* −/+ sit in the arc's open gap; the face ends just under them. */
+    margin-bottom: 0;
   }
   /* The ring is a disc (its corners are free for −/+ and scrolling); its centre is covered by .core, which is a
      sibling, so a finger there scrolls the sheet: `touch-action: none` is on the ring alone. */
@@ -414,7 +414,7 @@
   }
   path {
     fill: none;
-    stroke-width: 6.4;
+    stroke-width: 4.4;
     stroke-linecap: round;
   }
   .track {
@@ -451,11 +451,10 @@
       stroke-dashoffset var(--t-snap) linear,
       transform var(--t-snap) linear;
   }
-  /* The room's reading: a small muted dot on the arc, ringed by the ground so it reads on the fill too. */
+  /* The room's reading: a small dot just inside the arc, so it never sits on the fill or under the knob. */
   .meas circle {
-    fill: var(--mu);
-    stroke: var(--bg);
-    stroke-width: 1.1;
+    fill: var(--tx);
+    opacity: 0.7;
   }
   .knob .cap {
     fill: var(--tx);
@@ -488,8 +487,8 @@
   .core {
     position: absolute;
     z-index: 2;
-    /* The disc inside the ring, its content lifted a little: −/+ hang under the arc's open ends. */
-    inset: 13% 16% 21%;
+    /* The disc inside the ring, its content lifted a little: −/+ sit under it, in the arc's open gap. */
+    inset: 14% 15% 27%;
     display: grid;
     align-content: center;
     justify-items: center;
@@ -529,15 +528,19 @@
     line-height: 18px;
     text-wrap: balance;
   }
-  /* −/+ under the arc's ends: 56 px raised discs, the press acknowledged at once (the step comes on release). */
+  /* −/+ side by side in the arc's open gap: raised discs (44 to 56 px with the dial), the press acknowledged at
+     once (the step comes on release). */
+  .face {
+    --step: clamp(44px, 17cqi, 56px);
+  }
   .step {
     position: absolute;
     z-index: 3;
-    top: calc(88% - 28px);
+    top: calc(84% - var(--step) / 2);
     display: grid;
     place-items: center;
-    width: 56px;
-    height: 56px;
+    width: var(--step);
+    height: var(--step);
     padding: 0;
     border: 0;
     border-radius: 50%;
@@ -554,10 +557,10 @@
       transform var(--t-press) ease;
   }
   .dec {
-    left: calc(13% - 28px);
+    right: calc(50% + 5cqi);
   }
   .inc {
-    right: calc(13% - 28px);
+    left: calc(50% + 5cqi);
   }
   @media (hover: hover) {
     .step:hover:not([aria-disabled='true']) {
