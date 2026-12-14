@@ -52,7 +52,7 @@ test('Programme during Éco: the dial reads Confort, says when it applies, and o
   await expect(primary).toBeVisible({ timeout: 20_000 });
   // The big figure is Confort, labelled in words; the room's reading is a sentence under it.
   await expect(primary.locator('.top')).toHaveText('Consigne Confort');
-  await expect(primary.locator('.under')).toContainText(/\d+,\d\s°C dans la pièce/);
+  await expect(primary.locator('.under')).toContainText(/\d+,\d\s°C\s+dans la pièce/);
   await expect(sheet.getByText(/^Pris en compte à la prochaine plage Confort \((06:15|08:30)\)/)).toBeVisible();
   await expect(sheet.locator('.st')).toContainText('Programme · Éco jusqu’à');
   await expect(sheet.getByRole('group', { name: 'Consigne Éco' })).toHaveCount(0);

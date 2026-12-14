@@ -86,9 +86,12 @@ test('programme edit round-trips', async ({ page, isMobile }) => {
     // A phone edits a period in its sheet; it applies to every day holding the same times until they are unticked.
     await page.getByRole('button', { name: /^Confort ·/ }).nth(1).click();
     const sheet = page.getByRole('dialog', { name: 'Plage Confort' });
-    for (const box of await sheet.getByRole('checkbox', { checked: true }).all()) {
-      if ((await box.getAttribute('aria-disabled')) !== 'true') await box.dispatchEvent('click');
-    }
+    // The names first: the list of ticked boxes shrinks as each is unticked.
+    const ticked = await sheet.getByRole('checkbox', { checked: true }).evaluateAll((els) =>
+      els.filter((el) => el.getAttribute('aria-disabled') !== 'true').map((el) => el.getAttribute('aria-label') ?? ''),
+    );
+    for (const name of ticked) await sheet.getByRole('checkbox', { name, exact: true }).dispatchEvent('click');
+    await expect(sheet.getByRole('checkbox', { checked: true })).toHaveCount(1);
   }
   await page.getByRole('button', { name: 'Supprimer la plage 2 du Lundi' }).click();
   await expect(page.locator('.sendbar')).toContainText('1 jour modifié');

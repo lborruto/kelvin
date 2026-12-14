@@ -248,7 +248,7 @@ test.describe('Maison without layout shift', () => {
     await page.goto('/rooms/p-salon');
     await settled(page);
     const sheet = page.getByRole('dialog', { name: 'Salon' });
-    const figure = sheet.locator('.primary output');
+    const figure = sheet.locator('output.big');
     await expect(figure).toBeInViewport();
     await sheet.locator('.content').evaluate((el) => el.scrollTo(0, el.scrollHeight));
     await expect(sheet.getByRole('heading', { name: /^Radiateurs · / })).toBeInViewport();
