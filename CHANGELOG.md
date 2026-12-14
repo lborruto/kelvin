@@ -3,6 +3,12 @@
 What changes from one release to the next, in plain words. Versions follow
 [Semantic Versioning](https://semver.org/); the image for each one is tagged with its number.
 
+## 0.6.1
+
+- **A tidier room sheet.** − and + sit together under the dial instead of covering its ends, the
+  arc is thinner, and the room's own temperature is a small dot inside the ring. On a tall phone
+  the dial is larger and the sheet no longer leaves its lower half empty.
+
 ## 0.6.0
 
 - **Every screen reworked, on the phone and on the computer.** Clearer layouts, with motion and
