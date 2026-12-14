@@ -19,6 +19,7 @@
   import PageHeader from '#lib/components/PageHeader.svelte';
   import PeriodBar from '#lib/components/PeriodBar.svelte';
   import PeriodNav from '#lib/components/PeriodNav.svelte';
+  import { narrowTitle } from './title.js';
   import PowerPanel from '#lib/components/PowerPanel.svelte';
   import ProjectionPanel from '#lib/components/ProjectionPanel.svelte';
   import QualityPanel from '#lib/components/QualityPanel.svelte';
@@ -40,7 +41,8 @@
   import { desktop } from '#lib/media.svelte.js';
   import { bucketTemps } from '#lib/outdoorLine.js';
   import { outdoorLine } from '#lib/stores/outdoorLine.svelte.js';
-  import { reducedMotion } from '#lib/motion.js';
+  import type { TransitionConfig } from 'svelte/transition';
+  import { dur, reducedMotion, T } from '#lib/motion.js';
   import { ANCHORS, ENERGY_ANCHORS, ROUTES } from '#lib/paths.js';
   import { provenance, when } from '#lib/provenance.js';
   import { alerts } from '#lib/stores/alerts.svelte.js';
@@ -305,6 +307,9 @@
   }
   const step = (d: -1 | 1) => navigate(() => data.step(d), d);
   const toLatest = () => navigate(() => data.toLatest());
+  /** The return button names what it returns to: the view's period holding the last day with data (`toLatest`). */
+  const latestLabel = (v: View): string =>
+    v === 'day' ? m.periodNav.latest.day : v === 'week' ? m.periodNav.latest.week : v === 'month' ? m.periodNav.latest.month : m.periodNav.latest.year;
   const toFirst = () => navigate(() => data.toFirst());
   function drill(i: number) {
     const b = bars[i];
@@ -377,6 +382,75 @@
     }).map((a) => ({ label: a.label, icon: 'download', disabled: a.disabled, onselect: a.run }));
   });
   let canExport = $derived(ready && exportItems.length > 0);
+
+  // ---- Motion (DESIGN « Motion »). Every duration goes through `dur()` / `reducedMotion()`: nothing moves under reduced
+  // motion. Opacity and transform only; nothing here changes a box. ----
+  const EASE_OUT = 'cubic-bezier(0.16, 1, 0.3, 1)';
+  /** The skeleton hands over to the report: it steps out of the flow where it stood (so the board takes its place at
+   *  once, no shift) and fades out over the board fading in. */
+  function handOff(node: HTMLElement): TransitionConfig {
+    // Where it stood before the report's frame (the context row above may have grown in it): it fades out in place,
+    // so it never counts as a shift.
+    const { offsetTop, offsetLeft, offsetWidth } = skelBox ?? node;
+    Object.assign(node.style, { position: 'absolute', top: `${offsetTop}px`, left: `${offsetLeft}px`, width: `${offsetWidth}px`, margin: '0', pointerEvents: 'none' });
+    return { duration: dur(T.exit), css: (t) => `opacity: ${t}` };
+  }
+  let skelEl = $state<HTMLElement>();
+  let skelBox: { offsetTop: number; offsetLeft: number; offsetWidth: number } | null = null;
+  $effect.pre(() => {
+    if (!ready || !skelEl) return;
+    const { offsetTop, offsetLeft, offsetWidth } = skelEl;
+    skelBox = { offsetTop, offsetLeft, offsetWidth };
+  });
+  function fadeIn(_n: Element): TransitionConfig {
+    return { duration: dur(T.exit), css: (t) => `opacity: ${t}` };
+  }
+  /** The board on screen (`.panels`) and its container: another view cross-fades the board, the Résumé excepted (it
+   *  stays, so its figure rolls with Tick as it does on ‹ ›). */
+  let panelsEl = $state<HTMLElement>();
+  let cqEl = $state<HTMLElement>();
+  let drawnView: View | null = null;
+  let entering = false;
+  $effect.pre(() => {
+    const v = loaded?.view ?? null;
+    if (v === drawnView) return;
+    const before = drawnView;
+    drawnView = v;
+    if (!before || !v || !panelsEl || !cqEl || reducedMotion()) return;
+    untrack(() => leaveBoard(panelsEl!, cqEl!));
+    entering = true;
+  });
+  $effect(() => {
+    void loaded?.view;
+    if (!entering || !panelsEl) return;
+    entering = false;
+    // The new view's widgets rise 6 px and fade in; the Résumé, never redrawn, only comes back from its dim.
+    for (const el of panelsEl.children) {
+      if (!(el instanceof HTMLElement) || el.classList.contains('hero')) continue;
+      el.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: T.enter, easing: EASE_OUT });
+    }
+  });
+  /** The previous view's board leaves as a still copy laid over the new one (out of the flow: nothing below moves),
+   *  fading out from its dim over 150 ms. The copy is inert and hidden from assistive technology; the Résumé's place
+   *  in it is kept empty at its size (the live Résumé shows through). */
+  function leaveBoard(panels: HTMLElement, host: HTMLElement) {
+    host.querySelector(':scope > .board-ghost')?.remove();
+    const ghost = panels.cloneNode(true) as HTMLElement;
+    ghost.classList.add('board-ghost');
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.inert = true;
+    const liveParts = panels.querySelectorAll<HTMLElement>('.hero .answer, .hero .keys');
+    ghost.querySelectorAll<HTMLElement>('.hero .answer, .hero .keys').forEach((el, i) => {
+      el.style.height = `${liveParts[i]?.offsetHeight ?? 0}px`;
+      el.replaceChildren();
+    });
+    ghost.querySelectorAll<HTMLElement>('.hero').forEach((el) => (el.style.visibility = 'hidden'));
+    ghost.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
+    Object.assign(ghost.style, { position: 'absolute', top: `${panels.offsetTop}px`, left: `${panels.offsetLeft}px`, width: `${panels.offsetWidth}px`, margin: '0', pointerEvents: 'none' });
+    host.append(ghost);
+    const a = ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T.exit, easing: 'linear', fill: 'forwards' });
+    a.onfinish = a.oncancel = () => ghost.remove();
+  }
 </script>
 
 <svelte:head><title>{m.page.title(m.nav.energy)}</title></svelte:head>
@@ -392,9 +466,12 @@
     {#if data.period}
       <PeriodNav
         title={periodTitle(data.view, data.period)}
+        short={narrowTitle(data.view, data.period)}
         canPrev={data.canPrev}
         canNext={data.canNext}
         latest={data.latest}
+        latestLabel={latestLabel(data.view)}
+        dir={navDir}
         onstep={step}
         onlatest={toLatest} />
     {:else}
@@ -411,6 +488,10 @@
 
 <!-- Context row: the Linky source line, the Tempo chips (Tempo only) and the EcoWatt chip. -->
 <div class="context">
+  {#if !ready && !data.error}
+    <!-- The source lines' places while the report is on its way (Linky, Météo), so the board does not drop when they arrive. -->
+    <span class="skeleton sk-pill src-sk" aria-hidden="true"></span><span class="skeleton sk-pill src-sk short" aria-hidden="true"></span>
+  {/if}
   {#if ready && linkyLine}
     <SourceLine source="Linky" text={linkyLine.text} state={linkyLine.state} title={m.energyUi.linkyTitle} rows={linkyLine.rows} provenance={linkyLine.prov} />
   {/if}
@@ -421,7 +502,7 @@
   {#if ready}<GridChips />{/if}
 </div>
 {#if data.period}
-  <PeriodBar title={periodTitle(data.view, data.period)} view={m.energy.views[data.view]} canPrev={data.canPrev} canNext={data.canNext} onstep={step} anchor={navEl} />
+  <PeriodBar title={narrowTitle(data.view, data.period)} view={m.energy.views[data.view]} canPrev={data.canPrev} canNext={data.canNext} onstep={step} anchor={navEl} />
 {/if}
 
 {#if data.error}<p class="error" role="alert">{data.failed ? m.energyPage.failedPeriod(periodTitle(data.failed.view, data.failed.period), data.error()) : data.error()} <button type="button" class="btn btn-sm" onclick={() => navigate(() => data.retry())}>{m.energyPage.retry}</button></p>{/if}
@@ -504,17 +585,16 @@
   {/if}
 {/snippet}
 
-{#if !ready}
-  {#if !data.error}
-    <!-- First load: the board in its final shape (bars and Résumé, then a row of three, then a long panel). -->
-    <div class="cq"><div class="panels sk-board" aria-hidden="true">
+{#if !ready && !data.error}
+    <!-- First load: the board in its final shape (bars and Résumé, then a row of three, then a long panel). It hands
+         over to the report by a 150 ms cross-fade, out of the flow (nothing moves). -->
+    <div class="cq" out:handOff bind:this={skelEl}><div class="panels sk-board" aria-hidden="true">
       <div class="skeleton panel-sk span2" style:height="330px"></div>
-      <div class="skeleton panel-sk hero-sk"></div>
+      <div class="panel-sk hero-sk"><div class="skeleton sk-line fig-sk"></div><div class="skeleton sk-line line-sk"></div><div class="skeleton sk-line line-sk short"></div><div class="skeleton sk-line bar-sk"></div><div class="skeleton sk-line line-sk shorter"></div><div class="skeleton sk-line line-sk"></div></div>
       {#each [236, 236, 236] as h, i (i)}<div class="skeleton panel-sk" class:half={i < 2} style:height="{h}px"></div>{/each}
     </div></div>
-  {/if}
-{:else if loaded && main && chart}
-<div class="cq" bind:clientWidth={boardW}>
+{:else if ready && loaded && main && chart}
+<div class="cq" bind:clientWidth={boardW} bind:this={cqEl} in:fadeIn>
 {#if linky?.state === 'off'}
   <!-- No Linky: an invitation, then the radiators alone (spec §4 « Sans Linky »). -->
   <section class="invite" aria-labelledby="invite-title">
@@ -527,10 +607,11 @@
   </section>
 {/if}
 <!-- Another view has other widgets: the board is drawn anew for it, so the view's report replaces the previous view's
-     content instead of moving it (no layout shift when a slow report lands). Within a view the same widgets stay,
-     dimmed while a new period loads. -->
-{#key loaded.view}
-<div class="panels" class:dayish class:year={loaded.view === 'year'} class:busy aria-busy={data.loading}>
+     content instead of moving it (no layout shift when a slow report lands); the previous board cross-fades out over
+     it (`leaveBoard`). The Résumé is never redrawn, so its figure rolls. Within a view the same widgets stay, dimmed
+     while a new period loads. -->
+<div class="panels" class:dayish class:year={loaded.view === 'year'} class:busy aria-busy={data.loading} bind:this={panelsEl}>
+  {#key loaded.view}
   {#if !dayish}{@render barsPanel()}{/if}
 
   {#if dayish && main.linky && data.dayIso}
@@ -552,9 +633,12 @@
       outdoorOn={weatherOn}
       bind:index={scrub} />
   {/if}
+  {/key}
 
   <EnergyHero report={main} view={loaded.view} last={data.last} latest={data.latest} linkyState={linky?.state ?? null}
     syncAt={linky?.last_ok_at != null ? linky.last_ok_at * 1000 : null} first={data.first} ongofirst={toFirst} onreveal={reveal} />
+
+  {#key loaded.view}
 
   {#if dayish}{@render barsPanel()}{/if}
 
@@ -641,7 +725,9 @@
   {#if main.linky}
     <QualityPanel buckets={periodBars} group={chart.group} quality={main.period.quality} class="wide" />
   {/if}
+  {/key}
 </div>
+{#key loaded.view}
 {#if loaded.view === 'month' && main.linky && data.dayIso}
   <!-- Mois: the full Courbe (scrubber, readout, notes) in a sheet over the board, opened by « par demi-heure › » or a day bar. -->
   <Sheet open={curveOpen} title={m.curvePanel.heading(fmtDateLong(data.dayIso))} hideTitle tone="modal" width={920} trigger={curveTrigger}
@@ -841,7 +927,14 @@
      Tableau grid: two flexible columns and the 330 px Résumé column. */
   .cq {
     container: board / inline-size;
+    position: relative;
     margin-top: 16px;
+  }
+  /* The previous view's board while it fades out: a still copy (its marks do not arrive again). */
+  .cq > :global(.board-ghost),
+  .cq > :global(.board-ghost *) {
+    animation: none !important;
+    transition: none !important;
   }
   .panels {
     display: grid;
@@ -958,8 +1051,46 @@
   .panel-sk {
     border-radius: var(--r-widget);
   }
+  /* The Résumé's skeleton is the real one's shape: the figure, the range line, the split bar, the comparison. */
   .hero-sk {
-    height: 330px;
+    display: grid;
+    align-content: start;
+    gap: 12px;
+    padding: 16px 18px;
+    background: var(--s1);
+  }
+  /* As tall as the real Résumé on a phone (282 px with the outdoor line); beside the bars it takes the row's height. */
+  @container board (max-width: 639px) {
+    .hero-sk {
+      min-height: 280px;
+    }
+  }
+  .fig-sk {
+    width: 9.5rem;
+    height: 40px;
+    margin-bottom: 4px;
+  }
+  .line-sk {
+    width: 72%;
+    height: 14px;
+  }
+  .line-sk.short {
+    width: 60%;
+  }
+  .line-sk.shorter {
+    width: 42%;
+  }
+  .bar-sk {
+    height: 8px;
+    margin-block: 6px;
+  }
+  .src-sk {
+    width: 186px;
+    max-width: 100%;
+    height: 18px;
+  }
+  .src-sk.short {
+    width: 128px;
   }
   @container (min-width: 900px) {
     .panels {

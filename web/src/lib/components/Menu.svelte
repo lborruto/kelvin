@@ -75,10 +75,17 @@
     pos = { left, top };
   }
 
-  async function show() {
+  /** `byKey`: opened from the keyboard (arrows, or Enter/Space on the trigger: a click with no pointer). */
+  async function show(byKey = false) {
     open = true;
     await tick();
     if (mode === 'popover') place();
+    // A finger opened it (DESIGN « Sheet »): focus rests on the menu itself, so its first item is not drawn as
+    // pressed; arrows still start from there. The keyboard starts on the first item.
+    if (!byKey && window.matchMedia?.('(pointer: coarse)')?.matches) {
+      if (mode === 'popover') list?.focus();
+      return;
+    }
     buttons()[0]?.focus();
   }
   function hide(refocus = true) {
@@ -133,14 +140,14 @@
   function ontrigger(e: KeyboardEvent) {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
-      void show();
+      void show(true);
     }
   }
 </script>
 
 {#snippet menu()}
   <!-- svelte-ignore a11y_interactive_supports_focus -->
-  <div bind:this={list} class="items" role="menu" aria-labelledby="{uid}-trigger" {onkeydown}>
+  <div bind:this={list} class="items" role="menu" tabindex="-1" aria-labelledby="{uid}-trigger" {onkeydown}>
     {#each items as item, i (i)}
       {#if item === 'separator'}
         <div class="sep" role="separator"></div>
@@ -166,7 +173,7 @@
   aria-haspopup="menu"
   aria-expanded={open}
   aria-controls={open ? `${uid}-menu` : undefined}
-  onclick={() => (open ? hide(false) : show())}
+  onclick={(e) => (open ? hide(false) : show(e.detail === 0))}
   onkeydown={ontrigger}>
   {#if icon}<Icon name={icon} size={18} />{/if}{#if text}{text}{/if}
 </button>
@@ -202,6 +209,10 @@
   }
   .items {
     display: grid;
+  }
+  /* Focus rests here only when a finger opened the menu: no ring (an item takes it with the first arrow). */
+  .items:focus {
+    outline: none;
   }
   .item {
     display: flex;

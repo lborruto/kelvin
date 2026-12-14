@@ -120,13 +120,13 @@ test.describe('Énergie', () => {
     await expect(page.locator('#period-label')).toHaveText(/^\d{4}$/);
   });
 
-  test('the navigator: views, ‹ and ›, the arrow keys and « Dernier jour »', async ({ page }) => {
+  test('the navigator: views, ‹ and ›, the arrow keys and the return button', async ({ page }) => {
     await page.goto('/energy');
     await settled(page);
     const label = page.locator('#period-label');
     await expect(label).toHaveText(/^\p{Lu}\p{Ll}+ \d{4}$/u);
     const month = (await label.textContent())!;
-    const latest = page.getByRole('button', { name: 'Dernier jour' });
+    const latest = page.getByRole('button', { name: 'Dernier mois' }); // the return button names the view
     await page.getByRole('button', { name: 'Période précédente' }).click();
     await expect(label).not.toHaveText(month);
     await expect(latest).toBeVisible();
@@ -143,13 +143,14 @@ test.describe('Énergie', () => {
     await expect(next).toHaveAttribute('aria-disabled', 'true');
     await expect(next).not.toHaveAttribute('disabled'); // aria-disabled, never disabled
     await page.getByRole('radio', { name: 'Semaine' }).click();
-    await expect(label).toHaveText(/^Semaine \d{1,2} · /);
+    // A phone shows the short label (« Sem. 49 · 30/11–6/12 »); the heading keeps the long one as its name.
+    await expect(label).toHaveAccessibleName(/^Semaine \d{1,2} · /);
     await page.getByRole('radio', { name: 'Jour', exact: true }).click();
-    await expect(label).toHaveText(/^\p{Lu}\p{Ll}+ \d{1,2} \p{Ll}+ \d{4}$/u); // « Mardi 14 octobre 2026 »
+    await expect(label).toHaveAccessibleName(/^\p{Lu}\p{Ll}+ \d{1,2} \p{Ll}+ \d{4}$/u); // « Mardi 14 octobre 2026 »
     await expect(page.getByRole('heading', { name: 'Puissance' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Température et chauffe' })).toBeVisible();
     // Every period change is said once in the live region.
-    await expect(page.locator('div.visually-hidden[role="status"][aria-live="polite"]')).toContainText(await label.textContent() as string);
+    await expect(page.locator('div.visually-hidden[role="status"][aria-live="polite"]')).toContainText(((await label.getAttribute('aria-label')) ?? (await label.textContent())) as string);
   });
 
   test('the inspector by keyboard: arrows select and name the bar, Esc clears, Enter opens the Courbe', async ({ page }) => {
@@ -160,7 +161,7 @@ test.describe('Énergie', () => {
     const n = await keys.count();
     expect(n, 'a month of day bars').toBeGreaterThanOrEqual(28);
     // The roving tab stop is the last bar.
-    await page.locator('#period-label').click();
+    await page.locator('#period-label').click({ position: { x: 4, y: 4 } }); // its corner: a phone's return pill sits under the label
     await expect(keys.nth(n - 1)).toHaveAttribute('tabindex', '0');
     await keys.nth(n - 1).focus();
     await page.keyboard.press('ArrowLeft');
@@ -334,7 +335,7 @@ test.describe('Énergie', () => {
     await settled(page);
     await previousMonth(page);
     const keys = houseBars(page).getByRole('button');
-    await page.locator('#period-label').click();
+    await page.locator('#period-label').click({ position: { x: 4, y: 4 } }); // its corner: a phone's return pill sits under the label
     await keys.last().focus();
     await page.keyboard.press('Home');
     await page.keyboard.press('ArrowRight');
@@ -556,7 +557,7 @@ test.describe('Énergie: the outdoor temperature line', () => {
     await expect(bars.locator('svg[role="img"]').first()).toHaveAttribute('aria-label', /Température extérieure de −?\d+,\d\s°C à −?\d+,\d\s°C/);
     // The inspector (card or sheet) and the hidden table read « Dehors moy. » for the day.
     const keys = houseBars(page).getByRole('button');
-    await page.locator('#period-label').click();
+    await page.locator('#period-label').click({ position: { x: 4, y: 4 } }); // its corner: a phone's return pill sits under the label
     await keys.nth(4).focus();
     await page.keyboard.press('ArrowRight');
     const inspector = page.locator('.inspector').filter({ visible: true }).last();

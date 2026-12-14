@@ -77,7 +77,7 @@
           <div class="li"><dt>{m.linky.token}</dt><dd>{status.token_set ? m.linky.tokenPlaceholder : m.linky.tokenNone}</dd></div>
           <div class="li">
             <dt>{m.linky.callsTitle}</dt>
-            <dd>
+            <dd class="figure">
               <Fig value={m.linky.calls(status.calls_today, status.budget)} title={m.linky.callsTitle}
                 rows={[
                   { label: m.linky.callsToday, value: String(status.calls_today) },
@@ -153,9 +153,12 @@
     align-items: center;
     gap: 12px;
     margin: 0;
-    font-weight: 600;
     min-width: 0;
     text-align: right;
+  }
+  /* Facts in regular ink; only the figure that matters (the day's calls against the budget) keeps 600. */
+  .figure {
+    font-weight: 600;
   }
   .pdl {
     font-size: 13px;

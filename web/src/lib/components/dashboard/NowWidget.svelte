@@ -12,9 +12,8 @@
   import { m } from '#lib/i18n/index.js';
   import { roomName } from '#lib/setup.js';
   import { house } from '#lib/stores/house.svelte.js';
-  import { dur, rise, T } from '#lib/motion.js';
-  import { fade } from 'svelte/transition';
   import Icon from '../Icon.svelte';
+  import { collapse } from './collapse.js';
 
   interface Props {
     overrides: Override[];
@@ -34,7 +33,8 @@
 
 <ul class="w">
   {#each overrides as o (o.id)}
-    <li class={o.kind} in:rise|global out:fade|global={{ duration: dur(T.exit) }}>
+    <!-- A card opens its row as it arrives and fades before closing it (`collapse`): the rooms below follow. -->
+    <li class="nslot" in:collapse={{ gap: 10 }} out:collapse={{ gap: 10 }}><div class="card {o.kind}">
       <span class="pm {o.kind}" aria-hidden="true"><Icon name={o.kind === 'away' ? 'away' : 'flame'} size={18} /></span>
       <div class="tx">
         {#if o.kind === 'away'}
@@ -49,20 +49,30 @@
       </div>
       <button type="button" class="btn btn-sm" aria-label={o.kind === 'away' ? m.maison.awayEndLabel : m.maison.boostStopLabel(roomsOf(o.radiator_ids))}
         aria-disabled={paused(o)} onclick={() => !paused(o) && run(() => api.cancelOverride(o.id))}>{o.kind === 'away' ? m.maison.awayEnd : m.maison.boostStop}</button>
-    </li>
+    </div></li>
   {/each}
 </ul>
 
 <style>
   .w {
     display: grid;
-    gap: 10px;
     margin: 0;
     padding: 0;
     list-style: none;
   }
+  /* One slot per card, 10 px apart as its own margin (`collapse` gives it back as the card closes). */
+  /* One column that may shrink: a nowrap child (the alerts' peek) never widens the page. */
+  .nslot {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 1fr;
+  }
+  .nslot:has(+ .nslot) {
+    margin-bottom: 10px;
+  }
   /* A narrow phone: the words keep a readable measure and the button takes the next line, at its end. */
-  li {
+  .card {
+    min-height: 0;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -71,7 +81,7 @@
     border-radius: var(--r-widget);
     background: var(--s1);
   }
-  li.away {
+  .card.away {
     background: color-mix(in srgb, var(--cool) 9%, var(--s1));
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cool) 32%, transparent);
   }
@@ -94,7 +104,7 @@
     flex: 1 1 170px;
     min-width: 0;
   }
-  li > .btn {
+  .card > .btn {
     flex: none;
     margin-left: auto;
   }

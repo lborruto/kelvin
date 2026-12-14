@@ -130,7 +130,8 @@
     <input
       bind:this={input}
       id={inputId}
-      type="text"
+      type="search"
+      enterkeyhint="search"
       role="combobox"
       aria-autocomplete="list"
       aria-expanded={open}
@@ -139,6 +140,8 @@
       aria-describedby={error ? errId : undefined}
       aria-invalid={error ? 'true' : undefined}
       autocomplete="off"
+      autocorrect="off"
+      autocapitalize="off"
       spellcheck="false"
       placeholder={m.weather.searchHint}
       value={text}
@@ -179,6 +182,16 @@
   }
   input {
     width: var(--w-text);
+    /* type=search for the phone keyboard's « Rechercher » key only: the field keeps the global look (no WebKit
+       search styling, no native ×: Esc already clears). */
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  input::-webkit-search-cancel-button,
+  input::-webkit-search-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+    display: none;
   }
   ul {
     position: absolute;

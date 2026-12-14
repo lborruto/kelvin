@@ -102,6 +102,8 @@
   --page-pad-x: 32px;
   --gap-w: 10px;
   --side-w: 220px;
+  /* The sidebar as a rail, 1024–1279 px. */
+  --rail-w: 88px;
   --tabbar-h: 64px;
 
   /* Type (Geist, tabular figures everywhere) */
@@ -136,6 +138,10 @@
   --t-data: 360ms;
   --t-focal: 520ms;
   --t-snap: 60ms;
+  /* A refused sign-in: the form shakes once (translateX 0 / −6 / 6 / −3 / 0). */
+  --t-shake: 300ms;
+  /* A press tint on a touch screen waits this long, so a scroll that starts on a row never flashes it. */
+  --t-touch-delay: 60ms;
 
   /* Depth: what is raised and touchable (a sliding thumb, a knob, a toast) carries one offset shadow and a lit face. */
   --shadow-raised: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 1px 1px rgba(0, 0, 0, 0.4), 0 4px 10px -3px rgba(0, 0, 0, 0.65);
@@ -259,6 +265,11 @@ input[aria-invalid='true'],
 select[aria-invalid='true'] {
   border-color: var(--bad);
   box-shadow: 0 0 0 0.5px var(--bad);
+}
+/* A focused invalid field: one red ring, never a white ring around the red edge. */
+input[aria-invalid='true']:focus-visible,
+select[aria-invalid='true']:focus-visible {
+  outline-color: var(--bad);
 }
 input[type='time'],
 .w-time {
@@ -729,11 +740,15 @@ h1[tabindex='-1']:focus {
   }
 }
 
-/* Page changes: the chrome stays still, the page fades out quickly and settles in. */
-::view-transition-old(root) {
+/* Page changes: the chrome stays still, the page fades out quickly and settles in. A named element found on one
+   side only (a Réglages card title other than the one opened, which morphs into the sub-page's h1) is part of the
+   page: it leaves or arrives with it, never on its own. */
+::view-transition-old(root),
+::view-transition-old(*):only-child {
   animation: var(--t-exit) var(--ease-in) both kv-vt-out;
 }
-::view-transition-new(root) {
+::view-transition-new(root),
+::view-transition-new(*):only-child {
   animation: var(--t-enter) var(--ease-out) both kv-vt-in;
 }
 ::view-transition-group(*) {
@@ -751,6 +766,63 @@ h1[tabindex='-1']:focus {
     transform: translateY(6px);
   }
 }
+/* The kind of page change, set on <html data-nav> by the root layout for the length of the transition.
+   Between the tab-bar / sidebar roots (« tab »): a short cross-fade, nothing travels (a native tab switch). */
+html[data-nav='tab']::view-transition-old(root),
+html[data-nav='tab']::view-transition-old(*):only-child {
+  animation: var(--t-press) ease both kv-vt-out;
+}
+html[data-nav='tab']::view-transition-new(root),
+html[data-nav='tab']::view-transition-new(*):only-child {
+  animation: var(--t-press) ease both kv-fade-in;
+}
+html[data-nav='tab']::view-transition-group(*) {
+  animation-duration: var(--t-press);
+}
+/* Phone: a page one level deeper (Réglages → Tarif) is pushed in from the right, the overview slips a little
+   to the left; Back is the mirror. Desktop keeps the fade and rise above. */
+@media (max-width: 1023px) {
+  html[data-nav='push']::view-transition-old(root),
+  html[data-nav='push']::view-transition-old(*):only-child {
+    animation: var(--t-exit) var(--ease-out) both kv-vt-push-out;
+  }
+  html[data-nav='push']::view-transition-new(root),
+  html[data-nav='push']::view-transition-new(*):only-child {
+    animation: var(--t-enter) var(--ease-out) both kv-vt-push-in;
+  }
+  html[data-nav='pop']::view-transition-old(root),
+  html[data-nav='pop']::view-transition-old(*):only-child {
+    animation: var(--t-exit) var(--ease-out) both kv-vt-pop-out;
+  }
+  html[data-nav='pop']::view-transition-new(root),
+  html[data-nav='pop']::view-transition-new(*):only-child {
+    animation: var(--t-enter) var(--ease-out) both kv-vt-pop-in;
+  }
+}
+@keyframes kv-vt-push-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+@keyframes kv-vt-push-out {
+  to {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+}
+@keyframes kv-vt-pop-in {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+}
+@keyframes kv-vt-pop-out {
+  to {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
 
 /* Phone: focus and anchors never land under the fixed tab bar (or the Programme send bar). */
 @media (max-width: 1023px) {
@@ -764,8 +836,13 @@ h1[tabindex='-1']:focus {
     scroll-padding-bottom: calc(var(--tabbar-h) + 84px + env(safe-area-inset-bottom));
   }
 }
+/* Focus and anchors land clear of what sticks at the top: the Banner (--banner-h, set by Banner.svelte) and a
+   Réglages sub-page's 44 px bar (SettingsHeader). */
 html:has(.banner-on) {
-  scroll-padding-top: 56px;
+  scroll-padding-top: calc(var(--banner-h, 44px) + 12px);
+}
+html:has(.sh.sub) {
+  scroll-padding-top: calc(var(--banner-h, 0px) + 44px + 12px);
 }
 
 /* Reduced motion: no travel, no scaling, no looping; state changes stay visible as opacity or colour. */
@@ -777,9 +854,16 @@ html:has(.banner-on) {
   .btn:not(:disabled, [aria-disabled='true']):active {
     transform: none;
   }
-  /* Arrivals keep their fade and lose their travel. */
-  ::view-transition-new(root) {
+  /* Arrivals keep their fade and lose their travel (a push or pop included). */
+  ::view-transition-new(root),
+  ::view-transition-new(*):only-child,
+  html[data-nav]::view-transition-new(root),
+  html[data-nav]::view-transition-new(*):only-child {
     animation-name: kv-fade-in;
+  }
+  html[data-nav]::view-transition-old(root),
+  html[data-nav]::view-transition-old(*):only-child {
+    animation-name: kv-vt-out;
   }
 }
 

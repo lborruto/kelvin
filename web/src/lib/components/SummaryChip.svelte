@@ -82,7 +82,16 @@
   a.cat,
   button.cat {
     cursor: pointer;
-    transition: background-color var(--t-state) ease;
+    touch-action: manipulation;
+    transition:
+      background-color var(--t-state) ease,
+      transform var(--t-state) var(--ease-out);
+  }
+  /* A press answers at once: the pill gives a little (--t-press in, --t-state out); still under reduced motion. */
+  a.cat:active,
+  button.cat:active {
+    transform: scale(0.97);
+    transition-duration: var(--t-press);
   }
   @media (hover: hover) {
     a.cat:hover,
@@ -107,7 +116,21 @@
     text-decoration: none;
     white-space: nowrap;
     cursor: pointer;
-    transition: background-color var(--t-state) ease;
+    touch-action: manipulation;
+    transition:
+      background-color var(--t-state) ease,
+      transform var(--t-state) var(--ease-out);
+  }
+  :global(button.fig.cat:active) {
+    transform: scale(0.97);
+    transition-duration: var(--t-press);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    a.cat:active,
+    button.cat:active,
+    :global(button.fig.cat:active) {
+      transform: none;
+    }
   }
   @media (hover: hover) {
     :global(button.fig.cat:hover) {

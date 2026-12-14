@@ -385,7 +385,8 @@ describe('Maison on desktop', () => {
     await settle();
     expect(screen.getAllByRole('button', { name: 'Tout éteindre' }).length).toBeGreaterThan(0);
     const heads = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
-    // Round 2: one « Pièces » head over the columns (each widget names its room), level with « Hors ligne ».
+    // One « Pièces » head over the columns (each widget names its room); the offline rows under them keep a
+    // visually hidden « Hors ligne » heading.
     expect(heads).toEqual(['Pièces', 'Hors ligne · 1', 'Programme d’aujourd’hui', 'Énergie et réseau']);
     const salon = screen.getByRole('region', { name: 'Salon' });
     expect(within(salon).getByRole('link', { name: /^Chauffe temporaire · Lancer… · Salon$/ })).toHaveAttribute('href', '/?sheet=salon&boost=1');

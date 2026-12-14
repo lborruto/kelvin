@@ -163,6 +163,9 @@ describe('scale', () => {
       ['280ms', '200ms', '180ms', '60ms', 'cubic-bezier(0.2, 0.8, 0.2, 1)']
     );
   });
+  it('press, shake and rail tokens (DESIGN « Motion », « Shell »)', () => {
+    expect([t['--t-press'], t['--t-shake'], t['--t-touch-delay'], t['--side-w'], t['--rail-w']]).toEqual(['100ms', '300ms', '60ms', '220px', '88px']);
+  });
   it('fields, buttons and the hit utility use the scale', () => {
     const rule = (sel: string) => {
       const i = css.indexOf(`\n${sel} {`);

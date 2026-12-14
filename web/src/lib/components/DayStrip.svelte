@@ -1,4 +1,4 @@
-<!-- The week as a strip of seven days (Programme on a phone): each day a letter over a tiny picture of its day
+<!-- The week as a strip of seven days (Programme on a phone): each day a letter and its date this week over a tiny picture of its day
      (comfort periods as heat on the --in well, a locked day hatched, an unsent day's well dashed), today dotted.
      The selected day sits on one raised mark that slides to the day picked (`thumb`). Each day is a button named
      as a sentence (its periods, comfort total, today, edited, lock), `aria-pressed`, one tab stop: arrows, Home
@@ -8,6 +8,7 @@
   import { m } from '#lib/i18n/index.js';
   import { thumb } from '#lib/motion.js';
   import type { Week } from '#lib/program.js';
+  import { parisParts } from '#lib/time.js';
   import { dayButtonName, type DayFacts } from './dayName.js';
 
   interface Props {
@@ -18,9 +19,18 @@
     locks?: Partial<Record<Day, DayLock>>;
     /** A send is on its way: the pictures are dashed (the pending signature). */
     pending?: boolean;
+    /** The clock (epoch ms): each day shows its date in the current week (« L 14 »). Without it, letters only. */
+    now?: number | null;
     onselect: (day: Day) => void;
   }
-  let { week, today, selected, changed = [], locks = {}, pending = false, onselect }: Props = $props();
+  let { week, today, selected, changed = [], locks = {}, pending = false, now = null, onselect }: Props = $props();
+  /** The day of the month of each weekday in this Paris week (Monday first). */
+  let dates = $derived.by((): number[] | null => {
+    if (now == null) return null;
+    const p = parisParts(now);
+    const offset = DAYS.indexOf(p.weekday);
+    return DAYS.map((_, i) => new Date(Date.UTC(p.year, p.month - 1, p.day + i - offset)).getUTCDate());
+  });
   let heads = $state<HTMLButtonElement[]>([]);
   let facts = $derived<DayFacts>({ week, today, changed, locks });
   const shown = (d: Day) => `${m.daysLetter[d]}${changed.includes(d) ? ` ${m.program.edited}` : ''}`;
@@ -46,7 +56,7 @@
     <li class="day" class:sel={selected === d} class:is-today={d === today} data-day={d}>
       <button bind:this={heads[i]} type="button" aria-pressed={selected === d} aria-label={dayButtonName(d, shown(d), facts)}
         tabindex={d === selected ? 0 : -1} onclick={() => onselect(d)} onkeydown={(e) => key(e, i)}>
-        <span class="l" aria-hidden="true">{m.daysLetter[d]}</span>
+        <span class="l" aria-hidden="true">{m.daysLetter[d]}{#if dates}<span class="n num" data-n={dates[i]}></span>{/if}</span>
         <span class="mini" class:locked={!!lock} class:ed={changed.includes(d)} aria-hidden="true">
           {#if lock !== 'unrecognised'}
             {#each week[d] as s, j (j)}<span class="blk" style:left={pct(s.start)} style:width={pct(s.end - s.start)}></span>{/each}
@@ -63,8 +73,9 @@
     position: relative;
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
-    margin: 0 calc(-1 * var(--gutter, 16px));
-    padding: 0 2px;
+    /* Below 360 px the strip takes half the gutter: the selected mark never reaches the screen's edge. */
+    margin: 0 calc(-0.5 * var(--gutter, 16px));
+    padding: 0;
     list-style: none;
   }
   @media (min-width: 360px) {
@@ -106,9 +117,9 @@
     display: grid;
     justify-items: center;
     align-content: center;
-    gap: 6px;
+    gap: 7px;
     width: 100%;
-    min-height: 56px;
+    min-height: 60px;
     padding: 6px 0;
     border: 0;
     border-radius: 14px;
@@ -125,9 +136,22 @@
     transform: scale(0.94);
   }
   .l {
+    display: flex;
+    align-items: baseline;
+    gap: 3px;
     font-size: 15px;
     font-weight: 600;
     line-height: 1;
+    white-space: nowrap;
+  }
+  .n {
+    font-size: 13px;
+    font-weight: 500;
+  }
+  /* The date is drawn, not text: the button's name is the whole day (« … (Mardi, …) »), and a visible « M 15 » that the
+     name does not hold would fail WCAG 2.5.3 (label in name). */
+  .n::after {
+    content: attr(data-n);
   }
   .sel button {
     color: var(--tx);
@@ -139,8 +163,8 @@
   /* The day in small: the well, its comfort periods in heat. */
   .mini {
     position: relative;
-    width: min(28px, 70%);
-    height: 6px;
+    width: min(30px, 72%);
+    height: 8px;
     border-radius: 3px;
     background: var(--in);
     box-shadow: inset 0 0 0 1px var(--field);
@@ -168,8 +192,8 @@
     background: var(--mu);
   }
   .dot {
-    width: 4px;
-    height: 4px;
+    width: 5px;
+    height: 5px;
     border-radius: 50%;
   }
   .is-today .dot {

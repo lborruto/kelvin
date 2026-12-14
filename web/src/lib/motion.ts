@@ -140,3 +140,28 @@ export function pop(_node: Element, { from = 0.96, duration = T.modal, origin = 
   if (reducedMotion()) return { duration: 0 };
   return { duration, easing: easeOut, css: (t) => `opacity: ${t}; transform: scale(${from + (1 - from) * t}); transform-origin: ${origin}` };
 }
+
+/** The held dial knob's detent: one pulse of its cap each time the value crosses a step (ms). */
+export const DETENT_MS = 90;
+
+/**
+ * Marks a press on touch DOWN: `data-pressed` from `pointerdown` until the pointer lifts, leaves or the browser takes
+ * it (a scroll), so the press style shows at once on a finger too, where `:active` may wait. Styling only: what the
+ * press does stays with the caller (a −/+ step still comes on the release).
+ */
+export function pressable(node: HTMLElement): { destroy: () => void } {
+  const on = (e: PointerEvent) => {
+    if (e.button !== 0 || node.getAttribute('aria-disabled') === 'true') return;
+    node.dataset.pressed = '';
+  };
+  const off = () => delete node.dataset.pressed;
+  const ends = ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture', 'blur'] as const;
+  node.addEventListener('pointerdown', on);
+  for (const t of ends) node.addEventListener(t, off);
+  return {
+    destroy() {
+      node.removeEventListener('pointerdown', on);
+      for (const t of ends) node.removeEventListener(t, off);
+    }
+  };
+}

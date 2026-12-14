@@ -45,6 +45,7 @@
   import { SendDraft } from '#lib/sendDraft.svelte.js';
   import { Settle } from '#lib/settle.svelte.js';
   import { announcer } from '#lib/stores/announcer.svelte.js';
+  import { DETENT_MS, pressable, reducedMotion } from '#lib/motion.js';
   import Icon from './Icon.svelte';
   import PendingEdge from './PendingEdge.svelte';
   import Tick from './Tick.svelte';
@@ -90,8 +91,11 @@
     valueText?: (v: number | null) => string;
     debounceMs?: number;
     onchange?: (v: number) => unknown;
-    /** A draft shared with another control of the same value; by default the dial owns one. */
+    /** A draft shared with another control of the same value; by default the dial owns one. The caller may swap it
+     * (the room sheet's boost preview edits the boost temperature through its own draft, never the setpoint's). */
     draft?: SendDraft;
+    /** A chauffe temporaire being chosen: the arc in heat, its colour handed over in --t-move (in and out). */
+    preview?: boolean;
     /** Read-out of the target on screen (sent or not). */
     shown?: number | null;
     /** A small line above the figure: what it is (« Confort »). */
@@ -102,13 +106,24 @@
   let {
     value, label, min = 7, max = 28, step = 0.5, scaleMin = 10, scaleMax = 26, measured = null, dim = false, steppers = true,
     paused = false, pending = false, heating = false, boost = false, away = false, word = null, readout = null, muted = false, size = 280, fit,
-    format = (v) => fmtTempShort(v), valueText = (v) => fmtTemp(v), debounceMs = SEND_IDLE_MS, onchange, draft,
+    format = (v) => fmtTempShort(v), valueText = (v) => fmtTemp(v), debounceMs = SEND_IDLE_MS, onchange, draft, preview = false,
     shown: shownOut = $bindable(null), top, under
   }: Props = $props();
 
-  const d =
-    untrack(() => draft) ??
-    new SendDraft({ value: () => value, pending: () => pending, debounceMs: () => debounceMs, send: (v) => onchange?.(v) });
+  const own = untrack(() => draft)
+    ? null
+    : new SendDraft({ value: () => value, pending: () => pending, debounceMs: () => debounceMs, send: (v) => onchange?.(v) });
+  let d = $derived(draft ?? own!);
+  // Entering or leaving a preview hands the arc's colour over quickly (the heat aura keeps its slow --t-focal).
+  let quick = $state(false);
+  let lastPreview = untrack(() => preview);
+  $effect(() => {
+    if (preview === lastPreview) return;
+    lastPreview = preview;
+    quick = true;
+    const t = setTimeout(() => (quick = false), 400);
+    return () => clearTimeout(t);
+  });
   let shown = $derived(d.local ?? value);
   let unsent = $derived(d.local !== null && !d.committed && d.local !== value);
   $effect(() => {
@@ -164,6 +179,25 @@
     return { f: arcFraction(e.clientX, e.clientY, b.left + b.width / 2, b.top + b.height / 2), r: b.width * 0.42 };
   }
   const valueAt = (f: number) => lo + f * (hi - lo);
+
+  // A detent: each 0,5 °C the held knob crosses, its cap pulses once (1.18 → 1.26 → 1.18 in 90 ms, transform only).
+  // It is a tick under the finger, never an easing of the knob's place, which follows the finger raw.
+  let cap = $state<SVGCircleElement>();
+  let detentFrom: number | null = null;
+  $effect.pre(() => {
+    const v = shown;
+    if (!dragging) {
+      detentFrom = null;
+      return;
+    }
+    if (detentFrom != null && v !== detentFrom && !reducedMotion()) {
+      cap?.animate?.([{ transform: 'scale(1.18)' }, { transform: 'scale(1.26)', offset: 0.4 }, { transform: 'scale(1.18)' }], {
+        duration: DETENT_MS,
+        easing: 'ease-out'
+      });
+    }
+    detentFrom = v;
+  });
 
   function down(e: PointerEvent) {
     if (inert || e.button !== 0 || !ring || touch) return;
@@ -319,9 +353,14 @@
   const ARC = 'M 20.302 79.698 A 42 42 0 1 1 79.698 79.698';
   let fT = $derived(raw ?? frac(shown));
   let fM = $derived(frac(measured));
+  // The reading's dot within one knob radius (4,6 of 100) of the knob, along the arc: it would sit half under the
+  // knob and read as a glitch, so it fades out there (the reading is still said under the figure).
+  let underKnob = $derived(
+    measured != null && shown != null && !word && readout == null && Math.abs(fM - fT) * ((SWEEP_DEG * Math.PI) / 180) * 42 < 4.6 * 1.18
+  );
 </script>
 
-<div class="dial" class:fitted={!!fit} class:dim class:paused class:dragging class:snapping class:heating class:boost class:away class:pending={pending || unsent} class:steppers
+<div class="dial" class:fitted={!!fit} class:dim class:paused class:dragging class:snapping class:heating class:away class:pending={pending || unsent} class:steppers class:boost={boost || preview} class:quick
   role={steppers ? 'group' : undefined} aria-label={steppers ? label : undefined} style:--size="{size}px" style:--fit={fit}>
   <div class="face">
     <span class="glow" aria-hidden="true"><i></i><i></i><i></i></span>
@@ -335,12 +374,12 @@
           <path class="value" d={ARC} pathLength="100" style:stroke-dashoffset={100 - fT * 100} />
         {/if}
         {#if measured != null}
-          <g class="rot meas" style:transform="rotate({fM * SWEEP_DEG}deg)"><circle cx="25.251" cy="74.749" r="1.7" /></g>
+          <g class="rot meas" class:hidden={underKnob} style:transform="rotate({fM * SWEEP_DEG}deg)"><circle cx="25.251" cy="74.749" r="1.7" /></g>
         {/if}
         {#if shown != null && !word && readout == null}
           <g class="rot knob" style:transform="rotate({fT * SWEEP_DEG}deg)">
             <circle class="halo" cx="20.302" cy="79.698" r="7" />
-            <circle class="cap" cx="20.302" cy="79.698" r="4.6" />
+            <circle bind:this={cap} class="cap" cx="20.302" cy="79.698" r="4.6" />
           </g>
         {/if}
       </svg>
@@ -352,10 +391,10 @@
       {#if under}<div class="under">{@render under()}</div>{/if}
     </div>
     {#if steppers}
-      <button type="button" class="hit step dec" aria-label={m.stepper.decrease(label)} aria-disabled={atMin}
+      <button type="button" class="hit step dec" use:pressable aria-label={m.stepper.decrease(label)} aria-disabled={atMin}
         onpointerdown={(e) => press(e, -1)} onpointerup={() => lift(-1)} onpointerleave={leave} onpointercancel={leave}
         onkeydown={(e) => stepKey(e, -1)}><Icon name="minus" size={22} /></button>
-      <button type="button" class="hit step inc" aria-label={m.stepper.increase(label)} aria-disabled={atMax}
+      <button type="button" class="hit step inc" use:pressable aria-label={m.stepper.increase(label)} aria-disabled={atMax}
         onpointerdown={(e) => press(e, 1)} onpointerup={() => lift(1)} onpointerleave={leave} onpointercancel={leave}
         onkeydown={(e) => stepKey(e, 1)}><Icon name="plus" size={22} /></button>
     {/if}
@@ -445,6 +484,12 @@
       stroke var(--t-focal) var(--ease-out),
       opacity var(--t-state) ease;
   }
+  .dial.quick:not(.dragging, .snapping) .value {
+    transition:
+      stroke-dashoffset var(--t-move) var(--ease-out),
+      stroke var(--t-move) ease,
+      opacity var(--t-state) ease;
+  }
   .snapping .value,
   .snapping .rot {
     transition:
@@ -455,6 +500,10 @@
   .meas circle {
     fill: var(--tx);
     opacity: 0.7;
+    transition: opacity var(--t-state) ease;
+  }
+  .meas.hidden circle {
+    opacity: 0;
   }
   .knob .cap {
     fill: var(--tx);
@@ -551,10 +600,11 @@
     touch-action: manipulation;
     user-select: none;
     -webkit-user-select: none;
+    /* The release springs back over --t-state, ease-out; the press itself is quicker (below). */
     transition:
       opacity var(--t-state) ease,
-      box-shadow var(--t-press) ease,
-      transform var(--t-press) ease;
+      box-shadow var(--t-state) var(--ease-out),
+      transform var(--t-state) var(--ease-out);
   }
   .dec {
     right: calc(50% + 5cqi);
@@ -567,7 +617,13 @@
       background: color-mix(in srgb, var(--s3) 75%, var(--tx));
     }
   }
-  .step:active:not([aria-disabled='true']) {
+  /* Pressed: on touch down (`data-pressed`, set by `pressable`) or `:active`; sinks in --t-press. */
+  .step:active:not([aria-disabled='true']),
+  .step:global([data-pressed]):not([aria-disabled='true']) {
+    transition:
+      opacity var(--t-state) ease,
+      box-shadow var(--t-press) var(--ease-out),
+      transform var(--t-press) var(--ease-out);
     transform: scale(0.95);
     box-shadow:
       inset 0 1px 2px rgba(0, 0, 0, 0.5),
@@ -661,8 +717,17 @@
       transition: opacity var(--t-state) ease !important;
     }
     .dragging .knob .cap,
-    .step:active:not([aria-disabled='true']) {
+    .step:active:not([aria-disabled='true']),
+    .step:global([data-pressed]):not([aria-disabled='true']) {
       transform: none;
+    }
+    .knob .cap,
+    .step,
+    .step:active:not([aria-disabled='true']),
+    .step:global([data-pressed]):not([aria-disabled='true']) {
+      transition:
+        opacity var(--t-state) ease,
+        box-shadow var(--t-state) ease;
     }
   }
 </style>

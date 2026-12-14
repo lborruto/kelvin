@@ -6,8 +6,15 @@
      answers are in, then everything in one frame (CLS). After that frame the alerts the server raises or resolves
      are announced (a toast, « Mettre à jour » in the widget) and drawn when the owner asks, so a row never pushes
      the page (DESIGN « Maison »). The room sheet opens over it (`?sheet=<id>`, the root layout). -->
+<script lang="ts" module>
+  // The arrival (tiles rising, bars filling) plays once per app session, on Maison's first data frame; coming back
+  // from another tab finds the screen already there (DESIGN « Motion »: data marks arrive once).
+  let arrived = false;
+</script>
+
 <script lang="ts">
   import { untrack } from 'svelte';
+  import { fade } from 'svelte/transition';
   import type { Room } from '#lib/api/types.js';
   import { alertText } from '#lib/alerts-text.js';
   import { roomControls } from '#lib/capabilities.js';
@@ -25,6 +32,7 @@
     type RoomFacts
   } from '#lib/dashboard.js';
   import { desktop } from '#lib/media.svelte.js';
+  import { dur, T } from '#lib/motion.js';
   import { ROUTES } from '#lib/paths.js';
   import { roomName } from '#lib/setup.js';
   import { isOffline, roomReading, roomStatus } from '#lib/status.js';
@@ -45,12 +53,14 @@
   import HouseActions from '../HouseActions.svelte';
   import Icon from '../Icon.svelte';
   import MaintenantCard from '../MaintenantCard.svelte';
+  import Notice from '../Notice.svelte';
   import Skeleton from '../Skeleton.svelte';
   import SummaryChip from '../SummaryChip.svelte';
   import AlertsWidget from './AlertsWidget.svelte';
   import AllOffBanner from './AllOffBanner.svelte';
   import NowWidget from './NowWidget.svelte';
   import BillWidget from './BillWidget.svelte';
+  import { collapse } from './collapse.js';
   import MaisonColumn from './MaisonColumn.svelte';
   import MaisonRoom from './MaisonRoom.svelte';
   import TodayProgram from './TodayProgram.svelte';
@@ -119,6 +129,60 @@
   // The alerts are drawn once known (an alert's height depends on its words): only waited for when there are some.
   let alertsReady = $derived(alerts.summary.active === 0 || alerts.answered);
   let ready = $derived(house.loaded && alertsReady && energy.answered);
+  // Seen before in this session: no arrival on this visit.
+  const seen = arrived;
+  $effect(() => {
+    if (ready) arrived = true;
+  });
+  // The house did not load (the stream failed before its first snapshot) or nothing came for 10 s: the skeleton gives
+  // way to a notice at the skeleton's height (nothing jumps); it leaves as soon as the data is in.
+  let waited = $state(false);
+  $effect(() => {
+    if (ready) return;
+    waited = false;
+    const t = setTimeout(() => (waited = true), 10_000);
+    return () => clearTimeout(t);
+  });
+  let failed = $derived(!ready && (waited || (!house.loaded && house.connection === 'reconnecting')));
+  let skHeight = $state(0);
+  // The command tag's row under the date (phone): its grid row opens around the arriving tag (CSS), but once the tag
+  // has faded out its node is gone and the row would close in one frame; hold its last height and let it close over
+  // --t-exit instead.
+  function holdTagRow(node: HTMLElement) {
+    const row = node.querySelector<HTMLElement>('.tagrow');
+    const slot = row?.querySelector('.slot');
+    if (!row || !slot) return;
+    let h = 0;
+    let done: (() => void) | null = null;
+    const ro = new ResizeObserver(() => {
+      if (slot.childElementCount) h = row.offsetHeight;
+    });
+    ro.observe(row);
+    const mo = new MutationObserver(() => {
+      done?.();
+      if (slot.childElementCount || !h || !dur(T.exit)) return;
+      row.style.minHeight = `${h}px`;
+      void row.offsetHeight;
+      row.style.transition = `min-height ${dur(T.exit)}ms var(--ease-out), margin-top ${dur(T.exit)}ms var(--ease-out)`;
+      row.style.minHeight = '0px';
+      const t = setTimeout(() => done?.(), dur(T.exit) + 50);
+      done = () => {
+        clearTimeout(t);
+        row.style.minHeight = '';
+        row.style.transition = '';
+        done = null;
+      };
+      h = 0;
+    });
+    mo.observe(slot, { childList: true });
+    return {
+      destroy() {
+        ro.disconnect();
+        mo.disconnect();
+        done?.();
+      }
+    };
+  }
   let month = $derived(energy.month && energy.month.linky ? energy.month : null);
   let span = $derived(monthSpan(today.iso));
   let monthValue = $derived(
@@ -180,10 +244,14 @@
   </div>
 {/snippet}
 
+<!-- Each notice sits in its own slot, whose row opens and closes around it (`collapse`): a dismissal, « Afficher »,
+     Tout éteindre or a chauffe temporaire move the rooms smoothly. The slots carry the stack's spacing (14 px between,
+     18 px under the last) as their own margins, so a closing slot gives it back. -->
 {#snippet notices(phone: boolean)}
-  <AlertsWidget compact={phone} list={shownAlerts.list} error={shownAlerts.error} changed={alertsChanged} onsync={syncAlerts} />
-  {#if c.allOff}<AllOffBanner offline={offNames} {phone} />{/if}
-  {#if house.overrides.length}<NowWidget overrides={house.overrides} offline={offNames} {now} />{/if}
+  {#if shownAlerts.list.length || shownAlerts.error}<div class="nslot" in:collapse={{ gap: 14, end: 18 }} out:collapse={{ gap: 14, end: 18 }}><div>
+    <AlertsWidget compact={phone} list={shownAlerts.list} error={shownAlerts.error} changed={alertsChanged} onsync={syncAlerts} /></div></div>{/if}
+  {#if c.allOff}<div class="nslot" in:collapse={{ gap: 14, end: 18 }} out:collapse={{ gap: 14, end: 18 }}><div><AllOffBanner offline={offNames} {phone} /></div></div>{/if}
+  {#if house.overrides.length}<div class="nslot" in:collapse={{ gap: 14, end: 18 }} out:collapse={{ gap: 14, end: 18 }}><div><NowWidget overrides={house.overrides} offline={offNames} {now} /></div></div>{/if}
 {/snippet}
 
 {#snippet energyWidgets(phone: boolean)}
@@ -203,32 +271,35 @@
   {/if}
 {/snippet}
 
-<div class="maison">
+<div class="maison" class:seen>
   <!-- Phone: the title and the house actions share one row (« Partir… » named in words, ⋯ for the two house
        commands), the date under them; nothing above the title. Desktop: the title and date left, the actions right. -->
   <header class="head">
     <h1 class="t-page">{m.nav.rooms}</h1>
     <p class="date">{m.maison.dateLine(fmtWeekdayDate(now), fmtTime(now))}</p>
-    <div class="phone-actions"><HouseActions menu /></div>
+    <div class="phone-actions" use:holdTagRow><HouseActions menu /></div>
     <div class="desk-actions"><HouseActions maison allOff={ready && c.allOff} /></div>
   </header>
 
-  {#if !ready}
-    <div class="sk" aria-hidden="true">
-      <div class="sk-chips">{#each [180, 120, 200, 120, ...(weather.on ? [120] : []), ...(holidayValue ? [250] : [])] as w, i (i)}<Skeleton h={46} w={w} shape="pill" />{/each}</div>
+  <!-- The skeleton, the notice and the tableau share one cell: the leaving one fades over the arriving one, so the
+       hand-off is an opacity change, never a hard swap, and nothing below moves (CLS). -->
+  <div class="stage">
+  {#if !ready && !failed}
+    <div class="sk" aria-hidden="true" bind:clientHeight={skHeight} out:fade={{ duration: dur(T.exit) }}>
+      <!-- The real chips' widths at 390 px (Climat, the month, Réseau, Absence, Dehors), so they do not slide sideways. -->
+      <div class="sk-chips">{#each [124, 130, 196, 120, ...(weather.on ? [110] : []), ...(holidayValue ? [250] : [])] as w, i (i)}<Skeleton h={46} w={w} shape="pill" />{/each}</div>
       {#if desktop.matches}
         <div class="board">
           <div class="left">
             <div class="rooms">
               <div class="rooms-h"><Skeleton h={22} w={152} shape="line" /></div>
-              {#each [0, 1] as i (i)}<div class="skcol"><Skeleton h={232} shape="widget" /><Skeleton h={68} shape="tile" /></div>{/each}
+              {#each [0, 1] as i (i)}<div class="skcol"><Skeleton h={214} shape="widget" /><Skeleton h={68} shape="tile" /></div>{/each}
             </div>
-            <div class="skcol"><Skeleton h={22} w={120} shape="line" /><Skeleton h={150} shape="tile" /></div>
             <div class="wide"><Skeleton h={150} shape="widget" /></div>
           </div>
-          <!-- With a place, Demain (beside Hier) holds its weather line: the pair is taller by it. -->
+          <!-- With a place, Demain (beside Hier) holds its two-line weather line: the pair is taller by it. -->
           <div class="skcol"><Skeleton h={22} w={196} shape="line" /><Skeleton h={128} shape="widget" /><Skeleton h={150} shape="widget" />
-            <div class="two">{#each [0, 1] as i (i)}<Skeleton h={weather.on ? 134 : 110} shape="widget" />{/each}</div></div>
+            <div class="two">{#each [0, 1] as i (i)}<Skeleton h={weather.on ? 154 : 110} shape="widget" />{/each}</div></div>
         </div>
       {:else}
         <div class="skcol"><Skeleton h={22} w={90} shape="line" /><div class="two"><Skeleton h={150} shape="tile" /><Skeleton h={150} shape="tile" /></div>
@@ -237,23 +308,36 @@
           <div class="two">{#each [0, 1] as i (i)}<Skeleton h={weather.on ? 164 : 120} shape="widget" />{/each}</div></div>
       {/if}
     </div>
-  {:else if desktop.matches}
+  {:else if !ready}
+    <!-- Kelvin did not answer: what happened, then what to do; held at the skeleton's height. -->
+    <div class="fail" style:min-height={skHeight ? `${skHeight}px` : undefined} in:fade={{ duration: dur(T.state) }} out:fade={{ duration: dur(T.exit) }}>
+      <Notice title={m.maison.loadFailed} icon="wifi-off">
+        <p>{m.maison.loadFailedHint}</p>
+        <button type="button" class="btn btn-sm retry" onclick={() => location.reload()}>{m.common.retry}</button>
+      </Notice>
+    </div>
+  {:else}
+  <div class="body">
+  {#if desktop.matches}
     {@render chips(false)}
     <div class="stack">{@render notices(false)}</div>
     <div class="board">
-      <div class="left" class:solo={!groups.off.length}>
-        <!-- One « Pièces » head over the room columns (the tiles carry their own names), level with « Hors ligne »
-             and « Énergie et réseau ». -->
-        <div class="rooms" class:one={groups.on.length === 1}>
+      <div class="left">
+        <!-- One « Pièces » head over the room columns (the tiles carry their own names), level with « Énergie et
+             réseau ». The columns of a row end level (their last tile stretches). -->
+        <div class="rooms">
           <div class="areah rooms-h"><h2>{m.nav.roomsHead}</h2><span>{m.maison.roomsSummary(c.heating, c.offline, c.allOff)}</span></div>
           {#each groups.on as room (room.id)}
             <MaisonColumn {room} {now} points={history.data[key(room.id)] ?? []} {start} {end} />
           {/each}
         </div>
+        <!-- Offline rooms (switched off at the mains: normal here): one calm full-width row each under the rooms, as on
+             the phone (glyph, name, « Hors ligne depuis … · reason »), a link to the room sheet; never red. The
+             « Pièces » head already counts them; their heading is for screen readers. -->
         {#if groups.off.length}
           <section class="offcol" aria-labelledby="maison-off">
-            <div class="areah"><h2 id="maison-off" class="faint">{m.rooms.offlineGroup(groups.off.length)}</h2></div>
-            {#each groups.off as room (room.id)}<MaisonRoom {room} {now} layout="widget" />{/each}
+            <h2 id="maison-off" class="visually-hidden">{m.rooms.offlineGroup(groups.off.length)}</h2>
+            {#each groups.off as room (room.id)}<MaisonRoom {room} {now} />{/each}
           </section>
         {/if}
         <div class="wide"><TodayProgram {now} /></div>
@@ -281,6 +365,9 @@
     </section>
     <TodayProgram {now} phone />
   {/if}
+  </div>
+  {/if}
+  </div>
 </div>
 
 <style>
@@ -315,14 +402,34 @@
     align-items: center;
     min-height: 44px;
   }
+  /* A command's tag opens its row under the date (the owner's tap) and closes it once its fade is over, instead of
+     appearing and leaving in one frame (the Banner's grid-row pattern). */
   .phone-actions :global(.tagrow) {
     grid-area: tag;
+    display: grid;
+    grid-template-rows: 1fr;
     min-width: 0;
     margin-top: 6px;
+    transition:
+      grid-template-rows var(--t-enter) var(--ease-out),
+      margin-top var(--t-enter) var(--ease-out);
   }
-  /* No command on its way: no row at all (the empty slot would hold a line's height under the date). */
+  .phone-actions :global(.tagrow > .slot) {
+    min-height: 0;
+    margin: -4px;
+    padding: 4px;
+    overflow: hidden;
+  }
+  /* No command on its way: the row is closed (the empty slot would hold a line's height under the date). */
   .phone-actions :global(.tagrow:not(:has(.slot > *))) {
-    display: none;
+    grid-template-rows: 0fr;
+    margin-top: 0;
+    transition-duration: var(--t-exit);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .phone-actions :global(.tagrow) {
+      transition: none;
+    }
   }
 
   .date {
@@ -341,13 +448,55 @@
     margin-bottom: 12px;
     padding-block: 4px;
   }
+  .stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stage > * {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
+  /* The leaving skeleton or notice lies over the arriving tableau while it fades: it never takes a tap. */
+  .stage > .sk,
+  .stage > .fail {
+    align-self: start;
+  }
+  .stage > :global(:not(:last-child)) {
+    pointer-events: none;
+  }
+  .body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fail {
+    padding-top: 12px;
+  }
+  .fail :global(.notice) {
+    flex-wrap: wrap;
+  }
+  .fail p {
+    margin: 0;
+  }
+  .retry {
+    margin-top: 10px;
+  }
+  /* The notices: one slot each, 14 px apart and 18 px above the rooms, as their own margins (see `collapse`). */
   .stack {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
   }
-  .stack:not(:empty) {
+  /* One column that may shrink: a nowrap child (the alerts' peek) never widens the page. */
+  .nslot {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 1fr;
     margin-bottom: 18px;
+  }
+  .nslot:has(+ .nslot) {
+    margin-bottom: 14px;
+  }
+  .nslot > div {
+    min-height: 0;
   }
   .tiles {
     display: grid;
@@ -386,9 +535,6 @@
     position: absolute;
     inset: -12px -6px;
   }
-  .faint {
-    color: var(--fa);
-  }
   .sk {
     display: grid;
     gap: 18px;
@@ -410,7 +556,8 @@
     gap: 10px;
   }
 
-  /* Desktop board: rooms (two columns of 254), the offline column (200), energy (the rest). */
+  /* Desktop board: the rooms (two columns, then the offline rows and today's programme under them), energy (the
+     rest). */
   .board {
     display: grid;
     grid-template-columns: minmax(0, 762px) minmax(320px, 1fr);
@@ -419,22 +566,16 @@
   }
   .left {
     display: grid;
-    grid-template-columns: minmax(0, 526px) minmax(0, 200px);
+    grid-template-columns: minmax(0, 1fr);
     gap: 18px;
     align-items: start;
-  }
-  .left.solo {
-    grid-template-columns: minmax(0, 526px);
   }
   .rooms {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 254px));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 18px;
-    align-items: start;
   }
-  .rooms.one {
-    grid-template-columns: minmax(0, 254px);
-  }
+
   .rooms-h {
     grid-column: 1 / -1;
     margin-bottom: -8px;
@@ -442,10 +583,6 @@
   .offcol {
     display: grid;
     gap: 10px;
-    align-content: start;
-  }
-  .offcol .areah {
-    margin-bottom: 0;
   }
   .wide {
     grid-column: 1 / -1;
@@ -479,16 +616,19 @@
       margin-top: 18px;
     }
   }
-  /* The first frame after the skeletons: the rooms, then the energy column and the day arrive a few tens of ms
-     apart (transform and opacity only: the layout is final from the first frame, CLS). These nodes mount once, with
-     the first data; what the server pushes later changes in place and never replays this. */
+  /* The first frame after the skeletons: the chips and the notices with the first rooms, then the rest of the rooms,
+     the energy column and the day a few tens of ms apart (transform and opacity only: the layout is final from the
+     first frame, CLS). They fade in over the leaving skeleton. These nodes mount once, with the first data; what the
+     server pushes later changes in place and never replays this. */
+  .chips,
+  .stack,
   .tiles > :global(.keep > *),
   .rooms > :global(section),
   .offcol,
   .energy,
   .phone-energy,
   .wide,
-  .maison > :global(section.tp) {
+  .body > :global(section.tp) {
     animation: kv-rise var(--t-enter) var(--ease-out) backwards;
   }
   .tiles > :global(.keep:nth-child(2) > *),
@@ -509,20 +649,47 @@
     animation-delay: 112ms;
   }
   .wide,
-  .maison > :global(section.tp) {
+  .body > :global(section.tp) {
     animation-delay: 140ms;
   }
+  /* Reduced motion: the skeleton gives way at once (`dur()` is 0), so the tableau is simply there (a fade here would
+     show an empty page between them). */
   @media (prefers-reduced-motion: reduce) {
+    .chips,
+    .stack,
     .tiles > :global(.keep > *),
     .rooms > :global(section),
     .offcol,
     .energy,
     .phone-energy,
     .wide,
-    .maison > :global(section.tp) {
-      animation-name: kv-fade-in;
-      animation-delay: 0s;
+    .body > :global(section.tp) {
+      animation: none;
     }
+  }
+  /* Back on Maison later in the session: the screen is already there. No arrival, and the data marks inside (the
+     month's bar, the tariff band and its now mark, the sparklines, yesterday's bars) do not fill again. */
+  .seen .chips,
+  .seen .stack,
+  .seen .tiles > :global(.keep > *),
+  .seen .rooms > :global(section),
+  .seen .offcol,
+  .seen .energy,
+  .seen .phone-energy,
+  .seen .wide,
+  .seen .body > :global(section.tp),
+  .seen :global(.bill .bar i),
+  .seen :global(.band .bar),
+  .seen :global(.band .now),
+  .seen :global(.band .nowl),
+  .seen :global(.spark .t.drawn),
+  .seen :global(.spark ~ .dot),
+  .seen :global(.mini .bars) {
+    animation: none;
+  }
+  /* « Maintenant »: the next price stays with its period (balanced lines). */
+  .body :global(.w .then) {
+    text-wrap: balance;
   }
   /* A narrower desktop: the energy column goes under the rooms. */
   @container (max-width: 1100px) {

@@ -50,4 +50,28 @@ describe('DayAgenda', () => {
     expect(screen.queryByRole('button', { name: /Ajouter/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Copier vers…' })).toBeNull();
   });
+
+  it('a horizontal swipe goes to the next or previous day; a scroll, a mouse or a swipe from a period does nothing', async () => {
+    const onswipe = vi.fn();
+    const { container } = render(DayAgenda, props({ onswipe }));
+    const agenda = container.querySelector('.agenda')!;
+    const eco = container.querySelector('.card.eco')!;
+    const drag = async (el: Element, dx: number, dy: number, pointerType = 'touch') => {
+      const o = { pointerType, pointerId: 1, isPrimary: true };
+      await fireEvent.pointerDown(el, { ...o, clientX: 200, clientY: 300 });
+      await fireEvent.pointerMove(el, { ...o, clientX: 200 + dx / 4, clientY: 300 + dy / 4 });
+      await fireEvent.pointerUp(el, { ...o, clientX: 200 + dx, clientY: 300 + dy });
+    };
+    expect(agenda).toHaveClass('swipes');
+    await drag(eco, -80, 4);
+    expect(onswipe).toHaveBeenLastCalledWith(1);
+    await drag(eco, 80, 0);
+    expect(onswipe).toHaveBeenLastCalledWith(-1);
+    expect(onswipe).toHaveBeenCalledTimes(2);
+    await drag(eco, 10, 120); // a scroll
+    await drag(eco, -80, 0, 'mouse');
+    await drag(screen.getAllByRole('button', { name: /^Confort · 19,0 °C/ })[0], -80, 0); // from a period card
+    await drag(eco, -30, 0); // too short
+    expect(onswipe).toHaveBeenCalledTimes(2);
+  });
 });

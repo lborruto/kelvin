@@ -1,7 +1,7 @@
 <!-- Connexion (Tableau §4 « Login », mockups 7): outside the shell, one 360 px column: the mark, « Connexion », the
      lead, « Serveur : Sauter Cozytouch · Changer » (the choice only before a home is claimed; afterwards the
      locked line), Email, Mot de passe with the eye button (aria-pressed; reset to hidden on every submit; only
-     the input's type changes, for password managers), the error in two parts, Se connecter, the forgotten-password
+     the input’s type changes, for password managers), Se connecter, then the error under it (the button never moves), the forgotten-password
      note, FR | EN. The security behaviour is unchanged: server list before any send, throttle answers shown as
      errors, the server sent only on a first login. -->
 <script lang="ts">
@@ -30,6 +30,15 @@
   let reauth = $derived(page.url.searchParams.get('reauth') === '1' || auth.reauth);
   /** The password shown in clear: only the input's `type` changes (its name and autocomplete stay, for password managers). */
   let revealed = $state(false);
+  /** A refusal (empty fields, a refused account) shakes the form once; never under reduced motion (app.css). */
+  let formEl = $state<HTMLFormElement>();
+  let shaking = $state(false);
+  async function shake() {
+    shaking = false;
+    await tick();
+    void formEl?.offsetWidth;
+    shaking = true;
+  }
 
   /** Plan 12: the servers Kelvin offers; `current` is the home's once claimed (then no choice). */
   let servers = $state<ServerInfo[]>([]);
@@ -81,6 +90,7 @@
     if (!email.trim() || !password) {
       error = () => m.login.emptyFields;
       invalid = !email.trim() ? 'email' : 'password';
+      void shake();
       await tick();
       (invalid === 'email' ? emailEl : passwordEl)?.focus();
       return;
@@ -98,6 +108,7 @@
       // server failure is about neither.
       invalid = err instanceof ApiError && (err.status === 401 || err.status === 403) ? 'both' : null;
       busy = false;
+      if (invalid) void shake();
       await tick();
       passwordEl?.focus();
       passwordEl?.select();
@@ -110,7 +121,8 @@
 <svelte:head><title>{m.page.title(m.login.title)}</title></svelte:head>
 
 <main class="login">
-  <form class="box" onsubmit={submit} novalidate>
+  <form class="box" class:shake={shaking} bind:this={formEl} onsubmit={submit} onanimationend={(e) => e.target === formEl && (shaking = false)}
+    novalidate>
     <div class="brand"><Wordmark size="lg" /></div>
     <div class="head">
       <h1>{m.login.title}</h1>
@@ -181,9 +193,14 @@
         </button>
       </div>
     </div>
+    <!-- aria-disabled while busy: the focused button keeps focus through the round trip. It spans the column, so its
+         width never follows the label; while busy only the label dims (the button stays solid: it is working). -->
+    <button type="submit" class="btn btn-primary btn-lg submit" class:busy aria-disabled={busy || !ready}><span class="lbl"
+        >{busy ? m.login.busy : m.login.submit}</span></button>
+    <!-- The error comes under the button, so « Se connecter » never moves between rest, busy and refused (it stays
+         under the thumb); only the fine print below makes room. The fields say which is wrong (aria-invalid,
+         aria-describedby) and the alert is announced. -->
     {#if error}<p class="error" id="login-error" role="alert" in:fade={{ duration: dur(T.state) }}><Icon name="alert" size={16} /><span>{error()}</span></p>{/if}
-    <!-- aria-disabled while busy: the focused button keeps focus through the round trip. -->
-    <button type="submit" class="btn btn-primary btn-lg" aria-disabled={busy || !ready}>{busy ? m.login.busy : m.login.submit}</button>
 
     <div class="fine">
       <!-- With the list: the first-sign-in sentence (no home yet), or how the server is changed (a claimed
@@ -414,6 +431,40 @@
   }
   .fine p {
     margin: 0;
+  }
+  /* A refusal: the column shakes once, sideways (transform only; the layout never moves). */
+  .box.shake {
+    animation: shake var(--t-shake) var(--ease-out);
+  }
+  @keyframes shake {
+    0%,
+    100% {
+      transform: translateX(0);
+    }
+    25% {
+      transform: translateX(-6px);
+    }
+    50% {
+      transform: translateX(6px);
+    }
+    75% {
+      transform: translateX(-3px);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .box.shake {
+      animation: none;
+    }
+  }
+  .lbl {
+    transition: opacity var(--t-state) ease;
+  }
+  .submit.busy[aria-disabled='true'] {
+    opacity: 1;
+    cursor: progress;
+  }
+  .submit.busy .lbl {
+    opacity: 0.55;
   }
   .lang {
     display: flex;

@@ -51,10 +51,10 @@
   <div class="left">
   <section class="acct" aria-labelledby="account-cozy">
     <GroupedList label={m.account.cozytouch} id="account-cozy" level="h2" tag="dl">
-      <div class="li"><dt>{m.account.email}</dt><dd class="strong">{auth.email ?? '—'}</dd></div>
+      <div class="li"><dt>{m.account.email}</dt><dd class="val">{auth.email ?? '—'}</dd></div>
       <div class="li">
         <dt>{m.settings.server}</dt>
-        <dd class="strong">{auth.server?.name ?? '—'}{#if auth.server?.tier === 'experimental'} <SupportChip support="experimental" />{/if}</dd>
+        <dd class="val">{auth.server?.name ?? '—'}{#if auth.server?.tier === 'experimental'} <SupportChip support="experimental" />{/if}</dd>
       </div>
       <div class="li">
         <dt>{m.account.connection}</dt>
@@ -126,8 +126,8 @@
     min-width: 0;
     text-align: right;
   }
-  .strong {
-    font-weight: 600;
+  /* Facts values read in regular ink: the email and the server are words to check, not figures to weigh. */
+  .val {
     overflow-wrap: anywhere;
   }
   .conn {

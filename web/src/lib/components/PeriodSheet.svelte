@@ -6,7 +6,9 @@
      Every change goes into the draft at once (closing never loses one) and nothing is sent before « Envoyer »;
      the page owns the week and refuses what a day cannot take (`periodEdit`), saying why in `message`. -->
 <script lang="ts">
+  import { tick } from 'svelte';
   import { DAYS, type Day, type DayLock } from '#lib/api/types.js';
+  import { reducedMotion, T } from '#lib/motion.js';
   import { m } from '#lib/i18n/index.js';
   import { DEFAULT_STEP, fromMin, snap, toMin, type Seg, type Week } from '#lib/program.js';
   import DayBar from './DayBar.svelte';
@@ -53,9 +55,21 @@
     const to = delta > 0 ? Math.floor(v / slotStep) * slotStep + slotStep : Math.ceil(v / slotStep) * slotStep - slotStep;
     return { ...seg, [edge]: to };
   };
-  function stepBy(edge: 'start' | 'end', delta: number) {
+  function stepBy(edge: 'start' | 'end', delta: number, btn?: HTMLElement) {
     const to = by(edge, delta);
-    if (can(to)) onset(to);
+    if (!can(to)) return;
+    onset(to);
+    // The time changes in place: it rolls in from the side it moved to (up when later), opacity and a few px, so the
+    // tap reads as a step and not a swap. Nothing under reduced motion; the field's box never moves.
+    const field = btn?.parentElement?.querySelector('input');
+    if (!field || reducedMotion() || typeof field.animate !== 'function') return;
+    void tick().then(() => {
+      field.getAnimations().forEach((a) => a.cancel());
+      field.animate([{ opacity: 0.2, transform: `translateY(${delta > 0 ? 6 : -6}px)` }, { opacity: 1, transform: 'none' }], {
+        duration: T.move,
+        easing: 'cubic-bezier(0.16, 1, 0.3, 1)'
+      });
+    });
   }
   function typed(el: HTMLInputElement, edge: 'start' | 'end') {
     if (!pending && /^\d{2}:\d{2}$/.test(el.value)) {
@@ -78,12 +92,12 @@
     <span class="k" id="{uid}-{edge}">{name}</span>
     <div class="ctl">
       <button type="button" class="pm" aria-label={edge === 'start' ? m.program.startEarlier : m.program.endEarlier}
-        aria-disabled={!can(by(edge, -1))} onclick={() => stepBy(edge, -1)}><Icon name="minus" size={18} /></button>
+        aria-disabled={!can(by(edge, -1))} onclick={(e) => stepBy(edge, -1, e.currentTarget)}><Icon name="minus" size={18} /></button>
         <input type="time" class="num" step={slotStep * 60} value={fromMin(seg[edge])} readonly={pending} aria-disabled={pending}
           aria-label={edge === 'start' ? m.program.slotStart(label, index + 1) : m.program.slotEnd(label, index + 1)}
           onchange={(e) => typed(e.currentTarget, edge)} />
       <button type="button" class="pm" aria-label={edge === 'start' ? m.program.startLater : m.program.endLater}
-        aria-disabled={!can(by(edge, 1))} onclick={() => stepBy(edge, 1)}><Icon name="plus" size={18} /></button>
+        aria-disabled={!can(by(edge, 1))} onclick={(e) => stepBy(edge, 1, e.currentTarget)}><Icon name="plus" size={18} /></button>
     </div>
   </div>
 {/snippet}

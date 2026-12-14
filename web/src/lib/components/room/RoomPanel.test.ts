@@ -330,6 +330,62 @@ describe('the room panel, in order', () => {
     expect(screen.queryByRole('button', { name: 'Lancer' })).toBeNull();
   });
 
+  it('the boost form turns the dial into its temperature: −/+ edit the boost, never the setpoint, and Lancer sends it', async () => {
+    vi.useRealTimers();
+    Element.prototype.scrollIntoView ??= () => {}; // jsdom has none
+    load(one());
+    const { container } = render(RoomPanel, { roomId: 'salon' });
+    await fireEvent.click(screen.getByRole('button', { name: /Chauffer maintenant…$/ }));
+    // The same dial, now named for the boost, at the boost's temperature, in heat; no second temperature control.
+    const dial = screen.getByRole('group', { name: 'Température de la chauffe temporaire' });
+    expect(dial.querySelector('output')).toHaveTextContent('21,0°');
+    expect(dial.querySelector('.top')).toHaveTextContent('Chauffer à');
+    expect(container.querySelector('.dial')).toHaveClass('boost');
+    expect(container.querySelector('.boostform .stepper')).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Consigne Confort' })).toBeNull();
+    const plus = screen.getByRole('button', { name: 'Augmenter Température de la chauffe temporaire' });
+    for (let i = 0; i < 3; i++) {
+      await fireEvent.pointerDown(plus);
+      await fireEvent.pointerUp(plus);
+    }
+    expect(dial.querySelector('output')).toHaveTextContent('22,5°');
+    await fireEvent.keyDown(screen.getByRole('slider', { name: 'Température de la chauffe temporaire' }), { key: 'ArrowDown' });
+    expect(dial.querySelector('output')).toHaveTextContent('22,0°');
+    // The setpoint's debounced send never fires for a preview edit.
+    await new Promise((r) => setTimeout(r, 1700));
+    expect(api.roomSetpoint).not.toHaveBeenCalled();
+    // Lancer sends what it always sent: the room, the temperature shown, the minutes.
+    await fireEvent.click(screen.getByRole('button', { name: 'Lancer' }));
+    expect(api.roomBoost).toHaveBeenCalledTimes(1);
+    expect(api.roomBoost).toHaveBeenCalledWith('salon', 22, 120);
+    expect(api.roomSetpoint).not.toHaveBeenCalled();
+  });
+
+  it('Annuler gives the dial back to the setpoint and sends nothing, nor does closing the sheet', async () => {
+    vi.useRealTimers();
+    Element.prototype.scrollIntoView ??= () => {}; // jsdom has none
+    load(one());
+    const { unmount } = render(RoomPanel, { roomId: 'salon' });
+    await fireEvent.click(screen.getByRole('button', { name: /Chauffer maintenant…$/ }));
+    const minus = screen.getByRole('button', { name: 'Diminuer Température de la chauffe temporaire' });
+    await fireEvent.pointerDown(minus);
+    await fireEvent.pointerUp(minus);
+    await fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+    const back = screen.getByRole('group', { name: 'Consigne Confort' });
+    expect(back.querySelector('output')).toHaveTextContent('20,0°');
+    expect(back.querySelector('.top')).toHaveTextContent('Consigne Confort');
+    expect(screen.getByRole('slider', { name: 'Consigne Confort' })).toHaveAttribute('aria-valuenow', '20');
+    // Opened again, the form keeps the temperature chosen; closing the sheet mid-preview sends nothing.
+    await fireEvent.click(screen.getByRole('button', { name: /Chauffer maintenant…$/ }));
+    expect(screen.getByRole('group', { name: 'Température de la chauffe temporaire' }).querySelector('output')).toHaveTextContent('20,5°');
+    const plus = screen.getByRole('button', { name: 'Augmenter Température de la chauffe temporaire' });
+    await fireEvent.pointerDown(plus);
+    unmount();
+    await new Promise((r) => setTimeout(r, 1700));
+    expect(api.roomSetpoint).not.toHaveBeenCalled();
+    expect(api.roomBoost).not.toHaveBeenCalled();
+  });
+
   it('an active boost reads its temperature and end, with Arrêter', async () => {
     const boost = { id: 'o1', kind: 'boost', room_id: 'salon', radiator_ids: ['a'], temperature: 22, ends_at: Date.parse('2026-10-13T19:45:00Z') / 1000, restoring: false };
     load(one(), {}, [boost]);
@@ -337,7 +393,9 @@ describe('the room panel, in order', () => {
     expect(container.querySelector('.st')).toHaveTextContent('Chauffe temporaire · 22,0 °C jusqu’à 21:45');
     // The card is the primary button's place while it runs: the time left, the consequence, Arrêter.
     expect(container.querySelector('.boostcard')).toHaveTextContent(/^Chauffe temporaire · encore 7\sh\s57/);
-    expect(container.querySelector('.boostcard')).toHaveTextContent('Puis retour au programme vers 21:45.');
+    // What follows it is the sentence under the dial (the card keeps one line, the primary button's height).
+    expect(container.querySelector('.say')).toHaveTextContent('Puis retour au programme vers 21:45.');
+    expect(container.querySelector('.boostcard')).not.toHaveTextContent('Puis retour');
     expect(screen.queryByRole('button', { name: /Chauffer maintenant…$/ })).toBeNull();
     // No mode reads as selected while it runs.
     expect(screen.getByRole('radiogroup', { name: 'Mode de la pièce' }).querySelector('[aria-checked="true"]')).toBeNull();

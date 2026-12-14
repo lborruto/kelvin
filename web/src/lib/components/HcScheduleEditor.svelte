@@ -4,6 +4,7 @@
   import { m } from '#lib/i18n/index.js';
   import { ALL_MONTHS, SUMMER, WINTER } from '#lib/tariff.js';
   import MonthChips from './MonthChips.svelte';
+  import Toggle from './Toggle.svelte';
 
   interface Variant {
     months: number[];
@@ -29,10 +30,8 @@
   }
 </script>
 
-<label class="switch">
-  <input type="checkbox" checked={seasonal} onchange={(e) => setSeasonal(e.currentTarget.checked)} />
-  <span>{m.tariff.seasonal}</span>
-</label>
+<!-- The kit Toggle (a switch): the label left, the 46 × 28 track right, kept within the form's 420 px measure. -->
+<div class="season"><Toggle checked={seasonal} label={m.tariff.seasonal} onchange={setSeasonal} /></div>
 {#each variants as v, vi (vi)}
   <div class="variant" in:rise={{ y: 4 }}>
     {#if seasonal}
@@ -54,17 +53,10 @@
 {/each}
 
 <style>
-  .switch {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-height: 44px;
-    font-size: 13px;
-  }
-  .switch input {
-    width: 18px;
-    height: 18px;
-    accent-color: var(--tx);
+  .season {
+    max-width: 420px;
+    font-size: 14px;
+    color: var(--tx);
   }
   .variant {
     display: grid;
@@ -93,5 +85,12 @@
   }
   .add {
     justify-self: start;
+  }
+  /* A finger: the field itself opens the time wheel, so the clock glyph goes and « 22:00 » stays whole in
+     --w-time from 320 px. A mouse keeps it. */
+  @media (pointer: coarse) {
+    input[type='time']::-webkit-calendar-picker-indicator {
+      display: none;
+    }
   }
 </style>

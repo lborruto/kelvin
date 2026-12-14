@@ -7,6 +7,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { DAYS, type Day, type DayLock } from '#lib/api/types.js';
+  import { swipeDirection } from '#lib/chart.js';
   import { m } from '#lib/i18n/index.js';
   import { easeOut, reducedMotion, T } from '#lib/motion.js';
   import { comfortMinutes, fmtDuration, fromMin, slotTimes, validateDay, type Seg } from '#lib/program.js';
@@ -37,10 +38,12 @@
     copyNote?: string;
     /** The add button, for the focus to land on when an opened period is deleted. */
     addEl?: HTMLButtonElement;
+    /** A horizontal swipe on a touch screen: −1 the day before, +1 the day after (the caller decides the ends). */
+    onswipe?: ((dir: -1 | 1) => void) | null;
   }
   let {
     day, segs, base = null, today, nowMinute, comfort, eco, edited = false, pending = false, locked = null, locks = {},
-    onopen, onadd, oncopy, copyNote, addEl = $bindable()
+    onopen, onadd, oncopy, copyNote, addEl = $bindable(), onswipe = null
   }: Props = $props();
   const uid = $props.id();
   let label = $derived(m.days[day]);
@@ -66,28 +69,74 @@
     if (!ready || reducedMotion()) return { duration: 0 };
     return { duration: T.move as number, easing: easeOut, css: (t: number, u: number) => `opacity: ${t}; transform: translateX(${from * u * 14}px)` };
   }
+  // The day's name rolls over in the travel direction: the new one comes in from the side of the day it names while
+  // the old one leaves the other way, both in one cell (the header never changes height).
+  function headIn(_node: Element, { from = 1 }: { from?: number } = {}) {
+    if (!ready || reducedMotion()) return { duration: 0 };
+    return { duration: T.enter as number, easing: easeOut, css: (t: number, u: number) => `opacity: ${t}; transform: translateX(${from * u * 20}px)` };
+  }
+  function headOut(node: Element, { from = 1 }: { from?: number } = {}) {
+    node.setAttribute('aria-hidden', 'true');
+    node.querySelector('h2')?.removeAttribute('id');
+    if (!ready || reducedMotion()) return { duration: 0 };
+    return { duration: T.exit as number, easing: easeOut, css: (t: number, u: number) => `opacity: ${t}; transform: translateX(${-from * u * 20}px)` };
+  }
+
+  // A swipe to the next or previous day, as on Énergie's bars: touch only, never from a control (a period card, « Ajouter »,
+  // « Copier vers… ») and decided on the first move: a vertical start is the page's scroll (`touch-action: pan-y` hands it
+  // to the browser, which cancels the pointer), a horizontal one is a swipe when it has travelled far enough at release.
+  const CONTROL = 'button, a, input, select, textarea, label, summary, [role="slider"], [role="button"], [tabindex]';
+  let swipe: { id: number; x: number; y: number; axis: 'x' | 'y' | null } | null = null;
+  function swipeDown(e: PointerEvent) {
+    swipe = null;
+    if (!onswipe || e.pointerType === 'mouse' || e.isPrimary === false) return;
+    // Only a control inside the agenda counts (the page's <main> holds a tabindex of its own).
+    const ctl = e.target instanceof Element ? e.target.closest(CONTROL) : null;
+    if (ctl && (e.currentTarget as Element).contains(ctl)) return;
+    swipe = { id: e.pointerId, x: e.clientX, y: e.clientY, axis: null };
+  }
+  function swipeMove(e: PointerEvent) {
+    if (!swipe || e.pointerId !== swipe.id || swipe.axis) return;
+    const dx = Math.abs(e.clientX - swipe.x);
+    const dy = Math.abs(e.clientY - swipe.y);
+    if (dx < 6 && dy < 6) return;
+    swipe.axis = dx > dy ? 'x' : 'y';
+    if (swipe.axis === 'y') swipe = null;
+  }
+  function swipeUp(e: PointerEvent) {
+    const s = swipe;
+    swipe = null;
+    if (!s || e.pointerId !== s.id || s.axis !== 'x') return;
+    const dir = swipeDirection(e.clientX - s.x, e.clientY - s.y);
+    if (dir) onswipe?.(dir);
+  }
 </script>
 
-<section class="agenda" aria-labelledby="{uid}-title">
+<section class="agenda" class:swipes={!!onswipe} aria-labelledby="{uid}-title" onpointerdown={swipeDown} onpointermove={swipeMove}
+  onpointerup={swipeUp} onpointercancel={() => (swipe = null)}>
+  <div class="heads">
+    {#key day}
+      <div class="dayhead" in:headIn={{ from: dir }} out:headOut={{ from: dir }}>
+        <h2 id="{uid}-title">{label}</h2>
+        <p class="sub">
+          {#if locked}<span class="lk"><Icon name="lock" size={13} />{m.program.lockedTag}</span>{/if}
+          {#if day === today}<span>{m.program.todayTag}</span>{/if}
+          {#if edited}<span class="ed"><i aria-hidden="true"></i>{m.program.edited}</span>{/if}
+        </p>
+      </div>
+    {/key}
+  </div>
   {#key day}
-    <div class="dayhead" in:arrive={{ from: dir }}>
-      <h2 id="{uid}-title">{label}</h2>
-      <p class="sub">
-        {#if locked}<span class="lk"><Icon name="lock" size={13} />{m.program.lockedTag}</span>{/if}
-        {#if day === today}<span>{m.program.todayTag}</span>{/if}
-        {#if edited}<span class="ed"><i aria-hidden="true"></i>{m.program.edited}</span>{/if}
-      </p>
-    </div>
 
     {#if locked}
-      <div class="locked" in:arrive={{ from: dir }}>
+      <div class="locked" in:arrive|global={{ from: dir }}>
         <DayBar {segs} locked={locked} height={26} ticks label={`${label}${m.common.colon}${lockText(locked)}`} />
         {#if locked === 'midnight'}<p class="locked-times num">{slotTimes(segs).join(' · ')}</p>{/if}
         <p class="lock" data-lock={day}><Icon name="lock" size={16} />{lockText(locked)}</p>
         <Notice title={m.program.lockedKeepTitle} role={null}>{m.program.lockedKeepBody}</Notice>
       </div>
     {:else}
-      <ol class="rows" class:pending in:arrive={{ from: dir }}>
+      <ol class="rows" class:pending in:arrive|global={{ from: dir }}>
         {#each rows as r (r.level === 'comfort' ? `c${r.i}` : `e${r.start}`)}
           <li class="row" class:now={isNow(r.start, r.end)}>
             <span class="at num">{fromMin(r.start)}</span>
@@ -127,17 +176,26 @@
 </section>
 
 <style>
+  /* Vertical scrolling stays with the page; a horizontal move is the day's swipe. */
+  .agenda.swipes {
+    touch-action: pan-y;
+  }
   .agenda {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     min-width: 0;
   }
+  .heads {
+    display: grid;
+    margin: 0 0 10px;
+  }
   .dayhead {
+    grid-area: 1 / 1;
+    min-width: 0;
     display: flex;
     align-items: baseline;
     flex-wrap: wrap;
     gap: 2px 10px;
-    margin: 0 0 10px;
   }
   h2 {
     margin: 0;

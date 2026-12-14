@@ -5,7 +5,7 @@
      A locked day is shown read-only with its reason and what Kelvin does with it: no field, no add, no copy. -->
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
-  import { slide } from 'svelte/transition';
+  import type { AnimationConfig } from 'svelte/animate';
   import { DAYS, type Day, type DayLock } from '#lib/api/types.js';
   import { dur, easeOut, reducedMotion, T } from '#lib/motion.js';
   import { m } from '#lib/i18n/index.js';
@@ -80,7 +80,51 @@
     return { duration: T.move as number, easing: easeOut, css: (t: number, u: number) => `opacity: ${t}; transform: translateX(${from * u * 10}px)` };
   }
 
-  const open = (node: Element) => slide(node, { duration: ready ? dur(T.enter) : 0, easing: easeOut });
+  // A period added rises into its row (opacity and 6 px, never a height); one removed fades out of the flow while the
+  // rows under it and what follows the list slide into their new places (FLIP, below). Nothing on the editor's first
+  // render.
+  function open(_node: Element) {
+    if (!ready || reducedMotion()) return { duration: 0 };
+    return { duration: T.enter as number, easing: easeOut, css: (t: number, u: number) => `opacity: ${t}; transform: translateY(${u * 6}px)` };
+  }
+  function leave(_node: Element) {
+    return { duration: ready ? dur(T.exit) : 0, css: (t: number) => `opacity: ${t}` };
+  }
+  /** Present so a leaving row is taken out of the flow (Svelte fixes it in place) while it fades; the travel of the
+   *  others is the FLIP below, which also covers an insertion. */
+  function held(_node: Element, _fromTo: { from: DOMRect; to: DOMRect }): AnimationConfig {
+    return { duration: 0 };
+  }
+  // FLIP: where each row (by key) and the pieces under the list stood before a period was added or removed; after
+  // the update each one slides from there to its new place (transform only, --t-move).
+  let editorEl = $state<HTMLElement>();
+  const MOVERS = ':scope .slots > .li, :scope .actions, :scope .note, :scope .summary, :scope .error';
+  const keyOf = (el: Element) => (el as HTMLElement).dataset.k ?? el.className.split(' ')[0];
+  let shownCount = untrack(() => segs.length);
+  let shownDay = untrack(() => day);
+  let before: Map<string, number> | null = null;
+  $effect.pre(() => {
+    const n = segs.length;
+    const sameDay = day === shownDay;
+    const changed = n !== shownCount;
+    shownCount = n;
+    shownDay = day;
+    if (!editorEl || !ready || !sameDay || !changed || reducedMotion()) return;
+    before = new Map([...editorEl.querySelectorAll(MOVERS)].map((el) => [keyOf(el), el.getBoundingClientRect().top]));
+  });
+  $effect(() => {
+    void segs.length;
+    const was = before;
+    before = null;
+    if (!was || !editorEl) return;
+    editorEl.querySelectorAll(MOVERS).forEach((el) => {
+      const from = was.get(keyOf(el));
+      if (from == null || getComputedStyle(el).position === 'absolute') return;
+      const dy = from - el.getBoundingClientRect().top;
+      if (Math.abs(dy) < 1) return;
+      el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: T.move, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+    });
+  });
 
   function addFirstFree() {
     if (pending || full) return;
@@ -112,7 +156,7 @@
   <button type="button" class="btn btn-icon nav" aria-label={m.program.nextDay} onclick={next}><Icon name="chevron" size={18} /></button>
 {/snippet}
 
-<section class="editor" class:compact aria-labelledby="{uid}-title">
+<section class="editor" class:compact aria-labelledby="{uid}-title" bind:this={editorEl}>
   {#if compact}
     <div class="top">{@render back?.()}<span class="steps">{@render stepper()}{@render stepperNext()}</span></div>
     {#key day}<h1 id="{uid}-title" class="t-page title" in:arrive={{ from: dir }}>{label}</h1>{/key}
@@ -148,7 +192,7 @@
     {#if segs.length}
       <GroupedList label={m.program.slotsHead(segs.length)} level="p" tag="ul" class="slots">
         {#each segs as s, i (ids[i])}
-          <li class="li" in:open out:slide={{ duration: dur(T.exit) }}>
+          <li class="li" data-k={ids[i]} in:open out:leave animate:held>
             <span class="sw" aria-hidden="true"></span>
             <span class="lab" aria-hidden="true">{compact ? i + 1 : m.program.slot(i + 1)}</span>
             <input type="time" step={slotStep * 60} readonly={pending} aria-disabled={pending} aria-label={m.program.slotStart(label, i + 1)}

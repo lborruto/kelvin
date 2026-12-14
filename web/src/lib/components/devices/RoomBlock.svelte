@@ -117,4 +117,26 @@
     margin: 0;
     padding: 0;
   }
+  /* The « ⋯ » of the room and of each radiator row: a ghost (muted glyph, no disc), so seven of them do not
+     outweigh the names; it fills on hover, press, keyboard focus and while its menu is open. Same 36 px box,
+     same 44 px hit area. */
+  .panel :global(.trigger.btn-icon) {
+    background: transparent;
+    color: var(--mu);
+  }
+  @media (hover: hover) {
+    .panel :global(.trigger.btn-icon:hover) {
+      background: var(--s2);
+      color: var(--tx);
+    }
+  }
+  .panel :global(.trigger.btn-icon:focus-visible),
+  .panel :global(.trigger.btn-icon[aria-expanded='true']) {
+    background: var(--s2);
+    color: var(--tx);
+  }
+  .panel :global(.trigger.btn-icon:active) {
+    background: var(--s3);
+    color: var(--tx);
+  }
 </style>

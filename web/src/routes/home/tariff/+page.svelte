@@ -2,7 +2,7 @@
      (TariffSummary and its band), then « Historique des prix » (each dated row, newest first). « Nouveau prix… »
      (a new dated row, from today) and « Corriger le tarif en vigueur » (the row in force, its date locked) open
      the editor beside them on a wide screen and right under the summary on a phone (before the history), the
-     date field first and focused; a
+     date field first and focused (by a finger: the form's heading); a
      mistyped price is flagged before saving (PriceFields). Enedis' notices (new off-peak hours, a price change)
      sit above. No tariff yet: the editor is the page. -->
 <script lang="ts">
@@ -46,13 +46,20 @@
   let stateText = $derived(settings ? (row ? m.tariff.sinceLine(m.tariff.options[row.option], fmtDateLong(row.valid_from)) : m.tariff.none) : null);
 
   let formEl = $state<HTMLElement>();
+  let formTitle = $state<HTMLElement>();
   function open(next: 'new' | 'fix') {
     changed = new Set();
     savedShown = false;
     editing = next;
-    // A phone: the editor opens under the summary, mostly below the fold; bring its top (the date, focused) up so
-    // the pinned « Enregistrer » never sits over the first fields.
-    if (!desktop.matches) void tick().then(() => formEl?.scrollIntoView?.({ block: 'start', behavior: dur(T.move) ? 'smooth' : 'auto' }));
+    // Opened by a finger, focus rests on the form's heading (no ring, no native date wheel); keys and a mouse start
+    // on the date field (TariffForm's autofocus).
+    const finger = !!window.matchMedia?.('(pointer: coarse)')?.matches;
+    void tick().then(() => {
+      if (finger) formTitle?.focus({ preventScroll: true });
+      // A phone: the editor opens under the summary, mostly below the fold; bring its top up so the pinned
+      // « Enregistrer » never sits over the first fields.
+      if (!desktop.matches) formEl?.scrollIntoView?.({ block: 'start', behavior: dur(T.move) ? 'smooth' : 'auto' });
+    });
   }
 
   function saved(s: SettingsView) {
@@ -104,7 +111,7 @@
     {#if mode}
       <section class="w form" bind:this={formEl} aria-labelledby="form-title" in:rise out:fade={{ duration: dur(T.exit) }}>
         <div class="wh">
-          <h2 id="form-title">{mode === 'fix' ? m.tariff.fix : m.tariff.newTitle}</h2>
+          <h2 id="form-title" tabindex="-1" bind:this={formTitle}>{mode === 'fix' ? m.tariff.fix : m.tariff.newTitle}</h2>
           <span class="aside">{m.tariff.draft}</span>
         </div>
         {#key mode}
@@ -201,6 +208,10 @@
   }
   .form h2 {
     font-size: 16px;
+  }
+  /* Focus rests here when a finger opens the editor: a place to start from, not a control (no ring). */
+  .form h2:focus {
+    outline: none;
   }
   .aside {
     font-size: 12.5px;

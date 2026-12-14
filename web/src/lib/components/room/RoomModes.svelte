@@ -82,10 +82,11 @@
   .modes:global([data-thumb='live'])::before {
     opacity: 1;
   }
+  /* The segments are equal (one grid track each), so the thumb keeps its width: only its transform slides. A
+     resize re-measures it without travel worth animating. */
   .modes:global([data-thumb='live'])::before {
     transition:
       transform var(--t-move) var(--ease-out),
-      width var(--t-move) var(--ease-out),
       opacity var(--t-state) ease;
   }
   .modes.dim {
@@ -160,7 +161,8 @@
     .modes:global([data-thumb='live'])::before {
       transition: opacity var(--t-state) ease;
     }
-    button[aria-checked='false']:active {
+    /* The same selector as the press rule above, so this one wins by order. */
+    button[aria-checked='false']:not([aria-disabled='true']):active {
       transform: none;
     }
   }

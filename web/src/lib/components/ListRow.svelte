@@ -77,6 +77,41 @@
     outline-offset: -2px;
     border-radius: 8px;
   }
+  /* A press tints the row edge to edge (the list's 16 px padding; its corners on the first and last row), as a
+     Réglages card row does; nothing scales. On a touch screen the tint waits --t-touch-delay, so a scroll that
+     starts on a row does not flash it. */
+  .row {
+    position: relative;
+    isolation: isolate;
+  }
+  .row::before {
+    content: '';
+    position: absolute;
+    inset: 0 -16px;
+    z-index: -1;
+    background: var(--s2);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--t-state) ease;
+  }
+  .row:first-child::before {
+    border-radius: var(--r-group) var(--r-group) 0 0;
+  }
+  .row:last-child::before {
+    border-radius: 0 0 var(--r-group) var(--r-group);
+  }
+  .row:first-child:last-child::before {
+    border-radius: var(--r-group);
+  }
+  .row:active::before {
+    opacity: 1;
+    transition-duration: var(--t-press);
+  }
+  @media (pointer: coarse) {
+    .row:active::before {
+      transition-delay: var(--t-touch-delay);
+    }
+  }
   .ic {
     display: grid;
     place-items: center;

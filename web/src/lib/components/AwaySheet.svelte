@@ -1,6 +1,6 @@
 <!-- « Partir en absence » (Tableau §4 « Absence », mockups 6, DESIGN « AwaySheet »): one sheet, mounted once in
      the layout and opened where the user is (sidebar « Partir… », Maison, phone, /home#away). A bottom sheet on a
-     phone with « Partir » under the thumb and « Annuler », a 460 px dialog on desktop (Sheet, --pop). Three choices: « Demain 18:00 », « Jusqu’à mon
+     phone with « Partir » alone under the thumb (× and the grab bar close it), a 460 px dialog on desktop (Sheet, --pop). Three choices: « Demain 18:00 », « Jusqu’à mon
      retour » (no end date: only « Terminer » ends it) and a precise date, the temperature,
      and the consequence written out before anything is sent. While an absence runs, the same sheet shows it
      with « Prolonger… » and « Terminer maintenant ». The send goes through the house command path (the
@@ -18,7 +18,6 @@
   import { awaySheet } from '#lib/stores/away.svelte.js';
   import { house } from '#lib/stores/house.svelte.js';
   import { toasts } from '#lib/stores/toasts.svelte.js';
-  import { desktop } from '#lib/media.svelte.js';
   import Icon from './Icon.svelte';
   import Sheet from './Sheet.svelte';
   import Skeleton from './Skeleton.svelte';
@@ -215,7 +214,9 @@
         <button type="button" class="btn btn-primary btn-lg" aria-disabled={blocked}
           aria-describedby={why ? `${uid}-why` : undefined} onclick={go}><Icon name="away" size={18} />{extending ? m.away.extendGo : m.away.go}</button>
         {#if why}<p class="why" id="{uid}-why">{why}</p>{/if}
-        {#if extending || !desktop.matches}
+        <!-- « Annuler » only steps back out of « Prolonger »; closing is the × (and the grab bar on a phone), so a
+             phone keeps one button and the frost note and the consequence above the fold from 320 px. -->
+        {#if extending}
           <button type="button" class="btn btn-lg" onclick={() => (extending ? (extending = false) : awaySheet.close())}>{m.common.cancel}</button>
         {/if}
       {/if}
