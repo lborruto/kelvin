@@ -113,7 +113,7 @@ test('seasonal off-peak hours: a month left out is named and nothing is sent', a
   await form.getByRole('radio', { name: 'HC/HP' }).click();
   await form.getByLabel('Prix heures creuses (€/kWh)').fill('0,2068'); // the Tempo row in force has no HC/HP prices
   await form.getByLabel('Prix heures pleines (€/kWh)').fill('0,27');
-  await form.getByLabel('Heures creuses différentes selon la saison').check();
+  await form.getByRole('switch', { name: 'Heures creuses différentes selon la saison' }).click();
   const seasons = form.getByRole('group', { name: 'Mois' });
   await expect(seasons).toHaveCount(2);
   let puts = 0;

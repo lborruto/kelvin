@@ -50,7 +50,22 @@
     font-weight: 600;
     color: var(--mu);
     cursor: pointer;
-    transition: background var(--t-state), color var(--t-state), border-color var(--t-state);
+    touch-action: manipulation;
+    transition:
+      background-color var(--t-state) ease,
+      color var(--t-state) ease,
+      border-color var(--t-state) ease,
+      transform var(--t-state) var(--ease-out);
+  }
+  /* A press answers at once (--t-press in, --t-state out); still under reduced motion. */
+  .chip:active {
+    transform: scale(0.97);
+    transition-duration: var(--t-press);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .chip:active {
+      transform: none;
+    }
   }
   .chip.on {
     background: var(--s2);

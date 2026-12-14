@@ -8,13 +8,12 @@
      It starts unfolded when an alert must be fixed (bad), never for calm ones (an offline radiator, a grid signal). -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { fade } from 'svelte/transition';
   import type { Alert } from '#lib/api/types.js';
   import { alertText } from '#lib/alerts-text.js';
   import { m } from '#lib/i18n/index.js';
-  import { dur, T } from '#lib/motion.js';
   import { alerts } from '#lib/stores/alerts.svelte.js';
   import Icon, { type IconName } from '../Icon.svelte';
+  import { collapse } from './collapse.js';
 
   interface Props {
     /** The rows to draw. */
@@ -85,13 +84,14 @@
     <div class="rows" id="{uid}-rows" inert={folded}>
     <ul>
       {#each shown as { a, t } (a.id)}
-        <li class:bad={bad(a)} out:fade|global={{ duration: dur(T.exit) }}>
+        <!-- A dismissed row fades, then closes its row; one drawn by « Afficher » opens its row (`collapse`). -->
+        <li class="nslot" class:bad={bad(a)} in:collapse out:collapse><div class="row">
           <span class="ic" aria-hidden="true"><Icon name={glyph(a)} size={17} /></span>
           <p>{t!.text}{#if t!.link}&nbsp;<a href={t!.link.href} rel={t!.link.href.startsWith('http') ? 'noopener noreferrer' : undefined}
                 target={t!.link.href.startsWith('http') ? '_blank' : undefined}>{t!.link.label}&nbsp;›</a>{/if}</p>
           <button type="button" class="x hit" aria-label={m.alerts.dismissLabel(t!.text)} onclick={() => dismiss(a.id)}><Icon
               name="x" size={16} /></button>
-        </li>
+        </div></li>
       {/each}
     </ul>
     </div>
@@ -169,11 +169,22 @@
       background: color-mix(in srgb, var(--s1) 75%, var(--s2));
     }
   }
-  .folded:active {
+  /* Press: the folded card gives under the finger like a room tile (--t-press in, --t-state back); never while
+     « Mettre à jour » is the one pressed. Reduced motion: the colour alone. */
+  .folded:has(.tog:active) {
     background: var(--s2);
+    transform: scale(0.97);
+    transition-duration: var(--t-state), var(--t-press);
   }
-  .w.folded {
-    transition: background-color var(--t-state) ease;
+  .w.compact {
+    transition:
+      background-color var(--t-state) ease,
+      transform var(--t-state) var(--ease-out);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .folded:has(.tog:active) {
+      transform: none;
+    }
   }
   /* The peek: every alert's words on one line, only while folded (its row closes as the list opens). */
   .peek {
@@ -263,12 +274,18 @@
   }
   li {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 1fr;
+  }
+  .row {
+    display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: start;
     gap: 12px;
+    min-height: 0;
     padding: 9px 0;
   }
-  li + li {
+  li + li .row {
     border-top: 1px solid var(--line);
   }
   .ic {

@@ -69,6 +69,10 @@ describe('CurveChart', () => {
     expect(fields).toEqual({
       'Puissance moyenne': `3,00${NB}kW`, Énergie: `1\u202f500${NB}Wh`, Tarif: 'Heures creuses', Prix: `0,2500${NB}€/kWh`, Coût: `0,375${NB}€`
     });
+    // A fixed grid: the day's figures first, Tarif and Prix (no whole-day value) in the last cells.
+    expect([...container.querySelectorAll('.readout .field dt')].map((d) => d.textContent)).toEqual([
+      'Puissance moyenne', 'Énergie', 'Coût', 'Tarif', 'Prix'
+    ]);
     expect(container.querySelector('line.cross')).not.toBeNull();
     await fireEvent.keyDown(s, { key: 'End' });
     expect(container.querySelector('.readout .when')).toHaveTextContent('01:30–02:00');

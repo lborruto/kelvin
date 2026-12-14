@@ -65,10 +65,31 @@
     return () => clearTimeout(t);
   });
   let view = $derived(shown ?? last);
+
+  // The strip's height as --banner-h on <html>: what sticks under it (the Réglages bar) and the scroll padding that
+  // keeps focus and anchors clear of it read it. 0 while closed.
+  let wrap = $state<HTMLDivElement>();
+  $effect(() => {
+    const el = wrap;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const root = document.documentElement;
+    let last = -1;
+    const ro = new ResizeObserver(() => {
+      const h = Math.round(el.getBoundingClientRect().height);
+      if (h === last) return;
+      last = h;
+      root.style.setProperty('--banner-h', `${h}px`);
+    });
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      root.style.removeProperty('--banner-h');
+    };
+  });
 </script>
 
 <!-- The live region is always mounted (it announces); the strip opens by its grid row, never by a jump. -->
-<div class="wrap" class:banner-on={!!shown}>
+<div class="wrap" class:banner-on={!!shown} bind:this={wrap}>
   <div class="clip">
     <div class="banner {view?.tone ?? ''}" role="status" inert={shown ? undefined : true}>
       {#if view}

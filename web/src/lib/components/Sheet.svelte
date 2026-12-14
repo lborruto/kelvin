@@ -6,8 +6,12 @@
      flicked down, it closes, otherwise it springs back (a cancelled touch always springs back). Desktop (or
      `variant="modal"`): a centred modal on --modal (or --pop with `tone="pop"`), radius 28, fading and scaling
      from 0.98 in 180 ms. The scrim is black at 60 % over a lightly blurred page (a fixed radius, faded in by
-     opacity). Reduced motion: no travel or scale, opacity only; a drag moves nothing and its release closes. -->
+     opacity). The content stays drawn until the sheet has left. A caller's `dragZone` drags too, and a finger
+     pulling the content down from its top drags it; a flick leaves at its release speed, a pull upwards gives a
+     few px. Reduced motion: no travel or scale, opacity only; a drag follows the finger and its release fades the
+     sheet out where it stands. -->
 <script lang="ts">
+  import { flushDrafts } from '#lib/sendDraft.svelte.js';
   import type { Snippet } from 'svelte';
   import { m } from '#lib/i18n/index.js';
   import { reducedMotion } from '#lib/motion.js';
@@ -36,34 +40,57 @@
     footer?: Snippet;
     children: Snippet;
     class?: string;
+    /** Phone: a selector inside the content that drags the sheet like its title row (the room sheet's own head);
+     * the caller gives it `touch-action: pan-x`. */
+    dragZone?: string;
   }
   let {
     open, title, hideTitle = false, onclose, trigger = null, variant = 'auto', width = 460, tall = false, tone = 'pop',
-    noClose = false, header, footer, children, class: cls = ''
+    noClose = false, header, footer, children, class: cls = '', dragZone
   }: Props = $props();
   const uid = $props.id();
   let dialog = $state<HTMLDialogElement>();
+  let content = $state<HTMLDivElement>();
   let returnTo: HTMLElement | null = null;
   // Drag to dismiss (phone sheet): the offset follows the finger, no easing.
   let drag = $state(0);
   let dragging = $state(false);
-  /** The one pointer that drags, where it started, and its recent speed (px/ms, downwards positive). */
-  let grip: { id: number; y: number; lastY: number; lastT: number; v: number } | null = null;
+  /** The one pointer (`p…`) or touch (`t…`) that drags, where it started, and its recent speed (px/ms, downwards positive). */
+  let grip: { id: string; y: number; lastY: number; lastT: number; v: number } | null = null;
+  /** The content stays drawn while the sheet slides or fades out (never an empty slab falling): cleared when the
+   * dialog's exit transition ends, or after a fallback longer than any exit. */
+  let mounted = $state(false);
+  let unmountTimer: ReturnType<typeof setTimeout> | undefined;
+  const unmount = () => {
+    clearTimeout(unmountTimer);
+    if (!open && !dialog?.open) mounted = false;
+  };
 
   $effect(() => {
     if (!dialog) return;
     if (open && !dialog.open) {
       returnTo = trigger ?? (document.activeElement as HTMLElement | null);
+      clearTimeout(unmountTimer);
+      mounted = true;
       drag = 0;
+      // A flick's exit timing belongs to that one close.
+      dialog.style.removeProperty('--sheet-out');
+      dialog.style.removeProperty('--sheet-out-ease');
       dialog.showModal();
       // A finger opened it: focus rests on the sheet itself, not as a ring on its first button (keys still start there).
       if (window.matchMedia?.('(pointer: coarse)')?.matches) dialog.focus();
     } else if (!open && dialog.open) dialog.close?.();
   });
+  $effect(() => () => clearTimeout(unmountTimer));
 
   function closed() {
     dragging = false;
     grip = null;
+    pull = null;
+    clearTimeout(unmountTimer);
+    unmountTimer = setTimeout(unmount, 450);
+    // The content stays drawn while the sheet leaves: a value waiting in it is sent now, not when it is unmounted.
+    flushDrafts();
     if (open) onclose();
     const to = trigger ?? returnTo;
     if (to?.isConnected) to.focus();
@@ -85,52 +112,138 @@
 
   const isSheet = () => variant === 'sheet' || (variant === 'auto' && !matchMedia('(min-width: 1024px)').matches);
 
-  /** A drag starts on the grab bar or the title row, never on a control inside them. */
+  /** Pulled above its resting place the sheet gives a little and stops (a rubber band), never a hard wall. */
+  const RUBBER_MAX = 20;
+  const offset = (dy: number) => (dy >= 0 ? dy : -Math.min(RUBBER_MAX, Math.sqrt(-dy) * 2));
+
+  function begin(id: string, y: number, at = performance.now()) {
+    grip = { id, y, lastY: y, lastT: at, v: 0 };
+    dragging = true;
+  }
+  function follow(id: string, y: number) {
+    if (!grip || id !== grip.id) return;
+    const now = performance.now();
+    const dt = now - grip.lastT;
+    // Speed over the last moves (smoothed), so a flick counts and a long slow drag does not.
+    if (dt > 0) grip.v = 0.6 * ((y - grip.lastY) / dt) + 0.4 * grip.v;
+    grip.lastY = y;
+    grip.lastT = now;
+    drag = offset(y - grip.y);
+  }
+  function finish(id: string, y: number, cancelled: boolean) {
+    if (!grip || id !== grip.id) return;
+    const g = grip;
+    grip = null;
+    dragging = false;
+    const h = dialog?.getBoundingClientRect().height ?? 1;
+    const dy = Math.max(0, y - g.y);
+    // A finger resting before it lifts has no speed left.
+    const v = performance.now() - g.lastT > 90 ? 0 : g.v;
+    if (!cancelled && (dy > h * 0.3 || (v > 0.5 && dy > 24))) {
+      // The sheet leaves at the speed it was thrown: the time the rest of the way takes at the release speed
+      // (120 to 260 ms), on a decelerating curve whose first slope keeps that speed (never an ease-in from rest).
+      // Reduced motion: it stays where the finger left it and fades out.
+      if (dialog && !reducedMotion()) {
+        const left = Math.max(1, h - Math.max(0, drag));
+        const ms = Math.round(Math.min(260, Math.max(120, v > 0 ? left / v : 260)));
+        const slope = Math.max(1, v > 0 ? (v * ms) / left : 1);
+        dialog.style.setProperty('--sheet-out', `${ms}ms`);
+        dialog.style.setProperty('--sheet-out-ease', `cubic-bezier(0.25, ${Math.min(1, 0.25 * slope).toFixed(3)}, 0.35, 1)`);
+      }
+      dialog?.close?.();
+    } else drag = 0;
+  }
+
+  /** A drag starts on the grab bar, the title row or a caller's drag zone, never on a control inside them. */
   function down(e: PointerEvent) {
     if (grip || !isSheet() || e.button !== 0 || !e.isPrimary) return;
     if ((e.target as Element | null)?.closest?.(NO_DRAG)) return;
-    const now = performance.now();
-    grip = { id: e.pointerId, y: e.clientY, lastY: e.clientY, lastT: now, v: 0 };
-    dragging = true;
+    begin(`p${e.pointerId}`, e.clientY);
     // The wrapper of a custom header has no box: capture on what was pressed (its moves bubble to the wrapper).
     const el = e.currentTarget as HTMLElement;
     const at = getComputedStyle(el).display === 'contents' ? (e.target as HTMLElement) : el;
     at.setPointerCapture?.(e.pointerId);
   }
-  function move(e: PointerEvent) {
-    if (!grip || e.pointerId !== grip.id) return;
-    const now = performance.now();
-    const dt = now - grip.lastT;
-    // Speed over the last moves (smoothed), so a flick counts and a long slow drag does not.
-    if (dt > 0) grip.v = 0.6 * ((e.clientY - grip.lastY) / dt) + 0.4 * grip.v;
-    grip.lastY = e.clientY;
-    grip.lastT = now;
-    drag = Math.max(0, e.clientY - grip.y);
-  }
-  function release(e: PointerEvent, cancelled: boolean) {
-    if (!grip || e.pointerId !== grip.id) return;
-    const g = grip;
-    grip = null;
-    dragging = false;
-    const h = dialog?.getBoundingClientRect().height ?? 1;
-    const dy = Math.max(0, e.clientY - g.y);
-    // A finger resting before it lifts has no speed left.
-    const v = performance.now() - g.lastT > 90 ? 0 : g.v;
-    if (!cancelled && (dy > h * 0.3 || (v > 0.5 && dy > 24))) {
-      if (reducedMotion()) drag = 0;
-      dialog?.close?.();
-    } else drag = 0;
-  }
-  const up = (e: PointerEvent) => release(e, false);
+  const move = (e: PointerEvent) => follow(`p${e.pointerId}`, e.clientY);
+  const up = (e: PointerEvent) => finish(`p${e.pointerId}`, e.clientY, false);
   // The browser took the touch back (a scroll, a system gesture, a second finger): never a close.
-  const cancel = (e: PointerEvent) => release(e, true);
+  const cancel = (e: PointerEvent) => finish(`p${e.pointerId}`, e.clientY, true);
+
+  /** Inside the content, only the caller's `dragZone` (the room sheet's name row) drags with any pointer. */
+  function contentDown(e: PointerEvent) {
+    if (dragZone && (e.target as Element | null)?.closest?.(dragZone)) down(e);
+  }
+
+  /** Pulled down by a finger while scrolled to the top, the content drags the sheet; decided on the first move,
+   * so a scroll (up, sideways, or from a scrolled box) is never taken, nor a press on a control. */
+  let pull: { id: number; x: number; y: number; t: number } | null = null;
+  function atTop(from: Element | null): boolean {
+    for (let el = from; el && content && content.contains(el); el = el.parentElement) {
+      if (el.scrollTop > 0 && el.scrollHeight > el.clientHeight) return false;
+      if (el === content) break;
+    }
+    return true;
+  }
+  $effect(() => {
+    const el = content;
+    if (!el) return;
+    const touch = (e: TouchEvent, id: number) => Array.from(e.changedTouches).find((t) => t.identifier === id);
+    const start = (e: TouchEvent) => {
+      if (grip || pull || e.touches.length !== 1 || !isSheet()) return;
+      const target = e.target as Element | null;
+      if (target?.closest?.(NO_DRAG) || (dragZone && target?.closest?.(dragZone)) || !atTop(target)) return;
+      const t = e.changedTouches[0];
+      pull = { id: t.identifier, x: t.clientX, y: t.clientY, t: performance.now() };
+    };
+    const moved = (e: TouchEvent) => {
+      if (!pull) return;
+      const t = touch(e, pull.id);
+      if (!t) return;
+      if (!grip) {
+        const dx = t.clientX - pull.x;
+        const dy = t.clientY - pull.y;
+        if (!dx && !dy) return;
+        // Up, sideways, already scrolled, or the browser already scrolling: the content's own gesture.
+        if (dy <= 0 || Math.abs(dx) > dy || !e.cancelable || !atTop(e.target as Element | null)) {
+          pull = null;
+          return;
+        }
+        // From where and when the finger landed, so the first move has a real speed.
+        begin(`t${pull.id}`, pull.y, pull.t);
+      }
+      e.preventDefault();
+      follow(`t${pull.id}`, t.clientY);
+    };
+    const end = (cancelled: boolean) => (e: TouchEvent) => {
+      if (!pull) return;
+      const t = touch(e, pull.id);
+      if (!t) return;
+      const id = pull.id;
+      pull = null;
+      finish(`t${id}`, t.clientY, cancelled);
+    };
+    const ended = end(false);
+    const cancelled = end(true);
+    el.addEventListener('touchstart', start, { passive: true });
+    el.addEventListener('touchmove', moved, { passive: false });
+    el.addEventListener('touchend', ended);
+    el.addEventListener('touchcancel', cancelled);
+    return () => {
+      el.removeEventListener('touchstart', start);
+      el.removeEventListener('touchmove', moved);
+      el.removeEventListener('touchend', ended);
+      el.removeEventListener('touchcancel', cancelled);
+    };
+  });
 </script>
 
 <dialog bind:this={dialog} tabindex="-1" class="ksheet v-{variant} tone-{tone} {cls}" class:tall class:dragging aria-labelledby="{uid}-title"
   style:--w="{width}px" style:--drag="{drag}px" onclose={closed} oncancel={() => (drag = 0)}
+  ontransitionend={(e) => e.target === dialog && !dialog.open && unmount()}
   onclick={(e) => onBackdrop(e, dialog) && dialog?.close?.()}>
-  <!-- Only the backdrop closes: a tap anywhere in the sheet (its padding too) lands on .body. -->
-  {#if open}<div class="body">
+  <!-- Only the backdrop closes: a tap anywhere in the sheet (its padding too) lands on .body. The body stays
+       drawn until the sheet has left (`mounted`). -->
+  {#if open || mounted}<div class="body" inert={!open} aria-hidden={!open ? 'true' : undefined}>
     <div class="grab-zone" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={cancel}
       onlostpointercapture={cancel} aria-hidden="true">
       <span class="grab"></span>
@@ -152,7 +265,9 @@
               name="x" size={18} /></button>{/if}
       </div>
     {/if}
-    <div class="content scroll-quiet">{@render children()}</div>
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div class="content scroll-quiet" bind:this={content} onpointerdown={contentDown} onpointermove={move} onpointerup={up}
+      onpointercancel={cancel} onlostpointercapture={cancel}>{@render children()}</div>
     {#if footer}<div class="foot">{@render footer()}</div>{/if}
   </div>{/if}
 </dialog>
@@ -281,10 +396,22 @@
         0 -12px 40px rgba(0, 0, 0, 0.5);
       opacity: 1;
       transform: translateY(100%);
+      /* Falls in --t-sheet-out from rest; a flick sets its own time and curve (`--sheet-out`, `--sheet-out-ease`). */
       transition:
-        transform var(--t-sheet-out) var(--ease-in),
-        overlay var(--t-sheet-out) allow-discrete,
-        display var(--t-sheet-out) allow-discrete;
+        transform var(--sheet-out, var(--t-sheet-out)) var(--sheet-out-ease, var(--ease-in)),
+        overlay var(--sheet-out, var(--t-sheet-out)) allow-discrete,
+        display var(--sheet-out, var(--t-sheet-out)) allow-discrete;
+    }
+    /* The scrim leaves and arrives with the sheet: one duration, one curve. */
+    dialog.v-auto::backdrop,
+    dialog.v-sheet::backdrop {
+      transition-duration: var(--sheet-out, var(--t-sheet-out));
+      transition-timing-function: var(--sheet-out-ease, var(--ease-in));
+    }
+    dialog.v-auto[open]::backdrop,
+    dialog.v-sheet[open]::backdrop {
+      transition-duration: var(--t-sheet-in);
+      transition-timing-function: var(--ease-sheet);
     }
     dialog.v-auto[open],
     dialog.v-sheet[open] {
@@ -351,16 +478,41 @@
       border-radius: var(--r-sheet) var(--r-sheet) 0 0;
     }
   }
+  /* Reduced motion: nothing travels or scales; the sheet and the modal fade in and out where they stand. A drag
+     still follows the finger (that is the finger, not an animation) and its release fades the sheet in place. */
   @media (prefers-reduced-motion: reduce) {
     dialog.dragging .grab {
       transform: none;
     }
     dialog,
-    dialog[open],
+    dialog[open] {
+      transform: none;
+      transition-property: opacity, overlay, display;
+    }
+    @starting-style {
+      dialog[open] {
+        transform: none;
+      }
+    }
+  }
+  @media (prefers-reduced-motion: reduce) and (max-width: 1023px) {
     dialog.v-auto,
     dialog.v-sheet {
-      transform: none !important;
+      opacity: 0;
+      transform: translateY(var(--drag));
       transition-property: opacity, overlay, display;
+    }
+    dialog.v-auto[open],
+    dialog.v-sheet[open] {
+      opacity: 1;
+      transform: translateY(var(--drag));
+    }
+    @starting-style {
+      dialog.v-auto[open],
+      dialog.v-sheet[open] {
+        opacity: 0;
+        transform: translateY(var(--drag));
+      }
     }
   }
 </style>

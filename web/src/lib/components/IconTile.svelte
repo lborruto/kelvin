@@ -64,9 +64,23 @@
   a.tl,
   button.tl {
     cursor: pointer;
+    touch-action: manipulation;
     transition:
       background-color var(--t-state) ease,
-      opacity var(--t-state) ease;
+      opacity var(--t-state) ease,
+      transform var(--t-state) var(--ease-out);
+  }
+  /* A press answers at once: the tile gives a little (--t-press in, --t-state out); not when inert. */
+  a.tl:not([aria-disabled='true']):active,
+  button.tl:not([aria-disabled='true']):active {
+    transform: scale(0.97);
+    transition-duration: var(--t-press);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    a.tl:not([aria-disabled='true']):active,
+    button.tl:not([aria-disabled='true']):active {
+      transform: none;
+    }
   }
   @media (hover: hover) {
     a.tl:hover,

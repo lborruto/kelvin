@@ -10,7 +10,7 @@
   import { fmtTemp, fmtTempShort, fmtTime, fmtWeekdayTime } from '#lib/format.js';
   import { m } from '#lib/i18n/index.js';
   import { tileLine } from '#lib/dashboard.js';
-  import { ROUTES, roomSheetHref } from '#lib/paths.js';
+  import { ROUTES } from '#lib/paths.js';
   import { comfortBands } from '#lib/program.js';
   import { nextComfortAt, primaryLabel, primarySetpoint, sendPrimary } from '#lib/setpoint.js';
   import { roomName } from '#lib/setup.js';
@@ -97,8 +97,7 @@
 {#snippet stepper()}{#if p}<Stepper size={layout === 'tile' ? 'sm' : 'md'} block caption={primaryLabel(p.kind)}
     label={`${name} · ${primaryLabel(p.kind)}`} value={p.value} min={p.min} max={p.max} pending={p.pending} disabled={!house.online}
     announce={false} format={layout === 'tile' ? (v) => fmtTempShort(v) : undefined}
-    onchange={(v) => run(() => sendPrimary(room.id, p!, v, Date.now()))} />{#if p.waiting && layout === 'widget'}<p class="wait">{m.maison.waitShort(waitAt == null ? null : fmtTime(waitAt))}{#if rc.boost > 0}{' · '}<a
-          href={roomSheetHref(ROUTES.rooms, room.id, { boost: true })}>{m.roomSheet.heatNow}</a>{/if}</p>{/if}{/if}{/snippet}
+    onchange={(v) => run(() => sendPrimary(room.id, p!, v, Date.now()))} />{#if p.waiting && layout === 'widget'}<p class="wait">{m.maison.waitShort(waitAt == null ? null : fmtTime(waitAt))}</p>{/if}{/if}{/snippet}
 {#snippet pendingTag()}<PendingTag {pending} radiators={room.radiator_ids} onretry={retry} ondismiss={(id) => house.dismiss(id)} />{/snippet}
 {#snippet sparkLine()}<MiniSpark points={points.map((x) => ({ t: x.t, v: x.v }))} {setpoint} {bands} {start} {end} {now} dim={variant !== 'normal'} />{/snippet}
 
@@ -122,10 +121,5 @@
     line-height: 1.35;
     color: var(--mu);
     text-align: center;
-  }
-  .wait a {
-    color: var(--tx);
-    text-decoration: underline;
-    text-underline-offset: 2px;
   }
 </style>

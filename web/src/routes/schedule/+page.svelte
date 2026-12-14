@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
   import { roomName } from '#lib/setup.js';
-  import { fade, fly, slide } from 'svelte/transition';
+  import { fade, fly, slide, type TransitionConfig } from 'svelte/transition';
   import { beforeNavigate } from '$app/navigation';
   import { page } from '$app/state';
   import { DAYS, type Day, type HolidayPrograms, type Pending, type ProgramKind } from '#lib/api/types.js';
@@ -382,6 +382,11 @@
   function step(delta: number) {
     selected = shiftDay(selected, delta);
   }
+  // A swipe on the phone agenda: the day before or after, stopping at Monday and Sunday like the strip's arrows.
+  function swipeDay(delta: -1 | 1) {
+    const i = DAYS.indexOf(selected) + delta;
+    if (i >= 0 && i < DAYS.length) selected = DAYS[i];
+  }
   // A drag in the agenda edits that day and brings it into the editor.
   function dragDay(d: Day, segs: Seg[]) {
     selected = d;
@@ -638,14 +643,32 @@
       if (entry.roomId === roomId && !lock) lock = { roomId: entry.roomId, pendingId: np.id, week: entry.week };
     }
   }
+
+  // Skeleton → page: the skeleton steps out of the flow where it stood before the page's frame and fades out over the
+  // page fading in (150 ms, opacity only; nothing under reduced motion), so nothing moves.
+  let skelEl = $state<HTMLElement>();
+  let skelBox: { offsetTop: number; offsetLeft: number; offsetWidth: number } | null = null;
+  $effect.pre(() => {
+    if (!house.loaded || !skelEl) return;
+    const { offsetTop, offsetLeft, offsetWidth } = skelEl;
+    skelBox = { offsetTop, offsetLeft, offsetWidth };
+  });
+  function handOff(node: HTMLElement): TransitionConfig {
+    const { offsetTop, offsetLeft, offsetWidth } = skelBox ?? node;
+    Object.assign(node.style, { position: 'absolute', top: `${offsetTop}px`, left: `${offsetLeft}px`, width: `${offsetWidth}px`, margin: '0', pointerEvents: 'none' });
+    return { duration: dur(T.exit), css: (t) => `opacity: ${t}` };
+  }
+  function fadeIn(_n: Element): TransitionConfig {
+    return { duration: dur(T.exit), css: (t) => `opacity: ${t}` };
+  }
 </script>
 
 <svelte:head><title>{m.page.title(m.nav.schedule)}</title></svelte:head>
 
 {#snippet temps(compact: boolean)}
   <div class="temps" class:compact>
-    <span class="k"><i class="sw c" aria-hidden="true"></i>{m.level.comfort} <b class="num">{fmtTemp(room?.comfort)}</b></span>
-    <span class="k"><i class="sw e" aria-hidden="true"></i>{m.level.eco} <b class="num">{fmtTemp(room?.eco)}</b></span>
+    <span class="k"><i class="sw c" aria-hidden="true"></i><span class="kw">{m.level.comfort}</span> <b class="num">{fmtTemp(room?.comfort)}</b></span>
+    <span class="k"><i class="sw e" aria-hidden="true"></i><span class="kw">{m.level.eco}</span> <b class="num">{fmtTemp(room?.eco)}</b></span>
     {#if offline}
       <span class="muted small">{m.program.lastKnown}</span>
     {:else if !compact && roomId}
@@ -660,8 +683,8 @@
 {#snippet phoneTemps()}
   {#if tempsEditable && !offline}
     <button type="button" class="temps-btn" aria-haspopup="dialog" onclick={(e) => openTemps(e.currentTarget)}>
-      <span class="k"><i class="sw c" aria-hidden="true"></i>{m.level.comfort} <b class="num">{fmtTemp(room?.comfort)}</b></span>
-      <span class="k"><i class="sw e" aria-hidden="true"></i>{m.level.eco} <b class="num">{fmtTemp(room?.eco)}</b></span>
+      <span class="k"><i class="sw c" aria-hidden="true"></i><span class="kw">{m.level.comfort}</span> <b class="num">{fmtTemp(room?.comfort)}</b></span>
+      <span class="k"><i class="sw e" aria-hidden="true"></i><span class="kw">{m.level.eco}</span> <b class="num">{fmtTemp(room?.eco)}</b></span>
       <span class="visually-hidden">{m.program.editTemps}</span>
       <span class="chev" aria-hidden="true"><Icon name="chevron" size={16} /></span>
     </button>
@@ -680,11 +703,11 @@
 <!-- Phone: the week as a strip of days, the selected day read top to bottom; a period opens its sheet. -->
 {#snippet phoneWeek()}
   <div class="phone-week">
-    <DayStrip week={vWeek!} {today} {selected} changed={vChanges} locks={vLocks} pending={vBusy} onselect={openDay} />
+    <DayStrip week={vWeek!} {today} {now} {selected} changed={vChanges} locks={vLocks} pending={vBusy} onselect={openDay} />
     <DayAgenda day={selected} segs={vWeek![selected]} base={(stored ? sBaseline : baseline)?.[selected] ?? null} {today} {nowMinute}
       comfort={fmtTemp(room?.comfort)} eco={fmtTemp(room?.eco)} edited={vChanges.includes(selected)} pending={vBusy || !editable}
       locked={vLocks[selected] ?? null} locks={vLocks} onopen={openPeriod} onadd={addOnSelected} oncopy={applyCopy}
-      copyNote={stored ? m.holidays.copyNote : undefined} bind:addEl />
+      copyNote={stored ? m.holidays.copyNote : undefined} bind:addEl onswipe={swipeDay} />
   </div>
 {/snippet}
 
@@ -738,7 +761,7 @@
         <div class="bar-text">
           <span class="count" class:muted={busy}>{barText}</span>
           {#if alsoOptions.length && !busy}
-            <button type="button" class="also" bind:this={alsoTrigger} aria-haspopup="dialog" onclick={() => (alsoOpen = true)}>
+            <button type="button" class="also hit" bind:this={alsoTrigger} aria-haspopup="dialog" onclick={() => (alsoOpen = true)}>
               {alsoTargets.length ? m.program.alsoForRooms(alsoTargets.map(roomTitle).join(', ')) : m.program.alsoFor}</button>
           {/if}
         </div>
@@ -806,8 +829,9 @@
     </div>
   {/if}
 {#if !house.loaded}
-  <!-- The page's shape until the house is known: the room chips, the temperatures and plan, the agenda, the editor. -->
-  <div class="sk" aria-hidden="true">
+  <!-- The page's shape until the house is known: the room chips, the temperatures and plan, the agenda, the editor.
+       It hands over to the page by a 150 ms cross-fade, out of the flow where it stood (nothing moves). -->
+  <div class="sk" aria-hidden="true" out:handOff bind:this={skelEl}>
     <div class="sk-row">{#each [64, 92, 120] as w (w)}<div class="skeleton" style:height="32px" style:width="{w}px"></div>{/each}{#if desktop.matches}<div
           class="skeleton" style:height="32px" style:width="min(30%, 420px)" style:margin-left="27px"></div>{/if}</div>
     {#if !desktop.matches}<div class="skeleton" style:height="20px" style:width="min(100%, 240px)"></div>{/if}
@@ -818,8 +842,9 @@
     </div>
   </div>
 {:else if !rooms.length}
-  <p class="muted">{m.program.noRooms}</p>
+  <p class="muted" in:fadeIn>{m.program.noRooms}</p>
 {:else}
+  <div class="loaded" in:fadeIn>
   <div class="rooms-row">
     <div class="rooms">
       {#if roomId}<Segmented variant="chips" hideHints={!desktop.matches} options={roomOptions} value={roomId} label={m.program.roomPicker}
@@ -888,6 +913,7 @@
     {#if !desktop.matches || vOffline}<div class="foot">{@render sendArea()}</div>{/if}
     {/if}
   {/if}
+  </div>
 {/if}
 
 {#if house.loaded && roomId}
@@ -1077,6 +1103,18 @@
   }
   .k b {
     font-weight: 600;
+  }
+  /* Below 360 px the swatch says which is which: the words leave the screen (they stay in the button's name), so Confort,
+     Éco and the chevron hold one line. */
+  @media (max-width: 359px) {
+    .kw {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
   }
   /* The same swatches as the agenda: comfort is the block, eco the empty well. */
   .sw {
@@ -1297,6 +1335,10 @@
   .foot > :global(*) {
     margin-top: 12px;
   }
+  /* The phone's docked bar keeps 16 px from « Copier vers… » above it. */
+  .foot > .dock {
+    margin-top: 16px;
+  }
 
 
   .warn {
@@ -1372,6 +1414,10 @@
     font-size: 14px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
+  }
+  /* « Aussi pour… »: 28 px of text, a 44 px hit area (`.hit`, 8 px over and under, inside the bar's padding). */
+  .also {
+    --ctl-h: 28px;
   }
   .also,
   .see {

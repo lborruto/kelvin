@@ -10,6 +10,7 @@
 <script lang="ts">
   import type { Day, DayLock } from '#lib/api/types.js';
   import { m } from '#lib/i18n/index.js';
+  import { untrack } from 'svelte';
   import { fade } from 'svelte/transition';
   import { dur, easeOut, reducedMotion, T } from '#lib/motion.js';
   import { addSlot, DEFAULT_STEP, fromMin, moveSlot, removeSlot, resizeSlot, type Seg } from '#lib/program.js';
@@ -176,6 +177,18 @@
     if (!ready || reducedMotion()) return { duration: 0 };
     return { duration, easing: easeOut, css: (t: number) => `opacity: ${t}; transform: scale(${0.9 + 0.1 * t})` };
   }
+  // A period added to the day on screen (« Ajouter une plage », a click on the bar) takes the selection: its handles
+  // show where it landed. Another day's periods (same day changed) never do.
+  let seenIds = untrack(() => ids);
+  let seenDay = untrack(() => day);
+  $effect.pre(() => {
+    const now = ids;
+    const sameDay = day === seenDay;
+    const added = now.length === seenIds.length + 1 ? now.findIndex((k) => !seenIds.includes(k)) : -1;
+    seenIds = now;
+    seenDay = day;
+    if (editable && sameDay && ready && added >= 0) untrack(() => (active = added));
+  });
   function barDown() {
     moved = false;
   }

@@ -107,6 +107,10 @@
   let idleRows = $derived(new Map((idle?.rows ?? []).map((r) => [r.key, r])));
   /** The row a field shows: the half-hour's, else the day's (a field with no day value is kept, unseen). */
   const shownRow = (r: Row): Row | null => (current || !idle ? r : (idleRows.get(r.key) ?? null));
+  /** A field's label for the row it shows: the day's « Puissance » row is its highest half-hour, so it reads « Pointe ». */
+  const labelOf = (s: Row): string => (s.key === 'power' && !current && idleRows.get('power') === s ? m.inspector.powerDay : (readout.rows.find((x) => x.key === s.key)?.label ?? s.label));
+  /** Every label a field takes over the day: only Puissance changes its name (the half-hour's mean, the day's peak). */
+  const labelsOf = (r: Row): string[] => (r.key === 'power' && idleRows.has('power') ? [r.label, m.inspector.powerDay] : [r.label]);
   /** « Dehors » may fill in after the day (the hours arrive on their own): its widest texts are held from the start, so
    *  the field never grows under the reader. Never shown (never current). */
   let outdoorSizers = $derived<Inspection | null>(
@@ -123,6 +127,9 @@
         }
       : null
   );
+  /** The readout's cells: the day's figures first, the half-hour-only ones (Tarif, Prix) last. */
+  const LAST = ['rate', 'price'];
+  const fieldOrder = (rows: Row[]): Row[] => [...rows.filter((r) => !LAST.includes(r.key)), ...rows.filter((r) => LAST.includes(r.key))];
   let variants = $derived.by(() => {
     const byKey = new Map<string, Map<string, Row>>();
     for (const r of [idle ?? readInterval(null, ctx), ...readings, ...(outdoorSizers ? [outdoorSizers] : [])]) {
@@ -139,17 +146,23 @@
 {#if !intervals.length}
   <p class="muted empty">{m.curve.empty}</p>
 {:else}
-  <!-- A fixed row above the chart, so nothing covers the bars; its fields never change for the day. -->
-  <dl class="readout">
+  <!-- A fixed grid above the chart (2 columns, 4 from 560 px of chart, the moment taking two), so nothing covers the bars;
+       its cells never change for the day. Tarif and Prix, which have no whole-day value, take the last cells: at rest
+       they trail, unseen. -->
+  <div class="ro-box"><dl class="readout">
     <div class="when">
       <dt class="visually-hidden">{m.curve.hour}</dt>
       <dd class="num">{#if current}{readout.title}{:else if idle}{idle.title}{:else}{m.curve.idle}<span class="wide">{m.curve.idleKeys}</span>{/if}</dd>
     </div>
-    {#each readout.rows as r (r.key)}
+    {#each fieldOrder(readout.rows) as r (r.key)}
       {@const s = shownRow(r)}
       {@const cur = s ? variantId(s) : null}
+      {@const labels = labelsOf(r)}
+      {@const curLabel = s ? labelOf(s) : r.label}
       <div class="field" class:off={!s}>
-        <dt>{r.label}</dt>
+        <!-- The label follows the value shown (« Pointe » for the day, « Puissance moyenne » for a half-hour); both are
+             laid out in one cell, so scrubbing never reflows the field. -->
+        <dt>{#if labels.length > 1}<span class="lbls">{#each labels as l (l)}<span class="v" class:cur={l === curLabel} aria-hidden={l === curLabel ? undefined : 'true'}>{l}</span>{/each}</span>{:else}{r.label}{/if}</dt>
         <dd class="num">
           {#each variants.get(r.key) ?? [] as [id, v] (id)}
             <span class="v" class:cur={id === cur} aria-hidden={id === cur ? undefined : 'true'}>
@@ -159,7 +172,7 @@
         </dd>
       </div>
     {/each}
-  </dl>
+  </dl></div>
   <div class="plot" class:fill style:--h="{height}px" bind:clientWidth={width} bind:clientHeight={slot}>
     <svg viewBox="0 0 {W} {H}" width={W} height={H} role="img" aria-label={lineSentence ? `${label}. ${lineSentence}` : label}>
       {#each yTicks as t (t)}
@@ -251,19 +264,33 @@
 {/if}
 
 <style>
-  /* Fields flow at their day's width (above), so where a row wraps depends on the day and the width only. */
+  /* A fixed grid answering to the chart's width (never to its texts): two columns, four from 560 px. Each cell is as
+     tall as its tallest text of the day, so scrubbing never reflows it. */
+  .ro-box {
+    container-type: inline-size;
+  }
   .readout {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 18px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 12px;
     margin: 0 0 10px;
     font-size: 12px;
+    line-height: 1.25;
   }
   .when {
-    flex: 1 0 100%;
     min-width: 0;
     font-size: 13px;
     font-weight: 600;
+    align-self: center;
+  }
+  @container (min-width: 560px) {
+    .readout {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px 18px;
+    }
+    .when {
+      grid-column: span 2;
+    }
   }
   .when dd {
     min-height: 1lh;
@@ -280,14 +307,10 @@
       display: inline;
     }
   }
-  /* A field is as wide as its widest text of the day, capped at the row (a long reason then wraps, in every variant). */
   .field {
-    flex: 0 1 auto;
     min-width: 0;
-    max-width: 100%;
   }
   .field dt {
-    white-space: nowrap;
     color: var(--mu);
   }
   /* A field with no whole-day value (Tarif, Prix) while the day is shown: its box stays, unseen (no reflow). */
@@ -304,6 +327,9 @@
   dd {
     margin: 0;
   }
+  .lbls {
+    display: grid;
+  }
   .field dd {
     display: grid;
     font-size: 13px;
@@ -319,7 +345,6 @@
   }
   .val {
     display: block;
-    white-space: nowrap;
   }
   .est {
     margin-left: 4px;

@@ -458,6 +458,7 @@ export const en: Messages = {
     week: (n: number, range: string) => `Week ${n} · ${range}`,
     weekSpoken: (n: number) => `week ${n}`,
     weekShort: (n: number) => `W${n}`,
+    weekNarrow: (n: number, range: string) => `Wk ${n} · ${range}`,
     dayBefore: 'the previous day',
     weekBefore: 'the previous week',
     span: (a: string, b: string) => `${a}${NB}–${NB}${b}`
@@ -497,6 +498,7 @@ export const en: Messages = {
     radiatorsSpoken: 'radiators',
     noData: 'no Linky data',
     power: 'Mean power',
+    powerDay: 'Max power',
     energyWh: 'Energy',
     rate: 'Rate',
     price: 'Price',
@@ -594,7 +596,10 @@ export const en: Messages = {
     radNone: 'Radiators: no reading over this period.',
     noData: 'No data for this period.'
   },
-  periodNav: { group: 'Period shown', prev: 'Previous period', next: 'Next period', latest: 'Latest day' },
+  periodNav: {
+    group: 'Period shown', prev: 'Previous period', next: 'Next period',
+    latest: { day: 'Latest day', week: 'Latest week', month: 'Latest month', year: 'Latest year' }
+  },
   bars: { empty: 'No data yet.', period: 'Period', bars: (label: string) => `Chart bars: ${label}` },
   outdoorLine: {
     legend: 'Outdoor temperature',
@@ -890,7 +895,7 @@ export const en: Messages = {
     // Chart, Courbe, period bar
     notSplit: 'Not split',
     day: 'Whole day',
-    peakAt: (w: string, t: string) => `peak ${w} at ${t}`,
+    peakAt: (w: string, t: string) => `max power ${w} at ${t}`,
     tempAvg: (t: string) => `avg ${t}`,
     scrubHint: 'Hover, touch or use ← → to read each half-hour',
     barView: (view: string) => `· ${view}`,
@@ -1611,6 +1616,8 @@ export const en: Messages = {
   },
   maison: {
     billMethod: 'Method',
+    loadFailed: 'Kelvin hasn’t answered',
+    loadFailedHint: 'Couldn’t load your home. Try again in a moment.',
     dateLine: (date: string, time: string) => `${date} · ${time}`,
     chips: 'Summary',
     climate: 'Climate',
@@ -1716,6 +1723,7 @@ export const en: Messages = {
     ecoLimit: (delta: string) => `Eco cannot go above Comfort − ${delta}`,
     editComfort: 'Change Comfort',
     boostLeft: (left: string) => `Boost · ${left} left`,
+    boostLeftShort: (left: string) => `${left} left`,
     programTemps: 'Schedule temperatures',
     programLastKnown: 'Schedule, last known',
     month: (day: number) => `This month, to the ${ordinal(day)}`,

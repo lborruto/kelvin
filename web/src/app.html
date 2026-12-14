@@ -70,14 +70,52 @@
       })();
     </script>
     <style>
-      /* First paint before the app loads (removed by the root layout): the page ground, the
-         wordmark and three card-sized blocks. A fixed overlay, so its removal moves nothing. */
-      #kv-shell { position: fixed; inset: 0; z-index: 100; background: #0b0b0d; color: #f5f5f7;
-        font: 700 15px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif; padding: 20px 16px; }
-      #kv-shell i { display: block; height: 150px; margin-top: 10px; border-radius: 20px; background: #1b1b1f; }
-      #kv-shell b { display: block; height: 22px; width: 7em; margin: 18px 0 14px; border-radius: 6px; background: #1b1b1f; }
-      @media (min-width: 1024px) { #kv-shell { padding: 28px 32px 0 252px; } #kv-shell i { max-width: 640px; } }
-      @media (min-width: 1024px) and (max-width: 1279px) { #kv-shell { padding-left: 120px; } }
+      /* First paint before the app loads (faded out by the root layout over the app's own skeletons): the page
+         ground and ghosts in the places of what comes, by the shape of the route (data-shape, set below): Maison's
+         title bar, chips and two-column tiles, or a title and blocks; the tab bar (phone) or the sidebar (desktop).
+         Never a word or a value. A fixed overlay, so its leaving moves nothing. */
+      #kv-shell { position: fixed; inset: 0; z-index: 100; overflow: hidden; background: #0b0b0d; color: #f5f5f7;
+        font: 400 15px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif; padding: 12px 16px; }
+      #kv-shell .g i, #kv-shell .g b { display: block; flex: none; background: #1b1b1f; }
+      #kv-shell .hd { display: flex; align-items: center; gap: 8px; height: 40px; margin-top: 2px; }
+      #kv-shell .t { width: 108px; height: 28px; margin-right: auto; border-radius: 8px; }
+      #kv-shell .a { width: 98px; height: 40px; border-radius: 99px; }
+      #kv-shell .o { width: 36px; height: 36px; border-radius: 50%; }
+      #kv-shell .ln { width: 150px; height: 13px; margin-top: 8px; border-radius: 6px; }
+      #kv-shell .cr { display: flex; gap: 10px; margin-top: 15px; }
+      #kv-shell .cr i { width: 124px; height: 46px; border-radius: 99px; }
+      #kv-shell .cr i + i { width: 130px; }
+      #kv-shell .cr i + i + i { width: 196px; }
+      #kv-shell .lb { width: 90px; height: 22px; margin-top: 18px; border-radius: 6px; }
+      #kv-shell .tl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+      #kv-shell .tl i { height: 150px; border-radius: 20px; }
+      #kv-shell .rw { height: 64px; margin-top: 10px; border-radius: 20px; }
+      #kv-shell .mx .lb + .w, #kv-shell .rw + .lb { margin-top: 10px; }
+      #kv-shell .w { height: 170px; border-radius: 22px; }
+      #kv-shell .k1 { height: 330px; margin-top: 33px; border-radius: 22px; }
+      #kv-shell .k2 { height: 236px; margin-top: 14px; border-radius: 22px; }
+      #kv-shell .g .sd { display: none; }
+      #kv-shell .g .tb { position: fixed; inset: auto 0 0; height: calc(63px + env(safe-area-inset-bottom)); background: #111113;
+        border-top: 1px solid #26262b; }
+      #kv-shell:not([data-shape='maison']) .g :is(.a, .o, .mx), #kv-shell[data-shape='maison'] .gn,
+        #kv-shell[data-shape='bare'] .g, #kv-shell.late .g { display: none; }
+      @media (min-width: 1024px) {
+        #kv-shell { padding: 28px 32px 0 252px; }
+        #kv-shell .g :is(.tb, .rw, .w), #kv-shell .g .rw + .lb { display: none; }
+        #kv-shell .g .sd { display: block; position: fixed; inset: 0 auto 0 0; width: 220px; background: #111113;
+          border-right: 1px solid #26262b; }
+        #kv-shell .hd { height: 35px; margin-top: 0; }
+        #kv-shell .t { width: 120px; height: 26px; }
+        #kv-shell .ln { margin-top: 7px; }
+        #kv-shell .cr { margin-top: 20px; }
+        #kv-shell .lb { width: 152px; }
+        #kv-shell .tl { grid-template-columns: 254px 254px; gap: 18px; }
+        #kv-shell .tl i { height: 232px; border-radius: 22px; }
+        #kv-shell .k1, #kv-shell .k2 { max-width: 810px; }
+        #kv-shell .k1 { margin-top: 41px; }
+        #kv-shell .k2 { margin-top: 16px; }
+      }
+      @media (min-width: 1024px) and (max-width: 1279px) { #kv-shell { padding-left: 120px; } #kv-shell .g .sd { width: 88px; } }
       /* Offline first load (direction-2 §7): if the app has not started after 8 s, say why, in the page's
          language (the strings mirror m.page.unreachable and m.common.retry; app-shell.test.ts checks). */
       #kv-shell .off { display: none; margin: 18px 0 0; max-width: 420px; font-weight: 400; font-size: 13px; }
@@ -90,7 +128,14 @@
   </head>
   <body data-sveltekit-preload-data="hover">
     <div id="kv-shell">
-      <span aria-hidden="true">Kelvin<b></b><i></i><i></i><i></i></span>
+      <div class="g" aria-hidden="true">
+        <i class="sd"></i><i class="tb"></i>
+        <div class="hd"><b class="t"></b><b class="a"></b><b class="o"></b></div>
+        <b class="ln"></b>
+        <div class="mx"><div class="cr"><i></i><i></i><i></i></div>
+          <b class="lb"></b><div class="tl"><i></i><i></i></div><i class="rw"></i><b class="lb"></b><i class="w"></i></div>
+        <div class="gn"><i class="k1"></i><i class="k2"></i></div>
+      </div>
       <div class="off" role="status">
         <!-- shell-offline:start -->
         <p lang="fr">Kelvin n’est pas joignable. Vérifiez la connexion à la maison (Wi-Fi ou VPN).</p>
@@ -101,6 +146,10 @@
       </div>
     </div>
     <script>
+      // The ghosts take the shape of the route: Maison, the sign-in (the ground alone) or any other page.
+      (function (s, p) {
+        if (s) s.setAttribute('data-shape', p === '/' || /^\/rooms\//.test(p) ? 'maison' : p === '/login' ? 'bare' : 'page');
+      })(document.getElementById('kv-shell'), location.pathname);
       // The app removes #kv-shell when it starts; still there after 8 s, the shell says Kelvin is unreachable.
       // « Réessayer » reloads through a listener: the Content-Security-Policy allows no inline handler.
       document.querySelectorAll('#kv-shell [data-reload]').forEach(function (b) {

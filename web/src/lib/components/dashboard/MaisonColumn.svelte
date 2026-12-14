@@ -62,11 +62,16 @@
 </section>
 
 <style>
+  /* The columns of a row end level (Tableau's grid stretches them): the last tile takes what is left. */
   .col {
-    display: grid;
+    display: flex;
+    flex-direction: column;
     gap: 10px;
-    align-content: start;
     min-width: 0;
+  }
+  .col > :global(:last-child),
+  .col > :global(.keep:last-child > *) {
+    flex: 1 0 auto;
   }
   .keep {
     display: contents;

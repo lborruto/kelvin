@@ -144,6 +144,13 @@
   // (a fade, sliding a few px away from where the new one comes from); the new set grows (CSS, above) and, after
   // ‹ or ›, slides in from that side. Transform and opacity on one <g>; the plot's box never changes.
   const SLIDE = 16;
+  /** The direction the current set came from, fixed when it arrives (a later `dir` never restarts its animations).
+   *  A set that slides in after ‹ › arrives by that slide alone: its bars do not also grow from the baseline, so the
+   *  swap reads as one move with no empty frame between the two sets. */
+  let setDir = $derived.by(() => {
+    void signature;
+    return untrack(() => (reducedMotion() ? 0 : dir));
+  });
   function arrive(_n: Element, { dir: d }: { dir: number }): TransitionConfig {
     if (reducedMotion() || !d) return { duration: 0 };
     return { duration: T.enter, easing: easeOut, css: (t, u) => `opacity: ${t}; transform: translateX(${d * u * SLIDE}px)` };
@@ -330,7 +337,7 @@
         <text class="unit t" x={W - PAD.right + 6} y="9">{m.outdoorLine.unitTemp}</text>
       {/if}
       {#key signature}
-      <g class="set" in:arrive={{ dir }} out:leave={{ dir }}>
+      <g class="set" class:slid={setDir !== 0} in:arrive={{ dir }} out:leave={{ dir }}>
       {#each groups as g, gi (g.label)}
         <!-- One layer per bar: its parts grow together from the baseline (a part growing alone floats above the gap). -->
         <g class="bar" style:--p={sweep(gi)}>
@@ -502,6 +509,18 @@
     stroke: var(--s1);
     stroke-width: 4;
     stroke-linecap: round;
+  }
+  /* After ‹ ›: the set slides in whole (`arrive`), every mark already drawn. */
+  .set.slid .bar,
+  .set.slid .mark,
+  .set.slid .knock,
+  .set.slid .ghost,
+  .set.slid .t-line.draw,
+  .set.slid .t-halo,
+  .set.slid .t-line.fc,
+  .set.slid .t-dot,
+  .set.slid .t-dot-halo {
+    animation: none;
   }
   @media (prefers-reduced-motion: reduce) {
     .bar {

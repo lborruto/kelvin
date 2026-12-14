@@ -137,7 +137,7 @@ describe('TariffForm v2', () => {
 
   it('seasonal off-peak hours split the months, and a month left out is named', async () => {
     render(TariffForm, { settings, onsaved: vi.fn() });
-    await fireEvent.click(screen.getByLabelText('Heures creuses différentes selon la saison'));
+    await fireEvent.click(screen.getByRole('switch', { name: 'Heures creuses différentes selon la saison' }));
     const seasons = screen.getAllByRole('group', { name: 'Mois' });
     expect(seasons.length).toBe(2);
     await fireEvent.click(within(seasons[1]).getByLabelText(/avr/));

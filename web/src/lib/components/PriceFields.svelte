@@ -34,7 +34,7 @@
       {@const c = colour(key)}
       <label class="field">
         <span class="cap">{#if c}<TempoDot colour={c} />{/if}{#if h}<Swatch series={h} size={8} />{/if}{m.tariff.rate[key]}</span>
-        <input class="w-price" inputmode="decimal" autocomplete="off" bind:value={values[key]} onblur={() => (left[key] = true)}
+        <input class="w-price" inputmode="decimal" enterkeyhint="next" autocomplete="off" bind:value={values[key]} onblur={() => (left[key] = true)}
           aria-invalid={bad.includes(key) ? 'true' : undefined} aria-describedby={bad.includes(key) ? `${uid}-bad` : undefined} />
       </label>
     {/each}

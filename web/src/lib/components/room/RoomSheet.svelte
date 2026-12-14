@@ -18,9 +18,14 @@
   import RoomPanel from './RoomPanel.svelte';
 
   let roomId = $derived(roomSheetOf(page.url));
-  let room = $derived(roomId ? house.room(roomId) : undefined);
+  /** The room on screen: the last one asked, so the sheet keeps its content while it slides out after the
+   * parameter is gone (the Sheet draws it only while open or leaving). */
+  let lastId: string | null = null;
+  let shownId = $derived.by(() => (roomId ? (lastId = roomId) : lastId));
+  let room = $derived(shownId ? house.room(shownId) : undefined);
   let title = $derived(room ? roomName(room) : m.room.title);
-  let boostFirst = $derived(page.url.searchParams.has(ROOM_SHEET_BOOST));
+  let lastBoost = false;
+  let boostFirst = $derived.by(() => (roomId ? (lastBoost = page.url.searchParams.has(ROOM_SHEET_BOOST)) : lastBoost));
   /** The history entry under this one is the same page without the sheet: closing steps back to it. */
   let backable = false;
   /** What opened the sheet (the sidebar row, the tile): focus goes back to it on close. */
@@ -53,9 +58,11 @@
   };
 </script>
 
-<Sheet open={!!roomId} {title} hideTitle noClose tone="modal" width={920} tall {trigger} onclose={close} class="room-sheet">
-  {#if roomId}
-    {#key roomId}<RoomPanel {roomId} layout={desktop.matches ? 'modal' : 'sheet'} {boostFirst} onclose={close} />{/key}
+<!-- The panel's head (the name row) drags the phone sheet like a title row (DESIGN « Sheet »). -->
+<Sheet open={!!roomId} {title} hideTitle noClose tone="modal" width={920} tall {trigger} onclose={close} class="room-sheet"
+  dragZone=".hd">
+  {#if shownId}
+    {#key shownId}<RoomPanel roomId={shownId} layout={desktop.matches ? 'modal' : 'sheet'} {boostFirst} onclose={close} />{/key}
   {/if}
 </Sheet>
 
@@ -83,6 +90,10 @@
     }
     :global(dialog.room-sheet .body) {
       padding: 0 18px calc(24px + env(safe-area-inset-bottom));
+    }
+    /* The head drags the sheet (`dragZone`): a vertical pan there is the sheet's, a horizontal one stays the page's. */
+    :global(dialog.room-sheet .content .hd) {
+      touch-action: pan-x;
     }
   }
 </style>

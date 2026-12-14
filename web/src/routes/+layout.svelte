@@ -9,13 +9,14 @@
   import { loginHref } from '#lib/auth.js';
   import AwaySheet from '#lib/components/AwaySheet.svelte';
   import Banner from '#lib/components/Banner.svelte';
+  import { settingsNav } from '#lib/components/settings/SettingsHeader.svelte';
   import ChartDefs from '#lib/components/ChartDefs.svelte';
   import Sidebar from '#lib/components/Sidebar.svelte';
   import TabBar from '#lib/components/TabBar.svelte';
   import Toasts from '#lib/components/Toasts.svelte';
   import { initLocale, m } from '#lib/i18n/index.js';
-  import { reducedMotion } from '#lib/motion.js';
-  import { ROUTES, sheetOnly } from '#lib/paths.js';
+  import { reducedMotion, T } from '#lib/motion.js';
+  import { isActive, NAV, ROUTES, sheetOnly } from '#lib/paths.js';
   import RoomSheet from '#lib/components/room/RoomSheet.svelte';
   import { alerts } from '#lib/stores/alerts.svelte.js';
   import { announcer } from '#lib/stores/announcer.svelte.js';
@@ -58,9 +59,24 @@
     if (page.url.pathname !== ROUTES.login) void goto(loginHref(page.url), { replace: true });
   }
 
-  // The static first-paint shell in app.html (a fixed overlay, so removing it moves nothing).
+  // The static first-paint shell in app.html (a fixed overlay, so removing it moves nothing): it fades out over
+  // the app's own skeletons, which sit where its ghosts were; at once under reduced motion.
   $effect(() => {
-    document.getElementById('kv-shell')?.remove();
+    const shell = document.getElementById('kv-shell');
+    if (!shell) return;
+    if (reducedMotion()) return shell.remove();
+    shell.style.pointerEvents = 'none';
+    shell.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T.exit, easing: 'ease', fill: 'forwards' }).finished.then(
+      () => shell.remove(),
+      () => shell.remove()
+    );
+  });
+
+  // iOS Safari applies `:active` (every press state) only on a page that listens to touches: one passive no-op.
+  $effect(() => {
+    const none = () => {};
+    document.addEventListener('touchstart', none, { passive: true });
+    return () => document.removeEventListener('touchstart', none);
   });
 
   // The service worker: a new version is looked for at load, when the tab comes back and every hour, and never
@@ -106,28 +122,76 @@
 
   // Page changes cross-fade under a still sidebar, tab bar and banner (view-transition names below).
   // Opening or closing the room sheet (`?sheet=`) is not a page change: the sheet has its own motion.
+  // The change says where it goes (`html[data-nav]`, app.css): between two nav sections a short cross-fade (`tab`),
+  // one level deeper in a section a push from the right on a phone (`push`), back up its mirror (`pop`); anything
+  // else keeps the fade and rise. The attribute lives only as long as the transition.
+  let navSeq = 0;
   onNavigate((navigation) => {
     if (!document.startViewTransition || reducedMotion()) return;
     if (sheetOnly(navigation.from?.url, navigation.to?.url)) return;
+    const kind = navKind(navigation.from?.url.pathname, navigation.to?.url.pathname);
+    const root = document.documentElement;
+    const mine = ++navSeq;
     return new Promise((resolve) => {
-      document.startViewTransition(async () => {
+      if (kind) root.dataset.nav = kind;
+      else delete root.dataset.nav;
+      const vt = document.startViewTransition(async () => {
         resolve();
         await navigation.complete;
+      });
+      void vt.finished.finally(() => {
+        if (mine === navSeq) delete root.dataset.nav;
       });
     });
   });
 
-  // SvelteKit leaves focus on <body> after a navigation: start keyboard users at the new page's
-  // title instead of the top of the sidebar. A link that kept focus (a room card) keeps it.
-  // The room sheet opening or closing over the page is not a page change (the sheet moves focus itself).
+  function navKind(from: string | undefined, to: string | undefined): 'tab' | 'push' | 'pop' | null {
+    if (!from || !to || from === to) return null;
+    const section = (p: string) => NAV.find((n) => isActive(p, n.href))?.href ?? null;
+    const [a, b] = [section(from), section(to)];
+    if (!a || !b) return null;
+    if (a !== b) return 'tab';
+    const depth = (p: string) => p.split('/').filter(Boolean).length;
+    const d = depth(to) - depth(from);
+    return d > 0 ? 'push' : d < 0 ? 'pop' : null;
+  }
+
+  // SvelteKit leaves focus on <body> after a navigation: start keyboard users at the new page's title instead of
+  // the top of the sidebar. Focus already inside the new page, or in a dialog, stays. The page that leaves may stay
+  // in main for its outro, link and h1 included: until it is gone, its focused link is not « kept » and its h1
+  // is not the new one, so the move waits for main to hold one h1 (at most a second). The room sheet opening or
+  // closing over the page is not a page change (the sheet moves focus itself).
   afterNavigate(({ type, from, to }) => {
+    // « ‹ Réglages » goes back in history only when the entry behind is the overview (SettingsHeader).
+    if (to) settingsNav(from?.url ?? null, to.url, type);
     if (type === 'enter' || to?.url.hash) return;
     if (sheetOnly(from?.url, to?.url)) return;
-    if (document.activeElement && document.activeElement !== document.body) return;
-    const h1 = document.querySelector<HTMLElement>('main h1');
-    if (!h1) return;
-    h1.tabIndex = -1;
-    h1.focus({ preventScroll: true });
+    const main = document.getElementById('content');
+    if (!main) return;
+    const clicked = document.activeElement;
+    // The old page is still there: two h1, or the focused element (the link that was followed) still in main.
+    const leaving = () => main.querySelectorAll('h1').length > 1 || (!!clicked && clicked.isConnected && main.contains(clicked));
+    const land = () => {
+      const a = document.activeElement;
+      if (a && a !== document.body && a.isConnected && (main.contains(a) || a.closest('dialog, [role="dialog"], [popover]'))) return;
+      const h1 = main.querySelector<HTMLElement>('h1');
+      if (!h1) return;
+      h1.tabIndex = -1;
+      h1.focus({ preventScroll: true });
+    };
+    if (!leaving()) return land();
+    const watch = new MutationObserver(() => {
+      if (leaving()) return;
+      stop();
+      land();
+    });
+    // Still there after a second: it was not leaving (a control of a layout both pages share); it keeps focus.
+    const timer = setTimeout(() => stop(), 1000);
+    const stop = () => {
+      watch.disconnect();
+      clearTimeout(timer);
+    };
+    watch.observe(main, { childList: true, subtree: true });
   });
 
   // A route chunk on a slow network: a thin bar after 150 ms, so a fast navigation shows nothing.
@@ -273,10 +337,10 @@
   /* 1024–1279 px: the sidebar is a rail (Sidebar.svelte), so the page is not squeezed. */
   @media (min-width: 1024px) and (max-width: 1279px) {
     .app {
-      grid-template-columns: 88px minmax(0, 1fr);
+      grid-template-columns: var(--rail-w) minmax(0, 1fr);
     }
     .progress {
-      left: 88px;
+      left: var(--rail-w);
     }
   }
   .skip {

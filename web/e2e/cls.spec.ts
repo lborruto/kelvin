@@ -17,7 +17,7 @@ ROUTES.push('/rooms/p-ch2');
 // sheet draw without moving each other.
 ROUTES.push('/energy?sheet=p-salon', '/schedule?sheet=p-salon');
 // Plan 15 « Météo et coût » with the demo place: Maison's « Demain » (phone Bill + Demain 164 px, desktop Demain +
-// Hier 134 px), the room sheet's « Froid » row (skeleton 136 px) and Énergie scrolled to the panel.
+// Hier, levelled with the rooms column), the room sheet's « Froid » row (skeleton 136 px) and Énergie scrolled to the panel.
 ROUTES.push('/energy#weather-cost');
 
 test.describe('CLS matrix', () => {

@@ -85,6 +85,13 @@
     color: var(--tx);
     transform: translateX(5px);
   }
+  /* A touch screen: the press waits --t-touch-delay, so a scroll that starts on a card does not flash it. */
+  @media (pointer: coarse) {
+    .hcard:active,
+    .hcard:active .chev {
+      transition-delay: var(--t-touch-delay);
+    }
+  }
   /* Arriving once with the data (the overview staggers its cards). */
   .hcard.arrive {
     animation: kv-rise var(--t-enter) var(--ease-out) var(--arrive, 0ms) backwards;
@@ -221,8 +228,21 @@
       opacity: 1;
       transition-duration: var(--t-press);
     }
-    .hcard > * {
+    @media (pointer: coarse) {
+      .hcard:active::before {
+        transition-delay: var(--t-touch-delay);
+      }
+    }
+    /* Above the tint: the card's parts, and the disc and chevron of .top (display: contents here); never the h3,
+       whose link stretches over the whole card. */
+    .hcard > *,
+    .top > :not(h3) {
       position: relative;
+    }
+    /* Drawn over the link (the summary is plain text in a row), so a tap on them goes through to it. */
+    .top > :not(h3),
+    .sum {
+      pointer-events: none;
     }
     .hcard:has(h3 a:focus-visible) {
       outline-offset: -2px;

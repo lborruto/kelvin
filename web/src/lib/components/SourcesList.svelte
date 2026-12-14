@@ -7,7 +7,6 @@
   import { untrack } from 'svelte';
   import { fmtTime, fmtWeekdayTime, parisTodayIso } from '#lib/format.js';
   import { m } from '#lib/i18n/index.js';
-  import { dur, T } from '#lib/motion.js';
   import type { SourceRow } from '#lib/sources.js';
   import { detail } from '#lib/stores/detail.svelte.js';
   import FicheBody from './FicheBody.svelte';
@@ -25,7 +24,7 @@
   const time = (ms: number) => (parisTodayIso(ms) === parisTodayIso(now) ? fmtTime(ms) : fmtWeekdayTime(ms));
 </script>
 
-<ul class="sources" style:--slide="{dur(T.enter)}ms">
+<ul class="sources">
   {#each rows as r (r.key)}
     {@const isOpen = !!open[r.key]}
     <li>
@@ -100,10 +99,16 @@
   .chev {
     display: inline-flex;
     color: var(--mu);
-    transition: transform var(--slide) var(--ease-out);
+    transition: transform var(--t-enter) var(--ease-out);
   }
   .chev.open {
     transform: rotate(90deg);
+  }
+  /* Reduced motion: the chevron turns at once (the open region says the state). */
+  @media (prefers-reduced-motion: reduce) {
+    .chev {
+      transition: none;
+    }
   }
   .region {
     padding: 0 0 12px 20px;

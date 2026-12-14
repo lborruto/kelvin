@@ -346,7 +346,15 @@ depends on.
   (`dur()` returns 0 under reduced motion — pass it to every Svelte transition); what moves and why is DESIGN « Motion »:
   only the heat aura loops, selection marks slide (`thumb`), figures roll (`Tick`), data marks arrive once and within
   520 ms (e2e waits for no finite animation), nothing eases while a pointer drags; an e2e reading the DOM right after
-  a change polls, since a leaving node stays for its 150 ms fade; a pending
+  a change polls, since a leaving node stays for its 150 ms fade (Énergie's old board as an inert `aria-hidden` copy
+  after a view switch, the old period label, Programme's old day header, a skeleton handing over; a `Tick` figure is
+  one text node at rest, its rolling cells `aria-hidden`); Maison's arrival plays once per app session. A sheet's
+  content stays mounted while it leaves, so a value waiting in it is flushed on close (`flushDrafts`), never on
+  unmount. Press feedback is styling only: buttons, chips, tiles and segments scale to 0.97 (`--t-press` in,
+  `--t-state` back), grouped-list rows tint instead; −/+ show it on touch down (`pressable`) but still step on the
+  release; the root layout's passive `touchstart` listener is what makes iOS apply `:active`, keep it. The room
+  sheet's boost preview edits the boost temperature through its own `SendDraft`: it never touches the setpoint's
+  draft and sends nothing on close; a pending
   control shows the shared dashed→solid edge; controls that can hold focus are paused with
   `aria-disabled` and a guarded handler, never native `disabled`; every route shows skeletons
   before data, never placeholder values; no horizontal scroll from 320 px and CLS < 0.05

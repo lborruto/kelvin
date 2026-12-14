@@ -15,10 +15,12 @@ async function energyAway(page: Page) {
   await page.goto('/energy');
   await settled(page);
   await page.getByRole('radio', { name: 'Semaine', exact: true }).click();
-  await expect(page.locator('.panels')).toHaveAttribute('aria-busy', 'false');
+  await expect(page.locator('.panels:not(.board-ghost)')).toHaveAttribute('aria-busy', 'false'); // the old board's copy fades for 150 ms
   const label = page.locator('#period-label');
   const before = (await label.textContent())!;
   await page.getByRole('button', { name: 'Période précédente' }).click();
+  // The old label leaves for 150 ms beside the new one: read it once it is alone.
+  await expect(label.locator('.t')).toHaveCount(1);
   await expect(label).not.toHaveText(before);
   await settled(page);
   await page.evaluate(() => scrollTo(0, 240));

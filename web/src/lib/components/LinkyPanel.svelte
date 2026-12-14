@@ -85,7 +85,7 @@
     <div class="fields">
     <label class="field">
       <span>{m.linky.pdl}</span>
-      <input class="pdl" inputmode="numeric" autocomplete="off" maxlength="14" bind:value={prm} />
+      <input class="pdl" inputmode="numeric" enterkeyhint="next" autocomplete="off" spellcheck="false" maxlength="14" bind:value={prm} />
     </label>
     <div class="tok">
     <label class="field">
@@ -94,6 +94,9 @@
         class="w-text"
         type="password"
         autocomplete="new-password"
+        autocapitalize="off"
+        spellcheck="false"
+        enterkeyhint="done"
         placeholder={status.token_set ? m.linky.tokenPlaceholder : ''}
         aria-describedby={status.token_set ? `${uid}-keep` : undefined}
         bind:value={token} />

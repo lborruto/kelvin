@@ -23,13 +23,14 @@
     mode?: 'new' | 'fix';
     /** « Annuler »: the editor closes without saving (absent when there is no tariff to go back to). */
     oncancel?: (() => void) | null;
-    /** Focus the first field (the date) when the editor opens. */
+    /** Focus the first field (the date) when the editor opens with a keyboard or a mouse. Opened by a finger
+     * (`pointer: coarse`) the field is left alone (no ring, no native wheel): the page focuses the form's heading. */
     autofocus?: boolean;
   }
   let { settings, onsaved, contractSlots = null, mode = 'new', oncancel = null, autofocus = false }: Props = $props();
   let dateField = $state<HTMLInputElement>();
   $effect(() => {
-    if (autofocus) dateField?.focus();
+    if (autofocus && !window.matchMedia?.('(pointer: coarse)')?.matches) dateField?.focus();
   });
 
   const dec = (v: number | null | undefined) => (v == null ? '' : locale.current === 'en' ? String(v) : String(v).replace('.', ','));
@@ -188,7 +189,7 @@
       <span>{m.tariff.kva}</span>
       <select class="w-kva" bind:value={kva}>{#each kvaOptions as k (k)}<option value={k}>{m.tariff.kvaValue(k)}</option>{/each}</select>
     </label>
-    <label class="field"><span>{m.tariff.subscription}</span><input class="w-price" inputmode="decimal" autocomplete="off" bind:value={sub} /></label>
+    <label class="field"><span>{m.tariff.subscription}</span><input class="w-price" inputmode="decimal" enterkeyhint="next" autocomplete="off" bind:value={sub} /></label>
   </div>
 
   <PriceFields {option} bind:values={rates} />
@@ -285,15 +286,24 @@
       position: sticky;
       bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 8px);
       z-index: 1;
-      margin: 0 -16px -14px;
-      padding: 10px 16px 14px;
+      /* Inside the form's 1 px --field edge (the section's inset shadow), so its side lines run on past the bar
+         to the bottom corners; the corners are concentric with the form's. */
+      margin: 0 -15px -13px;
+      padding: 10px 15px 13px;
       background: var(--s1);
       border-top: 1px solid var(--line);
-      border-radius: 0 0 var(--r-widget) var(--r-widget);
+      border-radius: 0 0 calc(var(--r-widget) - 1px) calc(var(--r-widget) - 1px);
     }
   }
   input[readonly] {
     color: var(--mu);
+  }
+  /* A finger: the field itself opens the time wheel, so the clock glyph goes and « 22:00 » stays whole in
+     --w-time from 320 px. A mouse keeps it. */
+  @media (pointer: coarse) {
+    input[type='time']::-webkit-calendar-picker-indicator {
+      display: none;
+    }
   }
   .error {
     color: var(--bad);

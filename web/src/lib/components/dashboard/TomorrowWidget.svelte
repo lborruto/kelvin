@@ -75,29 +75,23 @@
   .line + .line {
     margin-top: 4px;
   }
-  /* The weather line holds one line (two in the compact pair) whether loading, shown or « — »: no shift (CLS). */
+  /* The weather line holds two lines whether loading, shown or « — »: no shift (CLS). Two on desktop too, so
+     « 4,8 °C → ~6,54 € de chauffage » keeps its € instead of an ellipsis in the narrow Demain card. */
   .wline {
-    height: 20px;
-    overflow: hidden;
-  }
-  .wline.compact {
     height: 40px;
     align-items: flex-start;
+    overflow: hidden;
   }
   .wline :global(.wfig) {
     min-width: 0;
     font-weight: 600;
     text-align: left;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .wline.compact :global(.wfig) {
-    white-space: normal;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     line-clamp: 2;
     -webkit-box-orient: vertical;
+    text-wrap: pretty;
   }
   .line :global(svg) {
     flex: none;
@@ -114,5 +108,6 @@
     margin-top: 2px;
     color: var(--mu);
     font-size: 13px;
+    text-wrap: pretty;
   }
 </style>

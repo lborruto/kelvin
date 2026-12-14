@@ -27,7 +27,7 @@ test('Maison loads its rooms with their readings and today’s programme', async
     await expect(page.getByRole('main').getByRole('link', { name: new RegExp(`^${name},`) })).toBeVisible();
   }
   await expect(page.getByRole('img', { name: /^Salon\s: confort/ })).toBeVisible();
-  // « Chambre 2 » is offline in the simulator: last, calm, with no figure (desktop: under its column label).
+  // « Chambre 2 » is offline in the simulator: last, calm, with no figure (desktop: a full-width row under the rooms, with its label).
   if (!isMobile) await expect(page.getByRole('heading', { name: 'Hors ligne · 1' })).toBeVisible();
   const offline = page.locator('article.rt.offline');
   await expect(offline).toHaveCount(1);

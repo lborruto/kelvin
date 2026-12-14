@@ -292,17 +292,26 @@ describe('Énergie', () => {
     expect(await screen.findByRole('heading', { level: 2, name: 'Semaine 42 · 12–18 oct. 2026' })).toBeInTheDocument();
   });
 
-  it('the navigator steps back, offers « Dernier jour », and announces the period', async () => {
+  it('the navigator steps back, offers « Dernier mois » (its words follow the view), and announces the period', async () => {
     render(Page);
     await screen.findByRole('heading', { level: 2, name: 'Octobre 2026' });
     expect(screen.getByRole('button', { name: 'Période suivante' })).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.queryByRole('button', { name: 'Dernier jour' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Dernier mois' })).toBeNull();
     await fireEvent.click(screen.getByRole('button', { name: 'Période précédente' }));
     expect(await screen.findByRole('heading', { level: 2, name: 'Septembre 2026' })).toBeInTheDocument();
     expect(announcer.polite).toBe('Septembre 2026');
     expect(api.energyReport).toHaveBeenCalledWith('2026-09-01', '2026-10-01', 'day', { from: '2026-09-01', to: '2026-10-01' });
-    await fireEvent.click(screen.getByRole('button', { name: 'Dernier jour' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Dernier mois' }));
     expect(await screen.findByRole('heading', { level: 2, name: 'Octobre 2026' })).toBeInTheDocument();
+    // Semaine and Année name their own return.
+    await fireEvent.click(screen.getByRole('radio', { name: 'Semaine' }));
+    await screen.findByRole('heading', { level: 2, name: /^Semaine 42/ });
+    await fireEvent.click(screen.getByRole('button', { name: 'Période précédente' }));
+    expect(await screen.findByRole('button', { name: 'Dernière semaine' })).toBeInTheDocument();
+    await fireEvent.click(screen.getByRole('radio', { name: 'Année' }));
+    await screen.findByRole('heading', { level: 2, name: '2026' });
+    await fireEvent.click(screen.getByRole('button', { name: 'Période précédente' }));
+    expect(await screen.findByRole('button', { name: 'Dernière année' })).toBeInTheDocument();
   });
 
   it('a failed period change keeps the heading on the period shown, and names the one that failed', async () => {

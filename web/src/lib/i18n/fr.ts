@@ -471,6 +471,8 @@ export const fr = {
     week: (n: number, range: string) => `Semaine ${n} · ${range}`,
     weekSpoken: (n: number) => `semaine ${n}`,
     weekShort: (n: number) => `S${n}`,
+    /** The week's title where a phone has no room for the long one: « Sem. 49 · 30/11–6/12 ». */
+    weekNarrow: (n: number, range: string) => `Sem. ${n} · ${range}`,
     dayBefore: 'la veille',
     weekBefore: 'la semaine précédente',
     span: (a: string, b: string) => `du${NB}${a}${NB}au${NB}${b}`
@@ -511,6 +513,8 @@ export const fr = {
     radiatorsSpoken: 'radiateurs',
     noData: 'aucune donnée Linky',
     power: 'Puissance moyenne',
+    /** The Courbe readout at rest: the day's highest half-hour mean (« pointe 4,57 kW à 09:00 »). */
+    powerDay: 'Pointe',
     energyWh: 'Énergie',
     rate: 'Tarif',
     price: 'Prix',
@@ -615,7 +619,12 @@ export const fr = {
     radNone: `Radiateurs${NB}: aucun relevé sur cette période.`,
     noData: 'Aucune donnée pour cette période.'
   },
-  periodNav: { group: 'Période affichée', prev: 'Période précédente', next: 'Période suivante', latest: 'Dernier jour' },
+  periodNav: {
+    group: 'Période affichée', prev: 'Période précédente', next: 'Période suivante',
+    // The return to the view's period holding the last day with data (`toLatest`): on a Monday that is last week, so
+    // never « Cette semaine ».
+    latest: { day: 'Dernier jour', week: 'Dernière semaine', month: 'Dernier mois', year: 'Dernière année' }
+  },
   bars: { empty: 'Pas encore de données.', period: 'Période', bars: (label: string) => `Barres du graphique${NB}: ${label}` },
   outdoorLine: {
     // The outdoor-temperature line over Énergie's consumption charts (its own °C axis on the right).
@@ -1664,6 +1673,9 @@ export const fr = {
   // Maison, the dashboard at « / » (Tableau spec §4): its chips, widgets and tiles. A chip label and its value are separate keys.
   maison: {
     billMethod: 'Méthode',
+    // Maison's first load failed (the house never arrived): what happened, then what to do.
+    loadFailed: 'Kelvin ne répond pas',
+    loadFailedHint: 'Impossible de charger la maison. Réessayez dans un instant.',
     dateLine: (date: string, time: string) => `${date} · ${time}`,
     chips: 'Résumés',
     climate: 'Climat',
@@ -1772,6 +1784,8 @@ export const fr = {
     ecoLimit: (delta: string) => `Éco ne peut pas dépasser Confort − ${delta}`,
     editComfort: 'Modifier Confort',
     boostLeft: (left: string) => `Chauffe temporaire · encore ${left}`,
+    /** The running boost's card on screen (the head and the dial already say « Chauffe temporaire »). */
+    boostLeftShort: (left: string) => `Chauffe encore ${left}`,
     programTemps: 'Températures du programme',
     programLastKnown: 'Programme, dernier connu',
     month: (day: number) => `Ce mois-ci, jusqu’au ${day === 1 ? '1er' : int(day)}`,

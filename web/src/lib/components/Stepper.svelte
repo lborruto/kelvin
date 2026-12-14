@@ -2,6 +2,7 @@
   import { untrack, type Snippet } from 'svelte';
   import { fmtTemp } from '#lib/format.js';
   import { m } from '#lib/i18n/index.js';
+  import { pressable } from '#lib/motion.js';
   import { Settle } from '#lib/settle.svelte.js';
   import { announcer } from '#lib/stores/announcer.svelte.js';
   import Icon from './Icon.svelte';
@@ -181,14 +182,14 @@
 
 <div class="stepper {size}" class:pending={pending || unsent} class:block class:inert={disabled} class:around={!!between} class:with-below={!!below} role="group"
   aria-label={label} {id}>
-  <button type="button" class="hit dec" aria-label={m.stepper.decrease(label)} aria-disabled={atMin}
+  <button type="button" class="hit dec" use:pressable aria-label={m.stepper.decrease(label)} aria-disabled={atMin}
     onpointerdown={(e) => startHold(e, -1)} onpointerup={() => lift(-1)} onpointerleave={endHold} onpointercancel={endHold}
     onkeydown={(e) => key(e, -1)}><Icon name="minus" size={size === 'lg' ? 24 : size === 'sm' ? 15 : 17} /></button>
   <output class="num">{#if caption}<small aria-hidden="true">{caption}</small>{/if}<span class="val">{#if running}{format(shown)}{:else}<Tick text={format(shown)} value={shown} />{/if}<PendingEdge pending={pending || unsent}
         confirmed={settle.confirmed} /></span></output>
   {#if below}<div class="below">{@render below()}</div>{/if}
   {#if between}<div class="mid">{@render between()}</div>{/if}
-  <button type="button" class="hit inc" aria-label={m.stepper.increase(label)} aria-disabled={atMax}
+  <button type="button" class="hit inc" use:pressable aria-label={m.stepper.increase(label)} aria-disabled={atMax}
     onpointerdown={(e) => startHold(e, 1)} onpointerup={() => lift(1)} onpointerleave={endHold} onpointercancel={endHold}
     onkeydown={(e) => key(e, 1)}><Icon name="plus" size={size === 'lg' ? 24 : size === 'sm' ? 15 : 17} /></button>
 </div>
@@ -281,11 +282,12 @@
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.07),
       0 2px 5px -2px rgba(0, 0, 0, 0.55);
+    /* The release comes back over --t-state, ease-out; the press itself is quicker (below). */
     transition:
       background-color var(--t-state) ease,
       opacity var(--t-state) ease,
-      box-shadow var(--t-press) ease,
-      transform var(--t-press) ease;
+      box-shadow var(--t-state) var(--ease-out),
+      transform var(--t-state) var(--ease-out);
     --ctl-h: var(--b);
     --hit-x: min(0px, calc((var(--b) - var(--ctl-hit)) / 2));
   }
@@ -298,7 +300,13 @@
     }
   }
   /* The press acknowledges at once (the step itself comes on the release): the disc sinks and lights up. */
-  button:active:not([aria-disabled='true']) {
+  button:active:not([aria-disabled='true']),
+  button:global([data-pressed]):not([aria-disabled='true']) {
+    transition:
+      background-color var(--t-press) ease,
+      opacity var(--t-state) ease,
+      box-shadow var(--t-press) var(--ease-out),
+      transform var(--t-press) var(--ease-out);
     transform: scale(0.94);
     background: color-mix(in srgb, var(--s3) 60%, var(--tx));
     box-shadow:
@@ -310,7 +318,8 @@
       inset 0 1px 0 rgba(255, 255, 255, 0.07),
       0 6px 14px -8px rgba(0, 0, 0, 0.7);
   }
-  .lg button:active:not([aria-disabled='true']) {
+  .lg button:active:not([aria-disabled='true']),
+  .lg button:global([data-pressed]):not([aria-disabled='true']) {
     transform: scale(0.95);
     box-shadow:
       inset 0 1px 2px rgba(0, 0, 0, 0.5),
@@ -353,8 +362,13 @@
     padding-bottom: 2px;
     --edge-rest: transparent;
   }
+  /* Reduced motion: the press still lights and flattens the disc, nothing scales. The selectors match the press
+     rules above one for one (`.lg` included), so they win by order, not by a weaker specificity. */
   @media (prefers-reduced-motion: reduce) {
-    button:active:not([aria-disabled='true']) {
+    button:active:not([aria-disabled='true']),
+    button:global([data-pressed]):not([aria-disabled='true']),
+    .lg button:active:not([aria-disabled='true']),
+    .lg button:global([data-pressed]):not([aria-disabled='true']) {
       transform: none;
     }
   }

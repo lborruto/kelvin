@@ -27,4 +27,12 @@ describe('DayStrip', () => {
     await fireEvent.click(monday);
     expect(onselect).toHaveBeenLastCalledWith('monday');
   });
+
+  it('shows each day’s date in this week beside its letter (« L 30 » … « D 6 » across a month end); names unchanged', () => {
+    const now = Date.UTC(2026, 11, 2, 11); // Wednesday 2 December 2026, Paris
+    const { container } = render(DayStrip, { week, today: 'wednesday', selected: 'wednesday', now, onselect: vi.fn() });
+    // The date is drawn from `data-n` (CSS content), so the button's visible text stays the letter its name starts with.
+    expect([...container.querySelectorAll('.day .l')].map((l) => `${l.textContent}${l.querySelector<HTMLElement>('.n')?.dataset.n}`)).toEqual(['L30', 'M1', 'M2', 'J3', 'V4', 'S5', 'D6']);
+    expect(screen.getByRole('button', { name: /^L \(Lundi,/ })).toBeInTheDocument();
+  });
 });

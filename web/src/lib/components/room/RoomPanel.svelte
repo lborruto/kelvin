@@ -17,7 +17,7 @@
      control at all). -->
 <script lang="ts">
   import { tick, untrack } from 'svelte';
-  import { slide } from 'svelte/transition';
+  import { fade } from 'svelte/transition';
   import { retry, run } from '#lib/actions.js';
   import { api } from '#lib/api/client.js';
   import { activityKey } from '#lib/activity.js';
@@ -26,7 +26,7 @@
   import { fmtDayShort, fmtEurExact, fmtKwhExact, fmtPct, fmtTemp, fmtTempShort, fmtTime, fmtW } from '#lib/format.js';
   import { levelLabel, m, modeLabel } from '#lib/i18n/index.js';
   import { segsText, todaySegs } from '#lib/dashboard.js';
-  import { dur, easeOut, reducedMotion, rise, T } from '#lib/motion.js';
+  import { dur, reducedMotion, rise, T } from '#lib/motion.js';
   import { ENERGY_ANCHORS, ROUTES } from '#lib/paths.js';
   import { comfortBands, fmtDuration, isComfortAt } from '#lib/program.js';
   import { provenance } from '#lib/provenance.js';
@@ -58,7 +58,6 @@
   import RadiatorPanel from '../RadiatorPanel.svelte';
   import RoomFigures from '../RoomFigures.svelte';
   import Segmented from '../Segmented.svelte';
-  import Stepper from '../Stepper.svelte';
   import SupportChip from '../SupportChip.svelte';
   import ThermalStrip from '../ThermalStrip.svelte';
   import ProgramTemps from './ProgramTemps.svelte';
@@ -309,13 +308,21 @@
   $effect(() => {
     if (!p) untrack(() => draft.release());
   });
+  // The boost form open: the dial is its temperature control (a preview). Its own draft only moves `boostTemp` on
+  // screen; it never reaches the setpoint's draft or any command. Lancer sends what the dial shows.
+  let preview = $derived(boostOpen && !boosting && !offline && !readonly && rc.boost > 0);
+  let boostMin = $derived(manualRange?.[0] ?? 7);
+  let boostMax = $derived(manualRange?.[1] ?? maxT);
+  const boostDraft = new SendDraft({ value: () => boostTemp, debounceMs: () => 0, send: (v) => (boostTemp = v) });
   // Programme in an Éco period: −/+ sets Confort, taken at the next comfort slot.
   let waitAt = $derived(p?.waiting ? nextComfortAt(program, now) : null);
 
   // What the big figure is, in words, above it; and the dial's name (kept for assistive tech and e2e).
-  let dialLabel = $derived(p ? m.roomSheet.setpoint(primaryLabel(p.kind)) : m.room.setpoint);
+  let dialLabel = $derived(preview ? m.boost.temp : p ? m.roomSheet.setpoint(primaryLabel(p.kind)) : m.room.setpoint);
   let figTop = $derived(
-    p
+    preview
+      ? m.boost.heatTo
+      : p
       ? p.kind === 'manual'
         ? m.room.setpoint
         : p.kind === 'boost'
@@ -331,7 +338,13 @@
     v == null ? (mode === 'off' ? m.mode.off : fmtTemp(null)) : reading != null ? m.roomSheet.valueText(fmtTemp(v), fmtTemp(reading)) : fmtTemp(v);
   // ONE line of consequence under the dial: when a change applies, or why there is nothing to change.
   let consequence = $derived(
-    offline
+    preview
+      ? boostThen
+      : override?.kind === 'boost' && !offline
+        ? override.restoring
+          ? m.status.restoring
+          : thenAt(boostEndMs(override))
+        : offline
       ? (lastKnown ?? '')
       : p?.waiting
         ? m.roomSheet.waitComfort(waitAt == null ? null : fmtTime(waitAt))
@@ -343,7 +356,11 @@
   );
   // The dial on a phone: as large as the width allows, and short enough that the title, the dial, the sentence, the
   // modes and the primary button stand above the fold (390 × 664; usable at 320 × 568).
-  let fit = $derived(phone ? `calc(100dvh - ${room?.window_open || offline ? 460 : 390}px - env(safe-area-inset-bottom, 0px))` : undefined);
+  // From 400 px wide it may grow to 380 px (never wider than the content, never under 340 where 340 fits).
+  let fit = $derived(
+    phone ? `min(calc(100dvh - ${room?.window_open || offline ? 460 : 390}px - env(safe-area-inset-bottom, 0px)), max(340px, calc(100vw - 50px)))` : undefined
+  );
+  let dialSize = $derived(phone ? 380 : 300);
 
   // « Chauffer maintenant… »: the primary button unfolds its choice in place; Annuler folds it back to the button.
   let boostBtn = $state<HTMLButtonElement>();
@@ -360,12 +377,58 @@
     await tick();
     boostBtn?.focus({ preventScroll: true });
   }
-  const boost = () => !busy && !paused && run(() => api.roomBoost(roomId, boostTemp, boostHours * 60));
+  const boost = () => {
+    if (busy || paused) return;
+    boostDraft.flush();
+    return run(() => api.roomBoost(roomId, boostTemp, boostHours * 60));
+  };
   // The boost answered: its card replaces the form.
   $effect(() => {
     if (boosting) untrack(() => (boostOpen = false));
   });
   let hourOptions = $derived(durations.map((d) => ({ value: String(d.h), label: d.label })));
+  /** The primary zone's leaving part fades under the arriving one in the same grid cell (so it never lies over the
+   *  row below). */
+  const leaving = (e: Event) => (e.currentTarget as HTMLElement).classList.add('leaving');
+  /** Asked back while it was leaving (Svelte reverses the outro on the same node): it is the arriving one again. */
+  const back = (e: Event) => (e.currentTarget as HTMLElement).classList.remove('leaving');
+  /** Once it is gone the zone may be shorter: what follows it (the details row, the details) glides up instead of
+   *  jumping, and so does the whole panel when a scrolled phone sheet clamps (FLIP on transform, --t-enter; nothing
+   *  under reduced motion). */
+  function left(e: Event) {
+    const el = e.currentTarget as HTMLElement;
+    const panel = el.closest<HTMLElement>('.panel');
+    if (!panel || reducedMotion() || typeof panel.animate !== 'function') return;
+    const after = [...panel.querySelectorAll<HTMLElement>('.more-btn, .rest')];
+    const top0 = panel.getBoundingClientRect().top;
+    const tops = after.map((x) => x.getBoundingClientRect().top - top0);
+    requestAnimationFrame(() => {
+      const top1 = panel.getBoundingClientRect().top;
+      const ease = 'cubic-bezier(0.16, 1, 0.3, 1)';
+      if (Math.abs(top1 - top0) >= 1) panel.animate([{ transform: `translateY(${top0 - top1}px)` }, { transform: 'none' }], { duration: T.enter, easing: ease });
+      after.forEach((x, i) => {
+        if (!x.isConnected) return;
+        const d = x.getBoundingClientRect().top - top1 - tops[i];
+        if (Math.abs(d) >= 1) x.animate([{ transform: `translateY(${-d}px)` }, { transform: 'none' }], { duration: T.enter, easing: ease });
+      });
+    });
+  }
+  /** The phone fold is as tall as the sheet's scroller shows (`--fold-h`), so the folded view fills the sheet. */
+  function fillScroller(node: HTMLElement) {
+    let el: HTMLElement | null = node.parentElement;
+    while (el && !/(auto|scroll)/.test(getComputedStyle(el).overflowY)) el = el.parentElement;
+    if (!el || typeof ResizeObserver !== 'function') return;
+    const scroller = el;
+    const set = () => {
+      const cs = getComputedStyle(scroller);
+      const h = scroller.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+      if (h > 0) node.style.setProperty('--fold-h', `${h}px`);
+    };
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(scroller);
+    return { destroy: () => ro.disconnect() };
+  }
 </script>
 
 {#snippet head()}
@@ -407,10 +470,10 @@
 <!-- Under the figure: the room's reading in words (with « En chauffe » in heat while it heats). `.head .fig` stays
      the hook e2e uses to open the reading's Fiche. The primary button is named with the glossary term first. -->
 {#snippet inRoom()}
-  {#if heating}<span class="warm hl"><span class="dot" aria-hidden="true"></span>{m.room.heatingNow}</span>{' '}{/if}<span class="num head"><Fig value={fmtTemp(reading)}
+  {#if heating}<span class="warm hl" transition:fade={{ duration: dur(T.state) }}><span class="dot" aria-hidden="true"></span>{m.room.heatingNow}</span>{' '}{/if}<span class="num head"><Fig value={fmtTemp(reading)}
       title={m.roomReading.title(name)} rows={readingRows} provenance={readingProv} /></span>{' '}{m.roomSheet.inRoom}
 {/snippet}
-{#snippet top()}{figTop}{/snippet}
+{#snippet top()}{#key figTop}<span class="ftop" in:fade={{ duration: dur(T.state) }}>{figTop}</span>{/key}{/snippet}
 
 {#snippet hero()}
   {#if readonly}
@@ -425,17 +488,20 @@
       <span class="plug" aria-hidden="true"><Icon name="plug-off" size={48} /></span>
       <p class="cap">{status?.since != null ? m.roomSheet.noReading(parisMidnight(status.since) === parisMidnight(now) ? fmtTime(status.since) : m.status.onDate(fmtDayShort(status.since)), radiators.length) : m.roomSheet.noReadingUnknown}</p>
     </div>
-  {:else if p}
-    <Dial value={p.value} label={dialLabel} min={p.min} max={p.max} measured={reading} pending={p.pending} paused={!house.online} {heating} boost={boosting}
-      away={status?.kind === 'away'} size={phone ? 340 : 300} {fit} {draft} onchange={send} {valueText} {top} under={inRoom} />
+  {:else if p || preview}
+    <!-- The boost form open: the same dial previews the chauffe temporaire (its figure rolls to it, the arc turns to
+         heat, −/+ and the knob edit it through `boostDraft`); Annuler hands the setpoint back. -->
+    <Dial value={preview ? boostTemp : p!.value} label={dialLabel} min={preview ? boostMin : p!.min} max={preview ? boostMax : p!.max} measured={reading}
+      pending={preview ? false : p!.pending} paused={!house.online} {heating} boost={boosting} {preview} away={status?.kind === 'away'} size={dialSize} {fit}
+      draft={preview ? boostDraft : draft} onchange={preview ? (v) => (boostTemp = v) : send} {valueText} {top} under={inRoom} />
   {:else if mode === 'off' && status?.kind === 'off'}
     <!-- Arrêt: no target, so the room's reading is the one figure, said as such; Arrêt itself is the mode switch's. -->
-    <Dial value={null} label={dialLabel} measured={reading} dim steppers={false} readout={fmtTempShort(reading)} size={phone ? 340 : 300} {fit} {valueText} {top} />
+    <Dial value={null} label={dialLabel} measured={reading} dim steppers={false} readout={fmtTempShort(reading)} size={dialSize} {fit} {valueText} {top} />
   {:else}
     <Dial value={shownTarget} label={dialLabel} measured={reading} dim steppers={false} muted={status?.kind === 'window'} {heating}
-      away={status?.kind === 'away'} size={phone ? 340 : 300} {fit} {valueText} top={figTop ? top : undefined} under={inRoom} />
+      away={status?.kind === 'away'} size={dialSize} {fit} {valueText} top={figTop ? top : undefined} under={inRoom} />
   {/if}
-  {#if !readonly}<p class="say" class:wait={p?.waiting}>{consequence}</p>{/if}
+  {#if !readonly}<p class="say" id="{uid}-say" class:wait={p?.waiting}>{consequence}</p>{/if}
 {/snippet}
 
 {#snippet notices()}
@@ -469,39 +535,45 @@
 <!-- The sheet's one primary button: « Chauffer maintenant… » unfolds its choice in place; a boost running is its card. -->
 {#snippet primary()}
   {#if rc.boost > 0 && !offline && !readonly}
+    <!-- One hand-off between the button, the form and the running card, in one grid cell: the one leaving fades over
+         150 ms under the next, which rises 6 px in 220 ms; nothing animates a height. The temperature is the dial's
+         (the form keeps the duration, the consequence, Annuler and Lancer). -->
+    <div class="prim">
     {#if override?.kind === 'boost'}
-      <section class="boostcard" aria-labelledby="{uid}-boost-h" in:rise={{ y: 6 }}>
+      {@const remain = fmtDuration(Math.max(1, Math.round((boostEndMs(override) - now) / 60_000)))}
+      <section class="boostcard" aria-labelledby="{uid}-boost-h" in:rise={{ y: 6 }} out:fade={{ duration: dur(T.exit) }} onoutrostart={leaving} onoutroend={left} onintrostart={back}>
         <span class="hd-ic" aria-hidden="true"><Icon name="flame" size={18} /></span>
         <div class="bt">
-          <!-- The head already says « Chauffe temporaire · 22,0 °C jusqu’à 21:45 »: the card says the time left. -->
-          <h3 id="{uid}-boost-h" class="num">{m.roomSheet.boostLeft(fmtDuration(Math.max(1, Math.round((boostEndMs(override) - now) / 60_000))))}</h3>
-          <p>{override.restoring ? m.status.restoring : thenAt(boostEndMs(override))}</p>
+          <!-- The head already says « Chauffe temporaire · 22,0 °C jusqu’à 21:45 » and the dial « Chauffe temporaire »:
+               the card says the time left on one line (the pill's height, so the details row never moves), and what
+               follows it is the sentence under the dial. -->
+          <h3 id="{uid}-boost-h" class="num"><span class="visually-hidden">{m.roomSheet.boostLeft(remain)}</span><span aria-hidden="true"
+              >{m.roomSheet.boostLeftShort(remain)}</span></h3>
         </div>
         <button type="button" class="btn btn-sm" aria-disabled={paused || override.restoring}
           onclick={() => !paused && !override!.restoring && run(() => api.cancelOverride(override!.id))}>{m.boost.stop}</button>
       </section>
     {:else if boostOpen}
       <section class="boostform grp" id="{uid}-boost" aria-labelledby="{uid}-boost-h" tabindex="-1" bind:this={boostForm}
-        transition:slide={{ duration: dur(T.enter), easing: easeOut }} onintroend={() => boostForm?.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' })}>
-        <h3 id="{uid}-boost-h" class="bf-h"><Icon name="flame" size={16} />{m.boost.title}</h3>
-        <div class="sentence-row">
-          <span>{m.boost.heatTo}</span>
-          <Stepper label={m.boost.temp} value={boostTemp} min={manualRange?.[0] ?? 7} max={manualRange?.[1] ?? maxT} debounceMs={0}
-            onchange={(v) => (boostTemp = v)} />
-        </div>
+        in:rise={{ y: 6 }} out:fade={{ duration: dur(T.exit) }} onoutrostart={leaving} onoutroend={left} onintrostart={back}
+        onintroend={() => boostForm?.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' })}>
+        <!-- Named for assistive tech; on screen the dial says it (« Chauffer à », the arc in heat) and the sentence
+             under it says what follows (« Puis retour… »), so the form is only the duration and its two buttons and
+             fits where the button and the details row were. -->
+        <h3 id="{uid}-boost-h" class="visually-hidden">{m.boost.title}</h3>
         <div class="dur-row"><span>{m.boost.during}</span><Segmented block options={hourOptions} value={String(boostHours)} label={m.room.duration}
             onchange={(v) => (boostHours = Number(v))} /></div>
-        <p class="note then">{boostThen}</p>
         {#if rc.boost < rc.total}<p class="note">{m.roomCaps.partial(rc.boost, rc.total)}</p>{/if}
         <div class="row">
           <button type="button" class="btn" onclick={closeBoost}>{m.common.cancel}</button>
-          <button type="button" class="btn btn-primary go" aria-disabled={busy || paused} onclick={boost}>{m.boost.start}</button>
+          <button type="button" class="btn btn-primary go" aria-disabled={busy || paused} aria-describedby="{uid}-say" onclick={boost}>{m.boost.start}</button>
         </div>
       </section>
     {:else}
       <button type="button" class="btn btn-primary btn-lg btn-block heatnow" bind:this={boostBtn} aria-label="{m.boost.title}{' · '}{m.roomSheet.heatNow}" aria-expanded="false" aria-controls="{uid}-boost"
-        aria-disabled={paused} onclick={openBoost}><Icon name="flame" size={18} />{m.roomSheet.heatNow}</button>
+        aria-disabled={paused} onclick={openBoost} in:rise={{ y: 6 }} out:fade={{ duration: dur(T.exit) }} onoutrostart={leaving} onoutroend={left} onintrostart={back}><Icon name="flame" size={18} />{m.roomSheet.heatNow}</button>
     {/if}
+    </div>
   {/if}
 {/snippet}
 
@@ -606,27 +678,40 @@
 {:else if !room || !status}
   <p class="muted notfound">{m.room.notFound}</p>
 {:else}
-  <div class="panel {layout}">
-    {@render head()}
-    {#if phone}
-      <div class="stack">{@render notices()}</div>
-      <div class="focal">{@render hero()}</div>
-      {#if readonly}
-        {@render facts()}
-      {:else}
-        <div class="controls">{@render modes()}{@render primary()}</div>
-        {#if offline}
-          {@render ghostDay()}{@render rads()}{@render today()}
-        {:else}
-          <button type="button" class="more-btn" aria-expanded={more} aria-controls="{uid}-more" onclick={() => (more = !more)}>
-            <span>{m.roomSheet.more}</span><span class="chev" class:open={more} aria-hidden="true"><Icon name="chevron-down" size={16} /></span>
-          </button>
-          {#if more}
-            <div class="rest" id="{uid}-more" in:rise={{ y: 6 }}>{@render details()}</div>
+  {#if phone}
+    <!-- Phone: the folded view fills the sheet (`.fold`, as tall as the scroller shows). Its upper part (head, notices,
+         the dial centred in the room left, the sentence, the modes) ends where the primary button and the details row
+         begin, so those sit in the thumb zone, and what changes above them (a sentence, « Envoi… ») is absorbed around
+         the dial: the modes never move; the primary zone grows downwards. The details come after the fold. -->
+    <div class="panel sheet" use:fillScroller style:--tail="{(rc.boost > 0 && !offline && !readonly ? 66 : 0) + (offline || readonly ? 0 : 58)}px">
+      <div class="fold" class:fill={!readonly && !offline}>
+        <div class="upper">
+          {@render head()}
+          <div class="stack">{@render notices()}</div>
+          <div class="focal">{@render hero()}</div>
+          {#if !readonly}<div class="modes-zone">{@render modes()}</div>{/if}
+        </div>
+        {#if !readonly}
+          {@render primary()}
+          {#if !offline}
+            <!-- While the boost form is open it takes this row's place (the row fades out under it, out of the flow). -->
+            <button type="button" class="more-btn" class:gone={preview} aria-expanded={more} aria-controls="{uid}-more" onclick={() => (more = !more)}>
+              <span>{m.roomSheet.more}</span><span class="chev" class:open={more} aria-hidden="true"><Icon name="chevron-down" size={16} /></span>
+            </button>
           {/if}
         {/if}
+      </div>
+      {#if readonly}
+        {@render facts()}
+      {:else if offline}
+        {@render ghostDay()}{@render rads()}{@render today()}
+      {:else if more}
+        <div class="rest" id="{uid}-more" in:rise={{ y: 6 }} out:fade={{ duration: dur(T.exit) }}>{@render details()}</div>
       {/if}
-    {:else}
+    </div>
+  {:else}
+  <div class="panel {layout}">
+    {@render head()}
       <div class="cols">
         <div class="left">
           <div class="stack">{@render notices()}</div>
@@ -646,8 +731,8 @@
           {/if}
         </div>
       </div>
-    {/if}
   </div>
+  {/if}
 {/if}
 
 <style>
@@ -666,9 +751,51 @@
   }
   .panel.sheet {
     display: grid;
-    /* A tall phone spreads the zones instead of leaving the sheet's lower part empty; from the viewport only, so
-       unfolding the details never moves what is above them. */
-    gap: clamp(12px, calc((100dvh - 790px) / 5), 32px);
+    gap: 14px;
+  }
+  /* The folded phone view: the upper part takes what the primary zone and the details row (--tail, their resting
+     heights and gaps) leave of the scroller's height (--fold-h, measured; the fallback is the tall sheet's), so the
+     view fills the sheet with its controls at the bottom. On a short phone the content is taller anyway: it scrolls. */
+  .fold,
+  .upper {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .fold {
+    position: relative;
+    isolation: isolate;
+  }
+  .more-btn {
+    transition:
+      color var(--t-state) ease,
+      opacity var(--t-enter) var(--ease-out);
+  }
+  .more-btn.gone {
+    position: absolute;
+    z-index: -1;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      opacity var(--t-exit) ease,
+      visibility 0s linear var(--t-exit);
+  }
+  .fold.fill .upper {
+    min-height: calc(var(--fold-h, calc(100dvh - 116px - env(safe-area-inset-bottom, 0px))) - var(--tail));
+  }
+  /* The dial and its sentence, as one group, centred in the room the upper part has left. */
+  .sheet .focal {
+    flex: 1;
+    align-content: center;
+  }
+
+  .modes-zone {
+    display: grid;
+    gap: 14px;
   }
   /* Desktop: the head across the top, then the controls (left, sticky) beside the details (right). */
   .panel.modal {
@@ -734,6 +861,7 @@
     color: var(--tx);
     font-size: 14px;
     line-height: 20px;
+    transition: color var(--t-state) ease;
   }
   .st.muted {
     color: var(--mu);
@@ -777,9 +905,19 @@
     align-items: center;
     gap: 4px;
   }
+  /* « Envoi… » lies over the space under the status line instead of pushing the sheet down when a command starts
+     (a boost, a mode): the sheet's gap and the dial's open top leave it room. */
+  .ttl {
+    position: relative;
+  }
   .pend {
+    position: absolute;
+    z-index: 3;
+    top: 100%;
+    left: 0;
     display: flex;
     min-height: 20px;
+    max-width: calc(100vw - 48px);
   }
   /* « En chauffe » under the figure: a small heat dot that breathes with the glow. */
   .dot {
@@ -802,12 +940,10 @@
     gap: 6px;
     text-align: center;
   }
-  .sheet .focal {
-    margin-top: -2px;
-  }
   /* The one line of consequence under the dial; its line is held so a mode change never moves what is below. */
   .say {
-    min-height: 20px;
+    /* Two lines held: a sentence that comes or goes (Éco, a boost's « Puis retour… ») never moves the modes. */
+    min-height: 40px;
     max-width: 34ch;
     color: var(--mu);
     font-size: 13.5px;
@@ -872,13 +1008,29 @@
   .heatnow {
     gap: 8px;
   }
+  .prim {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+  }
+  /* Under the one arriving, so the two never read as one muddle of words. */
+  /* The button, the form and the card share one cell: a leaving one fades under the arriving one and keeps the
+     zone's height until it is gone, so it never lies over the row below. */
+  .prim > :global(*) {
+    grid-area: 1 / 1;
+    align-self: start;
+  }
+  .prim > :global(.leaving) {
+    z-index: -1;
+    pointer-events: none;
+  }
   /* A chauffe temporaire running: the heat-edged card with the time it ends and Arrêter (heat means it runs). */
   .boostcard {
     display: flex;
     align-items: center;
     gap: 12px;
     min-height: 52px;
-    padding: 12px 14px;
+    padding: 8px 9px 8px 8px;
     border-radius: var(--r-group);
     background: var(--s1);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--heat) 45%, transparent);
@@ -902,27 +1054,13 @@
     font-size: 14.5px;
     font-weight: 600;
   }
-  .bt p {
-    color: var(--mu);
-    font-size: 12.5px;
-  }
   /* The choice « Chauffer maintenant… » unfolds: a sentence, the duration, its consequence, Annuler / Lancer. */
   .boostform {
     display: grid;
-    gap: 12px;
-    padding: 14px 16px 16px;
+    gap: 10px;
+    padding: 10px 12px 12px;
     outline: none;
   }
-  .bf-h {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin: 0;
-    color: var(--mu);
-    font-size: 13px;
-    font-weight: 600;
-  }
-  .sentence-row,
   .dur-row {
     display: flex;
     flex-wrap: wrap;
@@ -1093,7 +1231,8 @@
     font-weight: 600;
   }
   @media (prefers-reduced-motion: reduce) {
-    .chev {
+    .chev,
+    .st {
       transition: none;
     }
     .dot {

@@ -72,7 +72,20 @@
     font-size: 13px;
     cursor: pointer;
     touch-action: manipulation;
-    transition: background-color var(--t-state) ease, color var(--t-state) ease;
+    transition:
+      background-color var(--t-state) ease,
+      color var(--t-state) ease,
+      transform var(--t-state) var(--ease-out);
+  }
+  /* A press answers at once: the segment gives a little (--t-press in, --t-state out); not when paused. */
+  button:not([aria-disabled='true']):active {
+    transform: scale(0.97);
+    transition-duration: var(--t-press);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    button:not([aria-disabled='true']):active {
+      transform: none;
+    }
   }
   @media (hover: hover) {
     button:not(.on, [aria-disabled='true']):hover {

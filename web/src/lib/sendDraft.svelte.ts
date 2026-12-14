@@ -24,6 +24,11 @@ export function draftWaiting(): boolean {
   return false;
 }
 
+/** Send every waiting value now: a sheet that closes keeps its content drawn while it leaves, and must not hold a send that long. */
+export function flushDrafts(): void {
+  for (const d of [...alive]) d.flush();
+}
+
 /**
  * The unsent value of a setpoint control and its one timer (`#lib/send.js`): the value on screen, dashed until sent;
  * one send `debounceMs` after the last interaction; a waiting value is sent at once when its owner goes away, the

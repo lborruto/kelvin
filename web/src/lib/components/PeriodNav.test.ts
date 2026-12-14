@@ -43,3 +43,19 @@ it('in English: the group and its buttons', () => {
   expect(screen.getByRole('group', { name: 'Period shown' })).toBeInTheDocument();
   for (const name of ['Previous period', 'Next period', 'Latest day']) expect(screen.getByRole('button', { name })).toBeInTheDocument();
 });
+
+it('the return button takes the view’s words; a phone shows the short title, the heading keeps the long name', () => {
+  const mm = vi.fn((q: string) => ({ matches: q.includes('max-width'), media: q, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+  vi.stubGlobal('matchMedia', mm);
+  try {
+    render(PeriodNav, {
+      title: 'Semaine 49 · 30 nov. – 6 déc. 2026', short: 'Sem. 49 · 30/11–6/12', canPrev: true, canNext: true, latest: false,
+      latestLabel: 'Dernière semaine', onstep: vi.fn(), onlatest: vi.fn()
+    });
+    const h = screen.getByRole('heading', { level: 2, name: 'Semaine 49 · 30 nov. – 6 déc. 2026' });
+    expect(h).toHaveTextContent(/^Sem\. 49 · 30\/11–6\/12$/);
+    expect(screen.getByRole('button', { name: 'Dernière semaine' })).toBeInTheDocument();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

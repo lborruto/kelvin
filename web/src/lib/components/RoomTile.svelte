@@ -11,6 +11,8 @@
      (a soft glow that breathes and one ring that leaves it), fading in and out with the state; nothing else loops. -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { fade } from 'svelte/transition';
+  import { dur, T } from '#lib/motion.js';
   import { fmtTempShort } from '#lib/format.js';
   import Tick from './Tick.svelte';
   import type { Tone } from '#lib/status.js';
@@ -72,7 +74,9 @@
     </div>
     <div class="mid">
       {#if layout === 'tile'}<a class="cover n" {href} aria-label={ariaLabel}>{name}</a>{/if}
-      <span class="s" class:pending aria-hidden="true"><span class="lead {tone}">{lead}</span>{#if rest}<span class="sep">{' · '}</span>{rest}{/if}</span>
+      <!-- New state words (« Éco… » → « En chauffe… ») cross-fade in place over the old ones; never on first render. -->
+      <span class="sw" aria-hidden="true">{#key `${lead}|${rest}`}<span class="s" class:pending in:fade={{ duration: dur(T.state) }}
+            out:fade={{ duration: dur(T.state) }}><span class="lead {tone}">{lead}</span>{#if rest}<span class="sep">{' · '}</span>{rest}{/if}</span>{/key}</span>
     </div>
     {#if chip}<span class="chip solid above">{chip}</span>{/if}
     <!-- Only a normal room takes −/+: off, absence and read-only never render a control, even if one is passed
@@ -94,7 +98,9 @@
     padding: 12px;
     border-radius: var(--r-tile);
     background: var(--s1);
-    transition: background-color var(--t-state) ease;
+    transition:
+      background-color var(--t-state) ease,
+      transform var(--t-state) var(--ease-out);
   }
   .rt.widget {
     gap: 0;
@@ -108,6 +114,17 @@
   }
   .rt:has(.cover:active) {
     background: var(--s2);
+  }
+  /* Press: the tile gives under the finger (--t-press) and comes back (--t-state); only for the tile's own link, never
+     for −/+ or a tag above it. Reduced motion: the colour alone. */
+  .rt:has(.cover:active) {
+    transform: scale(0.97);
+    transition-duration: var(--t-state), var(--t-press);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .rt:has(.cover:active) {
+      transform: none;
+    }
   }
   /* The whole tile is the link to the room sheet; controls sit above it. */
   .cover {
@@ -174,23 +191,25 @@
     position: absolute;
     border-radius: 50%;
   }
+  /* The ember and the ring keep their place in the breath while the aura fades out (paused, never reset), so a room
+     stopping to heat fades over --t-focal instead of popping to a still glow first. */
   .aura::before {
     inset: -10px;
+    animation: kv-ember 3.6s ease-in-out infinite paused;
     background: radial-gradient(closest-side, color-mix(in srgb, var(--heat) 55%, transparent) 55%, transparent);
   }
   .aura::after {
     inset: 0;
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--heat) 70%, transparent);
     opacity: 0;
+    animation: rt-ring 3.6s var(--ease-out) infinite paused;
   }
   .ti.heat .aura {
     opacity: 1;
   }
-  .ti.heat .aura::before {
-    animation: kv-ember 3.6s ease-in-out infinite;
-  }
+  .ti.heat .aura::before,
   .ti.heat .aura::after {
-    animation: rt-ring 3.6s var(--ease-out) infinite;
+    animation-play-state: running;
   }
   @keyframes rt-ring {
     0% {
@@ -204,11 +223,11 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .ti.heat .aura::before {
+    .aura::before {
       animation: none;
       opacity: 0.7;
     }
-    .ti.heat .aura::after {
+    .aura::after {
       animation: none;
     }
   }
@@ -267,6 +286,14 @@
   .tile .ctl,
   .tile .note-line {
     margin-top: auto;
+  }
+  /* The state words' cell: the leaving and the arriving words share it while they cross-fade. */
+  .sw {
+    display: grid;
+    min-width: 0;
+  }
+  .sw > .s {
+    grid-area: 1 / 1;
   }
   .s {
     display: block;
