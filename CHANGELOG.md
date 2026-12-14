@@ -3,6 +3,23 @@
 What changes from one release to the next, in plain words. Versions follow
 [Semantic Versioning](https://semver.org/); the image for each one is tagged with its number.
 
+## 0.6.0
+
+- **Every screen reworked, on the phone and on the computer.** Clearer layouts, with motion and
+  depth: selections slide, figures roll, and nothing moves while you drag.
+- **A dial for each room.** The room sheet shows the temperature you want on one dial, the room's
+  own temperature beside it, one switch (Arrêt, Programme, Manuel) and one button,
+  « Chauffer maintenant… ».
+- **Programme on a phone is a day's agenda.** Pick a day in the strip, tap a Confort period to
+  change its times with − / +, and choose the days it applies to.
+- **Maison starts with your rooms.** On a phone, alerts fold to one line and « Partir… » is a
+  labelled button; on a computer, tiles that repeated the same information are gone.
+- **Énergie:** on a phone the chart follows the cost directly, and off-peak against peak is two
+  bars you can compare instead of a ring.
+- **Réglages:** tidier forms, « Enregistrer » always in reach on the Tarif page, older sessions
+  folded, and each room's holiday programme at a glance.
+- On a small window, the sidebar becomes a narrow rail; the tab bar hides while you type.
+
 ## 0.5.0
 
 - **School holidays.** In Réglages › Vacances scolaires, choose your school zone (A, B, C, Corse…)
