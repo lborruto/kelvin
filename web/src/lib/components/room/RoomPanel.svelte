@@ -427,13 +427,13 @@
     </div>
   {:else if p}
     <Dial value={p.value} label={dialLabel} min={p.min} max={p.max} measured={reading} pending={p.pending} paused={!house.online} {heating} boost={boosting}
-      away={status?.kind === 'away'} size={phone ? 280 : 300} {fit} {draft} onchange={send} {valueText} {top} under={inRoom} />
+      away={status?.kind === 'away'} size={phone ? 340 : 300} {fit} {draft} onchange={send} {valueText} {top} under={inRoom} />
   {:else if mode === 'off' && status?.kind === 'off'}
     <!-- Arrêt: no target, so the room's reading is the one figure, said as such; Arrêt itself is the mode switch's. -->
-    <Dial value={null} label={dialLabel} measured={reading} dim steppers={false} readout={fmtTempShort(reading)} size={phone ? 280 : 300} {fit} {valueText} {top} />
+    <Dial value={null} label={dialLabel} measured={reading} dim steppers={false} readout={fmtTempShort(reading)} size={phone ? 340 : 300} {fit} {valueText} {top} />
   {:else}
     <Dial value={shownTarget} label={dialLabel} measured={reading} dim steppers={false} muted={status?.kind === 'window'} {heating}
-      away={status?.kind === 'away'} size={phone ? 280 : 300} {fit} {valueText} top={figTop ? top : undefined} under={inRoom} />
+      away={status?.kind === 'away'} size={phone ? 340 : 300} {fit} {valueText} top={figTop ? top : undefined} under={inRoom} />
   {/if}
   {#if !readonly}<p class="say" class:wait={p?.waiting}>{consequence}</p>{/if}
 {/snippet}
@@ -666,7 +666,9 @@
   }
   .panel.sheet {
     display: grid;
-    gap: 12px;
+    /* A tall phone spreads the zones instead of leaving the sheet's lower part empty; from the viewport only, so
+       unfolding the details never moves what is above them. */
+    gap: clamp(12px, calc((100dvh - 790px) / 5), 32px);
   }
   /* Desktop: the head across the top, then the controls (left, sticky) beside the details (right). */
   .panel.modal {
@@ -701,6 +703,8 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: 12px;
+    /* Room for ×'s focus ring under the scroller's top edge. */
+    padding-top: 4px;
   }
   .ttl {
     display: grid;
