@@ -781,7 +781,7 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.27" },
     { name = "mcp", specifier = "==2.3.0" },
     { name = "pydantic-settings", specifier = ">=2.16.3" },
-    { name = "pyoverkiz", specifier = "==2.3.2" },
+    { name = "pyoverkiz", specifier = "==2.3.3" },
     { name = "sse-starlette", specifier = ">=3.7.0" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.54.0" },
 ]
@@ -1227,7 +1227,7 @@ crypto = [
 
 [[package]]
 name = "pyoverkiz"
-version = "2.3.2"
+version = "2.3.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiohttp" },
@@ -1235,9 +1235,9 @@ dependencies = [
     { name = "backoff" },
     { name = "cattrs" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ec/50/d78adad00ddf759d5a1ca3bcacf2d2e79a863c66f6b09b07d267a8cd505e/pyoverkiz-2.3.2.tar.gz", hash = "sha256:8d1f3ca846b35218951bf02e41a768eeb411b991a105fa989fad3437cbf023f9", size = 129638, upload-time = "2026-11-08T23:22:40.157Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/89/09/d1ed8f3cd1c10b320747393a533303c1c8443607d488ca00a20ccd5f9838/pyoverkiz-2.3.3.tar.gz", hash = "sha256:9df40909ec525b27d25d6b52ba9b45c97ea8cfbb9b00c2de73de548b6bbaa3f6", size = 129897, upload-time = "2026-11-28T16:25:50.708Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ba/93/75b267f1f94feb0fd99dc62153fe7762d2d3e4ef14fd2f40d756583426a4/pyoverkiz-2.3.2-py3-none-any.whl", hash = "sha256:246690b685cc8a52490eba7c727963a716896dc946a58773276228f58af86c24", size = 140836, upload-time = "2026-11-08T23:22:37.551Z" },
+    { url = "https://files.pythonhosted.org/packages/d7/ce/df46e67828b447c73094752e19eb0dc7ecd4e1162bbe33898fcb187dcc19/pyoverkiz-2.3.3-py3-none-any.whl", hash = "sha256:d48df7705dc2b289e2443df34ce9c94506f5927f07751d1fb20f20407f34ea8c", size = 141083, upload-time = "2026-11-28T16:25:49.354Z" },
 ]
 
 [[package]]
