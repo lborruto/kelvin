@@ -58,9 +58,9 @@
    * same at every width and orientation and nothing swaps under the finger at 1024 or 1280 px (TABLET §1). */
   let wall = $derived(devicePrefs.wallMode && page.url.pathname === ROUTES.rooms);
 
-  function toLogin() {
+  function toLogin(held = auth.loggedIn === true) {
     // A session this screen held has ended (not a first visit): the login says « session expirée ».
-    const expired = auth.loggedIn === true;
+    const expired = held;
     auth.clearSession();
     if (page.url.pathname !== ROUTES.login) void goto(loginHref(page.url, false, expired), { replace: true });
   }
@@ -114,10 +114,14 @@
       if (cancelled) return;
       if (ok === false) return toLogin();
       stop = connectStream(house, {
-        onError: () =>
+        onError: () => {
+          // Read before the refresh: its answer already says « logged out », and the session this screen held must
+          // still land on « session expirée » (a wall display then shows its neutral reconnect).
+          const held = auth.loggedIn === true;
           void auth.refresh().then((still) => {
-            if (still === false) toLogin();
-          })
+            if (still === false) toLogin(held);
+          });
+        }
       });
     });
     return () => {
