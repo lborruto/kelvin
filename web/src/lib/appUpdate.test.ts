@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AppUpdater, CHECK_EVERY_MS, CHECK_MIN_GAP_MS, nextStep, shouldCheck } from './appUpdate';
+import { AppUpdater, CHECK_EVERY_MS, CHECK_MIN_GAP_MS, nextStep, shouldCheck, WALL_RETRY_MS } from './appUpdate';
 import { holdReload, reloadHeld, sendStarted, sending } from './busy';
 
 describe('when to look for a new version', () => {
@@ -22,6 +22,9 @@ describe('what to do with a new version', () => {
     expect(nextStep('none', s({ hidden: true }))).toBe('none');
   });
   it('a visible page is never reloaded on its own: it gets the offer', () => {
+    expect(nextStep('waiting', s({ wall: true }))).toBe('none');
+    expect(nextStep('waiting', s({ wall: true, quiet: true }))).toBe('apply');
+    expect(nextStep('activated', s({ wall: true, quiet: true, busy: true }))).toBe('none');
     expect(nextStep('waiting', s())).toBe('offer');
     expect(nextStep('activated', s())).toBe('offer');
   });
@@ -154,6 +157,32 @@ describe('AppUpdater', () => {
     busy = false;
     up.visibility();
     expect(io.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('« Écran maison »: no offer; applied once idle and free, re-checking every busy state, one timer at a time', () => {
+    let quiet = false;
+    const io = { apply: vi.fn(), reload: vi.fn(), offer: vi.fn(), hidden: () => hidden, busy: () => busy, wall: () => true, quiet: () => quiet };
+    const up = new AppUpdater(io);
+    up.needRefresh();
+    expect(io.offer).not.toHaveBeenCalled();
+    expect(io.apply).not.toHaveBeenCalled();
+    // Idle but a setpoint waits: nothing yet.
+    quiet = true;
+    busy = true;
+    vi.advanceTimersByTime(WALL_RETRY_MS * 3);
+    expect(io.apply).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(1);
+    busy = false;
+    vi.advanceTimersByTime(WALL_RETRY_MS);
+    expect(io.apply).toHaveBeenCalledTimes(1);
+    // The new version took control; someone touches the screen first: the reload waits for the next idle minute.
+    quiet = false;
+    up.needReload();
+    expect(io.reload).not.toHaveBeenCalled();
+    quiet = true;
+    vi.advanceTimersByTime(WALL_RETRY_MS);
+    expect(io.reload).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('stop() ends the wait', () => {
