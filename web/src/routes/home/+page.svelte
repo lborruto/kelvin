@@ -41,6 +41,7 @@
   import { awaySheet } from '#lib/stores/away.svelte.js';
   import { detail } from '#lib/stores/detail.svelte.js';
   import { devicePrefs } from '#lib/stores/devicePrefs.svelte.js';
+  import { wakeLock, wakeSupport } from '#lib/wakeLock.svelte.js';
   import { house } from '#lib/stores/house.svelte.js';
   import { inForce, RATE_KEYS } from '#lib/tariff.js';
   import { VERSION } from '#lib/version.js';
@@ -182,6 +183,17 @@
   // A shared display (« Écran maison » on this device) never shows the account's email at a glance: the Compte
   // page, one deliberate tap away, still does (TABLET §3: a presentation choice, not a permission).
   let accountSummary = $derived(devicePrefs.wallMode ? (auth.server?.name ?? m.account.cozytouch) : (auth.email ?? '—'));
+  // « Garder l’écran allumé » says honestly whether this browser can (TABLET §4): https only, an API to have.
+  const support = typeof window === 'undefined' ? 'ok' : wakeSupport();
+  let awakeLine = $derived(
+    support !== 'ok'
+      ? m.wall.awake[support]
+      : !devicePrefs.keepAwake
+        ? m.wall.keepAwakeOff
+        : wakeLock.state === 'denied'
+          ? m.wall.awake.denied
+          : m.wall.keepAwakeHint
+  );
   let activeTokens = $derived(mcp?.enabled ? mcp.tokens.filter((t) => t.revoked_at === null).length : null);
   let accountLine = $derived(
     // (the server already heads the card on a shared display)
@@ -277,6 +289,15 @@
                 onchange={setLocale} />
             </div>
             <div class="li"><Toggle checked={detail.on} label={m.detail.label} onchange={(v) => detail.set(v)} /></div>
+            <!-- « Écran maison » (TABLET.md): Maison as a wall display on this device only, never forced by the width. -->
+            <div class="li col"><Toggle checked={devicePrefs.wallMode} label={m.wall.label} onchange={(v) => devicePrefs.set({ wallMode: v })} /><span
+                class="sub">{m.wall.hint}</span></div>
+            {#if devicePrefs.wallMode}
+              <div class="li col"><Toggle checked={devicePrefs.keepAwake} label={m.wall.keepAwake} onchange={(v) => devicePrefs.set({ keepAwake: v })} /><span
+                  class="sub" role="status">{awakeLine}</span></div>
+              <div class="li col"><Toggle checked={devicePrefs.wallNight} label={m.wall.night} onchange={(v) => devicePrefs.set({ wallNight: v })} /><span
+                  class="sub">{m.wall.nightHint}</span></div>
+            {/if}
           </div>
           <p class="note">{m.home.displayNote} {m.detail.hint} {m.home.darkOnly}</p>
         </section>
@@ -372,6 +393,16 @@
   }
   .note {
     margin: 6px 16px 0;
+  }
+  .display .li.col {
+    display: grid;
+    gap: 2px;
+    padding-bottom: 12px;
+  }
+  .sub {
+    color: var(--mu);
+    font-size: 13px;
+    line-height: 1.4;
   }
   .display-sk {
     grid-column: span 2;

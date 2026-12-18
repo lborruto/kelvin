@@ -127,6 +127,8 @@ describe('frozenMessages', () => {
 
 /** Parents whose children are read by index (m.mode[mode]); a key under one counts as used. */
 export const DYNAMIC = [
+  // « Écran maison »: m.wall.awake[state] (the wake lock's state)
+  'wall.awake',
   // School holidays: m.holidays.tab[kind], m.holidays.kept[kind], m.holidays.saved[kind]
   'holidays.tab',
   'holidays.kept',

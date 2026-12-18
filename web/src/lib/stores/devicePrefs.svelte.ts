@@ -4,6 +4,7 @@
 //   wallMode       « Écran maison »: Maison as a room-first wall display on this device (TABLET.md §2).
 //   keepAwake      « Garder l’écran allumé »: ask for a screen wake lock while Maison is visible.
 //   wallRoomOrder  the room ids in the order this device shows them in wall mode (stable positions).
+//   wallNight      the wall display's quiet night (22:00–07:00 Paris): dimmed, and the wake lock let go.
 // SSR-safe: nothing touches `localStorage` at import on the server; a read that fails falls back to the defaults.
 export const DEVICE_PREFS_KEY = 'kelvin-device';
 
@@ -11,9 +12,10 @@ export interface DevicePrefs {
   wallMode: boolean;
   keepAwake: boolean;
   wallRoomOrder: string[];
+  wallNight: boolean;
 }
 
-export const DEVICE_PREFS_DEFAULTS: Readonly<DevicePrefs> = Object.freeze({ wallMode: false, keepAwake: false, wallRoomOrder: [] });
+export const DEVICE_PREFS_DEFAULTS: Readonly<DevicePrefs> = Object.freeze({ wallMode: false, keepAwake: false, wallRoomOrder: [], wallNight: false });
 
 function storage(): Storage | null {
   try {
@@ -37,6 +39,7 @@ export function parseDevicePrefs(raw: string | null): DevicePrefs {
   const o = v as Record<string, unknown>;
   if (typeof o.wallMode === 'boolean') out.wallMode = o.wallMode;
   if (typeof o.keepAwake === 'boolean') out.keepAwake = o.keepAwake;
+  if (typeof o.wallNight === 'boolean') out.wallNight = o.wallNight;
   if (Array.isArray(o.wallRoomOrder)) out.wallRoomOrder = [...new Set(o.wallRoomOrder.filter((x): x is string => typeof x === 'string'))];
   return out;
 }
@@ -61,6 +64,9 @@ export class DevicePrefsStore {
   get wallRoomOrder(): string[] {
     return this.#v.wallRoomOrder;
   }
+  get wallNight(): boolean {
+    return this.#v.wallNight;
+  }
 
   /** Change one or more preferences; stored at once (defaults are not written: an untouched device stores nothing). */
   set(patch: Partial<DevicePrefs>): void {
@@ -69,7 +75,7 @@ export class DevicePrefsStore {
     const s = storage();
     if (!s) return;
     try {
-      const isDefault = !next.wallMode && !next.keepAwake && next.wallRoomOrder.length === 0;
+      const isDefault = !next.wallMode && !next.keepAwake && !next.wallNight && next.wallRoomOrder.length === 0;
       if (isDefault) s.removeItem(DEVICE_PREFS_KEY);
       else s.setItem(DEVICE_PREFS_KEY, JSON.stringify(next));
     } catch {

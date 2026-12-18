@@ -127,6 +127,20 @@ test.describe('accessibility (axe)', () => {
 });
 
 // Dark only (Tableau): a browser that prefers light still gets the one dark theme.
+// « Écran maison » (TABLET.md): the wall display, its room panel and Réglages with its switches.
+test.describe('accessibility (axe) · Écran maison', () => {
+  test.use({ serviceWorkers: 'block' });
+  for (const route of ['/', '/?sheet=p-salon', '/?sheet=p-ch2', '/home']) {
+    test(`wall ${route} · no serious or critical axe violation`, async ({ page }) => {
+      await page.addInitScript(() => localStorage.setItem('kelvin-device', JSON.stringify({ wallMode: true, keepAwake: true, wallNight: true })));
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.goto(route);
+      await settled(page);
+      expect(await violations(page)).toEqual([]);
+    });
+  }
+});
+
 test('a light-preferring browser still gets the dark theme', async ({ page, isMobile }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/home');

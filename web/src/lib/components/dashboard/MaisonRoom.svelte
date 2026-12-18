@@ -7,7 +7,9 @@
      held): « Envoi dans un instant », « En attente du radiateur », « Consigne confirmée »; what needs a control
      (a failure, « 1 radiateur sur 2 a répondu », offline) is the PendingTag under the −/+. No toast or announcement
      per tap: the house store announces each stage once. No stepper when a command cannot work (Arrêt, window,
-     absence, offline, read-only): a note says why instead. -->
+     absence, offline, read-only): a note says why instead. `wall` (« Écran maison »): the RoomTile wall box, the
+     54 px −/+ (`xl`), the Éco line under it, and −/+ paused until the stream is live again (`house.live`): after a
+     sleep the screen never sends from a snapshot it has not verified (TABLET §4). -->
 <script lang="ts">
   import type { Room } from '#lib/api/types.js';
   import { retry, run } from '#lib/actions.js';
@@ -31,7 +33,7 @@
   interface Props {
     room: Room;
     now: number;
-    layout?: 'tile' | 'widget';
+    layout?: 'tile' | 'widget' | 'wall';
     /** Today's readings (widget layout): the MiniSpark. */
     points?: StripPoint[];
     start?: number;
@@ -56,7 +58,10 @@
   let p = $derived(readonly ? null : primarySetpoint(status, rads, override, expected, inFlight));
   // Programme in an Éco period: −/+ sets Confort, which applies at the next comfort slot.
   let waitAt = $derived(p?.waiting ? nextComfortAt(program, now) : null);
+  let wall = $derived(layout === 'wall');
   let base = $derived(tileLine(status, heating, override, program, now, layout === 'tile'));
+  // A wall display writes only against what the open stream says now (never a snapshot from before a sleep).
+  let paused = $derived(wall ? !house.live : !house.online);
   // The −/+ value on screen (sent or not) and its draft's phase, read out of the Stepper.
   let shownValue = $state<number | null>(null);
   let draftPhase = $state<DraftPhase>(null);
@@ -91,7 +96,9 @@
     offline ? 'offline' : readonly ? 'readonly' : status.kind === 'off' ? 'off' : status.kind === 'away' ? 'absence' : 'normal'
   );
   let note = $derived(
-    variant === 'off'
+    wall && variant === 'offline'
+      ? m.wall.offlineNote
+      : variant === 'off'
       ? layout === 'tile'
         ? m.maison.offNoteShort
         : m.maison.offNote
@@ -123,8 +130,8 @@
   );
 </script>
 
-{#snippet stepper()}{#if p}<Stepper size={layout === 'tile' ? 'sm' : 'md'} block caption={primaryLabel(p.kind)}
-    label={`${name} · ${primaryLabel(p.kind)}`} value={p.value} min={p.min} max={p.max} pending={p.pending} disabled={!house.online}
+{#snippet stepper()}{#if p}<Stepper size={layout === 'tile' ? 'sm' : wall ? 'xl' : 'md'} block caption={primaryLabel(p.kind)}
+    label={`${name} · ${primaryLabel(p.kind)}`} value={p.value} min={p.min} max={p.max} pending={p.pending} disabled={paused}
     announce={false} format={layout === 'tile' ? (v) => fmtTempShort(v) : undefined} bind:shown={shownValue} bind:phase={draftPhase}
     onchange={(v) => run(() => sendPrimary(room.id, p!, v, Date.now()))} />{#if p.waiting && layout === 'widget'}<p class="wait">{comfortFrom}</p>{/if}{/if}{/snippet}
 {#snippet pendingTag()}<PendingTag {pending} radiators={room.radiator_ids} onretry={retry} ondismiss={(id) => house.dismiss(id)} />{/snippet}
@@ -138,7 +145,7 @@
   glyph={variant === 'off' ? 'power' : undefined} class={cls}
   control={p && variant === 'normal' ? stepper : undefined} tag={tagged ? pendingTag : undefined}
   readingCaption={offline ? undefined : m.roomSheet.inRoom}
-  spark={layout === 'widget' && !offline ? sparkLine : undefined} />
+  spark={layout === 'widget' && !offline ? sparkLine : undefined} foot={wall && p?.waiting && variant === 'normal' ? comfortFrom : undefined} />
 </div>
 
 <style>

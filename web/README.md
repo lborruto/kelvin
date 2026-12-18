@@ -57,6 +57,11 @@ which radiators run their holiday programme, which have one) and the words and r
 (a period's last day, the line under Programme's « Habituel | Vacances », the first holiday programme made
 from the usual one, Maison's chip). Nothing about holidays shows without a zone.
 
+Wall display (« Écran maison », TABLET.md): `dashboard/WallView` (shown instead of `Tableau` on `/` when
+`devicePrefs.wallMode` is on), `RoomTile layout="wall"`, `Stepper size="xl"`, the room order, night hours and
+freshness rules in `#lib/wall.ts`, the Screen Wake Lock in `#lib/wakeLock.svelte.ts`; `e2e/wall.spec.ts` runs it on
+tablet sizes with touch.
+
 ## Languages and paths
 
 - Messages live in `src/lib/i18n/fr.ts` (the source) and `en.ts` (typed from it); components read
@@ -106,6 +111,7 @@ from the usual one, Maison's chip). Nothing about holidays shows without a zone.
 | Vacances scolaires / School holidays | `/home/holidays` | Off by default: choose the school zone; on: the upcoming holidays, the calendar's source, the way to the holiday schedule |
 | Compte / Account | `/home/account` | The home's account, its server, signed-in devices, MCP access tokens |
 | Absence / Away | any « Partir… » (`/home#away` too) | A sheet over the current page: until when, the temperature, which rooms the setting is asked of (offline or off apart), then the outcome with its end date or none |
+| Écran maison / Wall display | `/` with « Écran maison » on (Réglages › Cet appareil) | Maison for a tablet on the wall: the time, freshness, outside temperature, each room in large type with −/+ in a stable order, Programme · Énergie, « Quitter l’écran maison »; no energy, cost or account details |
 | Connexion / Sign in | `/login` | The home's Cozytouch account, the server in one line |
 
 `cd web && SCREENS=1 npx playwright test screens.spec.ts` renders them from the simulator into

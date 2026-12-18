@@ -38,6 +38,25 @@ test.describe('CLS matrix', () => {
   }
 });
 
+// « Écran maison » (TABLET.md): the wall display and its room panel draw without moving, at every width and at the
+// tablets' own aspect ratios.
+test.describe('CLS · Écran maison', () => {
+  test.skip(({ isMobile }) => isMobile, 'explicit widths');
+  test.use({ serviceWorkers: 'block' });
+  for (const route of ['/', '/?sheet=p-salon']) {
+    test(`wall ${route} · CLS < 0.05 from 320 px and on tablets`, async ({ page }) => {
+      test.setTimeout(150_000);
+      await page.addInitScript(() => localStorage.setItem('kelvin-device', JSON.stringify({ wallMode: true })));
+      const sizes: [number, number][] = [...CLS_WIDTHS.map((w): [number, number] => [w, 900]), [768, 1024], [820, 1180], [1180, 820], [1280, 800]];
+      for (const [width, height] of sizes) {
+        await page.setViewportSize({ width, height });
+        const cls = await measureCls(page, route, { fonts: 'blocked' });
+        expect(cls, `wall ${route} at ${width} × ${height}`).toBeLessThan(0.05);
+      }
+    });
+  }
+});
+
 // « Détails techniques » on (direction-2 §1.3): the preference is applied before first paint, so the
 // opened disclosures, the live power and the radiator rows' inline facts never shift the page.
 test.describe('CLS with technical details on', () => {

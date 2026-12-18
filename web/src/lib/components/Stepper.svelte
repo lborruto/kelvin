@@ -30,8 +30,8 @@
     /** A small muted word above the value (Tableau: « Confort », « Manuel »); visual only, `label` names it. */
     caption?: string;
     /** `md`: 36 px buttons (a 44 px pill); `sm`: 32 px (the phone room tile); `lg`: 56 px discs flanking a display
-     * value (the room sheet). */
-    size?: 'md' | 'sm' | 'lg';
+     * value (the room sheet); `xl`: 54 px discs in the pill (the wall display's room tiles, read from a step away). */
+    size?: 'md' | 'sm' | 'lg' | 'xl';
     /** Stretch to the container's width (tiles, widgets). */
     block?: boolean;
     /** `lg` only (the room sheet): a line under the value (« Confort · actuellement 19,6 °C »), outside the output. */
@@ -192,14 +192,14 @@
   aria-label={label} {id}>
   <button type="button" class="hit dec" use:pressable aria-label={m.stepper.decrease(label)} aria-disabled={atMin}
     onpointerdown={(e) => startHold(e, -1)} onpointerup={() => lift(-1)} onpointerleave={endHold} onpointercancel={endHold}
-    onkeydown={(e) => key(e, -1)}><Icon name="minus" size={size === 'lg' ? 24 : size === 'sm' ? 15 : 17} /></button>
+    onkeydown={(e) => key(e, -1)}><Icon name="minus" size={size === 'lg' ? 24 : size === 'xl' ? 22 : size === 'sm' ? 15 : 17} /></button>
   <output class="num">{#if caption}<small aria-hidden="true">{caption}</small>{/if}<span class="val">{#if running}{format(shown)}{:else}<Tick text={format(shown)} value={shown} />{/if}<PendingEdge pending={pending || unsent}
         confirmed={settle.confirmed} /></span></output>
   {#if below}<div class="below">{@render below()}</div>{/if}
   {#if between}<div class="mid">{@render between()}</div>{/if}
   <button type="button" class="hit inc" use:pressable aria-label={m.stepper.increase(label)} aria-disabled={atMax}
     onpointerdown={(e) => startHold(e, 1)} onpointerup={() => lift(1)} onpointerleave={endHold} onpointercancel={endHold}
-    onkeydown={(e) => key(e, 1)}><Icon name="plus" size={size === 'lg' ? 24 : size === 'sm' ? 15 : 17} /></button>
+    onkeydown={(e) => key(e, 1)}><Icon name="plus" size={size === 'lg' ? 24 : size === 'xl' ? 22 : size === 'sm' ? 15 : 17} /></button>
 </div>
 
 <style>
@@ -222,6 +222,12 @@
   .stepper.sm {
     --b: 32px;
     padding: 3px;
+  }
+  /* The wall display (« Écran maison »): visibly larger discs and value, the setting's name over the value. */
+  .stepper.xl {
+    --b: 54px;
+    padding: 5px;
+    gap: 10px;
   }
   .stepper.lg {
     --b: 56px;
@@ -350,6 +356,12 @@
   }
   .sm output {
     font-size: 15px;
+  }
+  .xl output {
+    font-size: 21px;
+  }
+  .xl small {
+    font-size: 14px;
   }
   .lg output {
     font-size: var(--fs-display);

@@ -269,6 +269,8 @@ describe('English messages take the same parameters as French', () => {
 /** French the strict scanner cannot tell from English or code, so a hard-coded copy of it would
  * slip through: short forms that are English words or names, a bare figure. Kept small on purpose. */
 const SCANNER_BLIND = new Set([
+  // The wall display's outside temperature: « Dehors 3,3 °C »
+  'wall.outside',
   // Énergie's short week label on a phone: « Sem. 49 · 30/11–6/12 »
   'energy.weekNarrow',
   // Programme's period sheet: « maintenant », « Fin », « OK »

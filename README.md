@@ -42,6 +42,7 @@
   offline, new regulated prices, Linky without new data for days.
 - **French or English**, switched in Settings without a reload.
 - **Works on your phone like an app** (installable, one dark theme, big touch targets).
+- **Wall display (optional).** Turn a tablet into a room-by-room heating screen in Settings › This device, with an option to keep the screen on.
 - **MCP server.** Claude and other MCP clients can read your data and suggest ways to
   pay less. Read-only: they can never change a setting.
 

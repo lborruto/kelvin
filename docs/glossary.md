@@ -8,6 +8,8 @@ English is en-GB: 24 h clock, `13 October 2026`, metric units, €. A new term g
 
 | French (UI) | English | Notes |
 |---|---|---|
+| Écran maison | Wall display | Réglages › Cet appareil: Maison as a wall screen on this device; « Quitter l’écran maison » → “Leave the wall display” |
+| Garder l’écran allumé | Keep screen on | The wall display's Screen Wake Lock option |
 | Pièces / Pièce | Rooms / Room | The sidebar's « PIÈCES » section and the Maison tableau's « Pièces » area (no longer a nav item or a page title since Tableau) |
 | Sans pièce | No room | Énergie, unassigned radiators |
 | Vacances scolaires | School holidays | Réglages › Vacances scolaires (`/home/holidays`), the Maison chip « Vacances » → “Holidays”. A holiday's own name (« Vacances de Noël ») is data from the official calendar: shown as it is in both languages |
