@@ -98,6 +98,20 @@ export class HouseStore {
     return this.connection === 'open' || (this.connection === 'connecting' && this.loaded);
   }
 
+  /** The live server connection and the last device reading are two things (TABLET §4): `live` says the stream is
+   * open (what is on screen is what Kelvin knows now), `verifying` that a loaded house is waiting for its fresh
+   * snapshot (back from sleep: the last reading shows until it answers; a wall display may hold writes then), and
+   * `readingAt` when Cozytouch last answered (epoch ms), whatever the stream did since. */
+  get live(): boolean {
+    return this.connection === 'open';
+  }
+  get verifying(): boolean {
+    return this.loaded && this.connection !== 'open';
+  }
+  get readingAt(): number | null {
+    return this.status.last_ok_at != null ? this.status.last_ok_at * 1000 : null;
+  }
+
   /** Announce the progress of a command sent from here (Envoi…, Confirmé, the failure). */
   watch(id: string): void {
     this.watched.add(id);
