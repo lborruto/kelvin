@@ -40,6 +40,7 @@
   import { auth } from '#lib/stores/auth.svelte.js';
   import { awaySheet } from '#lib/stores/away.svelte.js';
   import { detail } from '#lib/stores/detail.svelte.js';
+  import { devicePrefs } from '#lib/stores/devicePrefs.svelte.js';
   import { house } from '#lib/stores/house.svelte.js';
   import { inForce, RATE_KEYS } from '#lib/tariff.js';
   import { VERSION } from '#lib/version.js';
@@ -178,10 +179,13 @@
   });
   // The calendar's own freshness under the holidays card, as Linky and Météo have theirs.
   let calendar = $derived(sources?.find((r) => r.key === 'calendar') ?? null);
-  let accountSummary = $derived(auth.email ?? '—');
+  // A shared display (« Écran maison » on this device) never shows the account's email at a glance: the Compte
+  // page, one deliberate tap away, still does (TABLET §3: a presentation choice, not a permission).
+  let accountSummary = $derived(devicePrefs.wallMode ? (auth.server?.name ?? m.account.cozytouch) : (auth.email ?? '—'));
   let activeTokens = $derived(mcp?.enabled ? mcp.tokens.filter((t) => t.revoked_at === null).length : null);
   let accountLine = $derived(
-    [auth.server?.name ?? null, sessions ? m.home.cardSessions(sessions.length) : null, activeTokens ? m.home.cardMcp(activeTokens) : null]
+    // (the server already heads the card on a shared display)
+    [devicePrefs.wallMode ? null : (auth.server?.name ?? null), sessions ? m.home.cardSessions(sessions.length) : null, activeTokens ? m.home.cardMcp(activeTokens) : null]
       .filter(Boolean)
       .join(' · ')
   );

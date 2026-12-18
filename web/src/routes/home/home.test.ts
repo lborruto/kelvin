@@ -155,6 +155,21 @@ describe('Réglages overview', () => {
     expect(screen.getByRole('heading', { name: 'Cet appareil' })).toBeInTheDocument();
   });
 
+  it('a shared display (wall mode on this device) keeps the account email off the overview', async () => {
+    const { devicePrefs } = await import('#lib/stores/devicePrefs.svelte.js');
+    auth.email = 'someone@example.test';
+    const first = render(Page);
+    expect(await screen.findByText('someone@example.test')).toBeInTheDocument();
+    first.unmount();
+    devicePrefs.set({ wallMode: true });
+    try {
+      render(Page);
+      expect(screen.queryByText('someone@example.test')).toBeNull();
+    } finally {
+      devicePrefs.reset();
+    }
+  });
+
   it('a failing alerts load shows the error with a retry, not an empty list', async () => {
     alerts.reset();
     alerts.error = true;
