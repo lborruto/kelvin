@@ -1,9 +1,11 @@
 <script lang="ts">
   import { retry, runHouse } from '#lib/actions.js';
   import { api } from '#lib/api/client.js';
+  import { houseScope } from '#lib/dashboard.js';
   import { fmtWeekdayTime } from '#lib/format.js';
   import { m } from '#lib/i18n/index.js';
   import { awaySheet } from '#lib/stores/away.svelte.js';
+  import { roomName } from '#lib/setup.js';
   import { house } from '#lib/stores/house.svelte.js';
   import Icon from './Icon.svelte';
   import Menu from './Menu.svelte';
@@ -20,10 +22,11 @@
     awayText?: string;
     /** Icon buttons with their names as labels (the phone Rooms header): one row whatever the font or language. */
     icons?: boolean;
-    /** Maison's header (Tableau §4): desktop 40 px buttons in the mockup's order (Partir…, Tout éteindre, Tout
-     * remettre en programme), « Tout éteindre » left out while everything is off (`allOff`). */
+    /** Maison's header (FRONTEND §1.3): « Partir… » (left out while an absence runs: the « En ce moment » card is then
+     * the entry, with « Terminer l’absence »), then « Actions maison », a labelled menu holding the rarer house
+     * commands (« Tout éteindre » left out while everything is off, `allOff`). */
     maison?: boolean;
-    /** Maison's phone header: the away icon and a « ⋯ » menu holding Tout éteindre / Tout remettre en programme. */
+    /** Maison's phone header: « Partir… » in words (idle only) and a « ⋯ » menu holding the two house commands. */
     menu?: boolean;
     allOff?: boolean;
   }
@@ -44,15 +47,29 @@
   // aria-disabled, never disabled: the button that was just pressed keeps keyboard focus.
   let blocked = $derived(busy || !house.online);
   let cancel = $state<HTMLButtonElement>();
-  function ask() {
+  /** Which house command the dialog confirms: both name the rooms they change (TABLET §3). */
+  let asking = $state<'off' | 'program'>('off');
+  let scope = $derived(houseScope(house.rooms.map((r) => ({ name: roomName(r), rads: house.roomRadiators(r.id) })), asking));
+  let body = $derived(
+    [
+      asking === 'off'
+        ? scope.rooms.length ? m.houseActions.confirmOffRooms(scope.rooms) : house.rooms.length ? m.houseActions.confirmOffNone : m.houseActions.confirmBody
+        : scope.rooms.length ? m.houseActions.confirmProgramRooms(scope.rooms) : m.houseActions.confirmProgramNone,
+      scope.offline.length ? m.houseActions.confirmOffline(scope.offline) : null
+    ]
+      .filter(Boolean)
+      .join(' ')
+  );
+  function ask(kind: 'off' | 'program' = 'off') {
     if (blocked) return;
+    asking = kind;
     dialog?.showModal();
     // The safe choice takes focus.
     cancel?.focus();
   }
-  async function allOff() {
+  async function confirm() {
     dialog?.close();
-    await runHouse(() => api.houseOff());
+    await runHouse(() => (asking === 'off' ? api.houseOff() : api.houseProgram()));
   }
 </script>
 
@@ -60,33 +77,30 @@
      beside the title and the command's tag on a line of its own under it (`.tagrow`), never squeezing the title. -->
 <div class="wrap" class:stacked class:menu>
   <div class="actions" class:stacked>
-    {#if menu}
-      <!-- « Partir… » in words (a lone suitcase glyph read as nothing to a newcomer); while an absence runs it reads
-           « Absence » in cool on a cool tint, its end in the name (« Absence · dim. 18:00 »), and opens it. -->
-      {#if away}<button type="button" class="btn awayb" class:on={!!awayOn} aria-label={awayOn ? awayLabel : undefined}
-          onclick={openAway}><Icon name="away" size={16} /><span>{awayOn ? m.maison.away : awayLabel}</span></button>{/if}
-      <Menu label={m.maison.more} items={[
-        { label: m.houseActions.allOff, icon: 'power', onselect: ask, disabled: blocked ? (house.online ? m.away.busy : m.away.waiting) : null },
-        { label: m.houseActions.allProgram, icon: 'resume', onselect: () => !blocked && runHouse(() => api.houseProgram()),
+    {#if menu || maison}
+      <!-- « Partir… » in words (a lone suitcase glyph read as nothing to a newcomer), only while no absence runs: then
+           Maison's « En ce moment » card says it and holds « Terminer l’absence » (one entry, FRONTEND §1.3). The rarer
+           house commands sit in one labelled menu (« Actions maison »; « ⋯ » on the phone), each confirmed with the
+           rooms it changes. -->
+      {#if away && !awayOn}<button type="button" class="btn" class:awayb={menu} onclick={openAway}><Icon name="away" size={16} /><span>{awayLabel}</span></button>{/if}
+      <Menu label={m.maison.houseMenu} text={maison ? m.maison.houseMenu : null} icon={maison ? 'house' : undefined} items={[
+        ...(everythingOff && maison ? [] : [{ label: m.houseActions.allOff, icon: 'power' as const, onselect: () => ask('off'),
+          disabled: blocked ? (house.online ? m.away.busy : m.away.waiting) : null }]),
+        { label: m.houseActions.allProgram, icon: 'resume', onselect: () => ask('program'),
           disabled: blocked ? (house.online ? m.away.busy : m.away.waiting) : null }
       ]} />
-    {:else if maison}
-      {#if away}<button type="button" class="btn" class:on={!!awayOn} onclick={openAway}><Icon name="away" size={16} />{awayLabel}</button>{/if}
-      {#if !everythingOff}<button type="button" class="btn" aria-disabled={blocked} onclick={ask}><Icon name="power" size={16} />{m.houseActions.allOff}</button>{/if}
-      <button type="button" class="btn" aria-disabled={blocked} onclick={() => !blocked && runHouse(() => api.houseProgram())}><Icon
-          name="resume" size={16} />{m.houseActions.allProgram}</button>
     {:else if icons}
       <button type="button" class="btn btn-icon edged" aria-label={m.houseActions.allOff} title={m.houseActions.allOff} aria-disabled={blocked}
-        onclick={ask}><Icon name="power" size={18} /></button>
+        onclick={() => ask('off')}><Icon name="power" size={18} /></button>
       {#if away}<button type="button" class="btn btn-icon edged" class:on={!!awayOn} aria-label={awayLabel} title={awayLabel}
           onclick={openAway}><Icon name="away" size={18} />{#if awayOn}<span class="adot" aria-hidden="true"></span>{/if}</button>{/if}
     {:else}
     {#if away}<button type="button" class="btn btn-sm" class:on={!!awayOn} onclick={openAway}><Icon name="away" size={16} />{awayLabel}</button>{/if}
     {#if program}
-      <button type="button" class="btn btn-sm" aria-disabled={blocked} onclick={() => !blocked && runHouse(() => api.houseProgram())}><Icon
+      <button type="button" class="btn btn-sm" aria-disabled={blocked} onclick={() => ask('program')}><Icon
           name="program" size={16} />{m.houseActions.allProgram}</button>
     {/if}
-    <button type="button" class="btn btn-sm" aria-disabled={blocked} onclick={ask}><Icon name="power" size={16} />{m.houseActions.allOff}</button>
+    <button type="button" class="btn btn-sm" aria-disabled={blocked} onclick={() => ask('off')}><Icon name="power" size={16} />{m.houseActions.allOff}</button>
     {/if}
   </div>
   {#if menu}<div class="tagrow"><PendingTag {pending} onretry={retry} ondismiss={(id) => house.dismiss(id)} /></div>
@@ -94,11 +108,12 @@
 </div>
 
 <dialog bind:this={dialog} aria-labelledby="{uid}-all-off-title" aria-describedby="{uid}-all-off-body">
-  <h2 id="{uid}-all-off-title">{m.houseActions.confirmTitle}</h2>
-  <p id="{uid}-all-off-body">{m.houseActions.confirmBody}</p>
+  <h2 id="{uid}-all-off-title">{asking === 'off' ? m.houseActions.confirmTitle : m.houseActions.confirmProgramTitle}</h2>
+  <p id="{uid}-all-off-body">{body}</p>
   <div class="row">
     <button type="button" class="btn" bind:this={cancel} onclick={() => dialog?.close()}>{m.common.cancel}</button>
-    <button type="button" class="btn btn-danger" onclick={allOff}>{m.houseActions.allOff}</button>
+    {#if asking === 'off'}<button type="button" class="btn btn-danger" onclick={confirm}>{m.houseActions.allOff}</button>
+    {:else}<button type="button" class="btn btn-primary" onclick={confirm}>{m.houseActions.confirmProgram}</button>{/if}
   </div>
 </dialog>
 
@@ -147,10 +162,6 @@
     transition:
       background-color var(--t-state) ease,
       color var(--t-state) ease;
-  }
-  .awayb.on {
-    background: color-mix(in srgb, var(--cool) 16%, var(--s2));
-    color: var(--cool);
   }
   .adot {
     position: absolute;

@@ -2,7 +2,9 @@
      (14/600) over its value (12.5 muted). Climat / Octobre / Réseau / Absence on Maison. A link (`href`), a
      button (`onclick`), a figure with its Fiche (`fiche`: a Fig styled as the pill, named « Dehors 4,2 °C,
      détails », hover 120 ms / click pins / Enter; Plan 14) or plain. `tone="cool"` (an absence running) colours the glyph and the value; heat only
-     for heating. `skeleton` keeps its final size before data. The label and the value are separate strings. -->
+     for heating. `skeleton` keeps its final size before data. The label and the value are separate strings.
+     A plain chip (a read-only summary: Climat) is quieter, a hairline with no surface, so the eye goes to the rooms;
+     a link also ends in a chevron, a button or Fiche keeps the s1 pill (FRONTEND §1.3: values and actions look apart). -->
 <script lang="ts" module>
   import type { Provenance } from '#lib/provenance.js';
   import type { FicheLink, FicheRow } from './FicheBody.svelte';
@@ -39,9 +41,10 @@
   let { icon, label, value = '', tone = null, href, onclick, ariaLabel, skeleton = false, width = 150, fiche = null }: Props = $props();
 </script>
 
-{#snippet inner()}
+{#snippet inner(link = false)}
   <span class="ci {tone ?? ''}" aria-hidden="true"><Icon name={icon} size={16} /></span>
   <span class="tx"><b>{label}</b>{' '}<span class="v {tone ?? ''}">{value}</span></span>
+  {#if link}<span class="go" aria-hidden="true"><Icon name="chevron" size={13} /></span>{/if}
 {/snippet}
 
 {#if skeleton}
@@ -50,11 +53,11 @@
   <Fig {value} label={`${label} ${value}`} title={fiche.title} rows={fiche.rows} notes={fiche.notes ?? []} provenance={fiche.provenance ?? null}
     link={fiche.link ?? null} class="cat">{@render inner()}</Fig>
 {:else if href}
-  <a class="cat" {href} aria-label={ariaLabel}>{@render inner()}</a>
+  <a class="cat" {href} aria-label={ariaLabel}>{@render inner(true)}</a>
 {:else if onclick}
   <button type="button" class="cat" {onclick} aria-label={ariaLabel}>{@render inner()}</button>
 {:else}
-  <span class="cat" role={ariaLabel ? 'group' : undefined} aria-label={ariaLabel}>{@render inner()}</span>
+  <span class="cat plain" role={ariaLabel ? 'group' : undefined} aria-label={ariaLabel}>{@render inner()}</span>
 {/if}
 
 <style>
@@ -78,6 +81,23 @@
     text-align: left;
     text-decoration: none;
     white-space: nowrap;
+  }
+  .cat.plain {
+    background: none;
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .plain .ci {
+    background: none;
+    color: var(--mu);
+  }
+  a.cat {
+    padding-right: 10px;
+  }
+  .go {
+    display: grid;
+    flex: none;
+    margin-left: -3px;
+    color: var(--fa);
   }
   a.cat,
   button.cat {

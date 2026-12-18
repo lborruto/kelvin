@@ -3,7 +3,8 @@
      temperature and end, « Arrêter ». « Absence » is cool; a running boost's glyph is heat. A boost whose
      radiators are all offline cannot be stopped (nothing would answer): its button pauses, like the room's.
      Each runs in its own card (2026-12 round 2): a running absence is a cool-tinted card with a cool edge, the one
-     place on Maison that says « the house is away » before anything else, « Terminer » one tap away. -->
+     place on Maison that says « the house is away » before anything else, and its one entry while it runs:
+     « Prolonger… » (the Absence sheet) and « Terminer l’absence » one tap away. -->
 <script lang="ts">
   import type { Override } from '#lib/api/types.js';
   import { run } from '#lib/actions.js';
@@ -11,6 +12,7 @@
   import { fmtTemp, fmtTime, fmtWeekdayTime, parisTodayIso } from '#lib/format.js';
   import { m } from '#lib/i18n/index.js';
   import { roomName } from '#lib/setup.js';
+  import { awaySheet } from '#lib/stores/away.svelte.js';
   import { house } from '#lib/stores/house.svelte.js';
   import Icon from '../Icon.svelte';
   import { collapse } from './collapse.js';
@@ -47,8 +49,14 @@
           <span>{o.restoring ? m.maison.awayRestoring : m.maison.boostThen}</span>
         {/if}
       </div>
-      <button type="button" class="btn btn-sm" aria-label={o.kind === 'away' ? m.maison.awayEndLabel : m.maison.boostStopLabel(roomsOf(o.radiator_ids))}
-        aria-disabled={paused(o)} onclick={() => !paused(o) && run(() => api.cancelOverride(o.id))}>{o.kind === 'away' ? m.maison.awayEnd : m.maison.boostStop}</button>
+      <div class="acts">
+        <!-- An absence: Maison's one entry while it runs (FRONTEND §1.3): « Prolonger… » opens its sheet, the return is
+             the explicit « Terminer l’absence ». -->
+        {#if o.kind === 'away'}<button type="button" class="btn btn-sm ghost" aria-disabled={o.restoring}
+            onclick={(e) => !o.restoring && awaySheet.show(e.currentTarget as HTMLElement)}>{m.maison.awayExtend}</button>{/if}
+        <button type="button" class="btn btn-sm" aria-label={o.kind === 'away' ? undefined : m.maison.boostStopLabel(roomsOf(o.radiator_ids))}
+          aria-disabled={paused(o)} onclick={() => !paused(o) && run(() => api.cancelOverride(o.id))}>{o.kind === 'away' ? m.maison.awayEnd : m.maison.boostStop}</button>
+      </div>
     </div></li>
   {/each}
 </ul>
@@ -104,9 +112,16 @@
     flex: 1 1 170px;
     min-width: 0;
   }
-  .card > .btn {
+  .acts {
+    display: flex;
     flex: none;
+    flex-wrap: wrap;
+    gap: 8px;
     margin-left: auto;
+  }
+  .ghost {
+    background: none;
+    box-shadow: inset 0 0 0 1px var(--line);
   }
   b {
     font-weight: 600;

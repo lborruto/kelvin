@@ -4,7 +4,9 @@
      heats). One row each, words in full. Not drawn (2026-12, round 2): the room's name as a column head (the widget
      names it), « Programme → Éco 23:00 » (the widget's state line and « Programme d’aujourd’hui » say it) and
      « Fenêtre · Fermée » (an open window is the room's state; a closed one is no news). A tile a room cannot use is
-     absent, never greyed (capability gating). -->
+     absent, never greyed (capability gating). The column is a three-row subgrid of Tableau's room grid, so the two
+     rooms of a row share their rows: both widgets (names, readings, −/+) and both « Chauffe temporaire » tiles sit
+     level, every tile at its natural height, any surplus outside the tiles (FRONTEND §1.3). -->
 <script lang="ts">
   import type { Room } from '#lib/api/types.js';
   import { boostEndMs } from '#lib/away.js';
@@ -62,16 +64,18 @@
 </section>
 
 <style>
-  /* The columns of a row end level (Tableau's grid stretches them): the last tile takes what is left. */
   .col {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    row-gap: 10px;
+    align-content: start;
+    align-items: start;
     min-width: 0;
   }
-  .col > :global(:last-child),
-  .col > :global(.keep:last-child > *) {
-    flex: 1 0 auto;
+  /* The room widget fills its row (the taller of the pair), so both columns' tiles start level. */
+  .col > :global(:first-child) {
+    align-self: stretch;
   }
   .keep {
     display: contents;
