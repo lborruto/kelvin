@@ -41,6 +41,7 @@
   import { auth } from '#lib/stores/auth.svelte.js';
   import { detail as tech } from '#lib/stores/detail.svelte.js';
   import { history } from '#lib/stores/history.svelte.js';
+  import { devicePrefs } from '#lib/stores/devicePrefs.svelte.js';
   import { house } from '#lib/stores/house.svelte.js';
   import { roomActivity, roomEnergy, roomsDuty } from '#lib/stores/roomdata.svelte.js';
   import { addParisDays, parisMidnight, parisMinuteOfDay, parisParts } from '#lib/time.js';
@@ -106,7 +107,8 @@
   let status = $derived(room ? roomStatus(room, radiators, override, expected, now) : null);
   const settle: Settle<string> = new Settle<string>(() => requestKey(expected), () => reportedKey(radiators, settle.held?.v ?? null));
   let offline = $derived(status?.kind === 'offline');
-  let paused = $derived(!house.online || offline);
+  // On « Écran maison » the controls wait for a live stream (never a snapshot from before a sleep, TABLET §4).
+  let paused = $derived(!(devicePrefs.wallMode ? house.live : house.online) || offline);
   let mode = $derived(expected.mode ?? room?.mode ?? null);
   let reading = $derived(room ? roomReading(room, radiators) : null);
   let program = $derived(sharedProgram(radiators) ?? radiators.find((r) => capsOf(r).program)?.program ?? null);
@@ -897,6 +899,20 @@
     grid-template-columns: 330px minmax(0, 1fr);
     gap: 40px;
     min-height: 0;
+  }
+  /* The bounded panel on a portrait tablet (« Écran maison »): the room, its reading, the target, −/+ and the next
+     change on top, history and devices under them. */
+  .panel.modal {
+    container: room-panel / inline-size;
+  }
+  @container room-panel (max-width: 760px) {
+    .cols {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 28px;
+    }
+    .left {
+      position: static;
+    }
   }
   .left {
     display: grid;

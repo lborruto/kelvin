@@ -459,6 +459,10 @@
         background-color var(--t-state) ease,
         transform var(--t-state) var(--ease-out);
     }
+    /* A modal asked for below 1024 px (the wall display's room panel) is not dragged: no grab bar. */
+    dialog.v-modal .grab-zone {
+      display: none;
+    }
     /* Held: the bar lights and widens a little, so the sheet is felt to be in hand. */
     dialog.dragging .grab {
       background: var(--mu);

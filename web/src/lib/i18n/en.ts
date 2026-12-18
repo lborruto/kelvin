@@ -2071,5 +2071,35 @@ export const en: Messages = {
       no_normals: 'seasonal normals not available yet',
       weather_missing: 'weather missing for a day of the month'
     } as Record<string, string>
+  },
+  // « Écran maison » (TABLET.md): the wall display on Maison and its choices in Réglages › Cet appareil.
+  wall: {
+    label: 'Wall display',
+    hint: 'Home in large type, room by room, for a tablet on a stand or on the wall. On this device only.',
+    exit: 'Leave the wall display',
+    links: 'Other screens',
+    fresh: 'Up to date',
+    old: (t: string) => `Last reading at ${t}`,
+    checking: (t: string) => `Reading from ${t} · checking…`,
+    checkingNone: 'Checking…',
+    lost: (t: string) => `Offline · reading from ${t}`,
+    lostNone: 'Offline',
+    held: 'Controls wait for current data',
+    outside: (v: string) => `Outside ${v}`,
+    offlineNote: 'No control until it answers',
+    keepAwake: 'Keep screen on',
+    keepAwakeHint: 'On the wall display, while it is shown.',
+    keepAwakeOff: 'Off: the tablet goes to sleep as usual.',
+    awake: {
+      active: 'Screen kept on',
+      released: 'May sleep: the browser took the screen back',
+      insecure: 'Not available here: the browser only allows it over https',
+      unsupported: 'Not available in this browser',
+      denied: 'Refused by the browser'
+    } as Record<string, string>,
+    night: 'Dim at night (22:00 – 07:00)',
+    nightHint: 'The wall display dims and may go to sleep; a first touch wakes it without changing anything.',
+    nightOn: 'Night: screen dimmed',
+    wake: 'Touch to wake'
   }
 };

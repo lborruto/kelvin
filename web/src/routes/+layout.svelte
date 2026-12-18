@@ -23,6 +23,7 @@
   import { auth } from '#lib/stores/auth.svelte.js';
   import { house } from '#lib/stores/house.svelte.js';
   import { connectStream } from '#lib/stores/stream.js';
+  import { devicePrefs } from '#lib/stores/devicePrefs.svelte.js';
 
   // Once per app start: the stored choice, else the browser's languages; reactive from here on.
   initLocale();
@@ -53,6 +54,9 @@
   let manifestLink = $derived(pwaInfo ? pwaInfo.webManifest.linkTag : '');
   /** The login screen stands alone: no shell, no stream. */
   let bare = $derived(page.url.pathname === ROUTES.login);
+  /** « Écran maison » on Maison: no sidebar, rail or tab bar (its own footer leads elsewhere), so the shell is the
+   * same at every width and orientation and nothing swaps under the finger at 1024 or 1280 px (TABLET §1). */
+  let wall = $derived(devicePrefs.wallMode && page.url.pathname === ROUTES.rooms);
 
   function toLogin() {
     // A session this screen held has ended (not a first visit): the login says « session expirée ».
@@ -218,14 +222,14 @@
 {:else}
   <a class="skip" href="#content">{m.nav.skip}</a>
   {#if loadingRoute}<div class="progress" aria-hidden="true"></div>{/if}
-  <div class="app">
-    <div class="side"><Sidebar {now} /></div>
+  <div class="app" class:wall>
+    {#if !wall}<div class="side"><Sidebar {now} /></div>{/if}
     <div class="main">
       <Banner connection={house.connection} status={house.status} {now} {offline} lostAt={house.lostAt} dataAt={house.dataAt} />
       <main id="content" tabindex="-1">{@render children()}</main>
     </div>
   </div>
-  <div class="tabs"><TabBar /></div>
+  {#if !wall}<div class="tabs"><TabBar /></div>{/if}
   <!-- The Absence sheet (UX batch 8): one instance, opened from wherever the user is. -->
   <AwaySheet />
   <!-- The room sheet (`?sheet=<id>`): one instance, over whatever page is under it. -->
@@ -347,5 +351,17 @@
   }
   .skip {
     margin: env(safe-area-inset-top) 0 0 env(safe-area-inset-left);
+  }
+  /* The wall display: one column at every width, the same padding in both orientations, clear of the safe areas. */
+  .app.wall {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .progress:has(+ .app.wall) {
+    left: 0;
+  }
+  .app.wall main {
+    max-width: none;
+    padding: max(20px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom))
+      max(24px, env(safe-area-inset-left));
   }
 </style>

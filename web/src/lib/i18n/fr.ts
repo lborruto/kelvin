@@ -2156,6 +2156,36 @@ export const fr = {
       no_normals: 'normales de saison pas encore disponibles',
       weather_missing: 'météo manquante pour un jour du mois'
     } as Record<string, string>
+  },
+  // « Écran maison » (TABLET.md): the wall display on Maison and its choices in Réglages › Cet appareil.
+  wall: {
+    label: 'Écran maison',
+    hint: 'Maison en grand, pièce par pièce, pour une tablette posée ou au mur. Sur cet appareil seulement.',
+    exit: 'Quitter l’écran maison',
+    links: 'Autres écrans',
+    fresh: 'À jour',
+    old: (t: string) => `Dernier relevé à ${t}`,
+    checking: (t: string) => `Relevé de ${t} · vérification…`,
+    checkingNone: 'Vérification…',
+    lost: (t: string) => `Hors connexion · relevé de ${t}`,
+    lostNone: 'Hors connexion',
+    held: 'Commandes en attente de données à jour',
+    outside: (v: string) => `Dehors ${v}`,
+    offlineNote: 'Pas de commande tant qu’il ne répond pas',
+    keepAwake: 'Garder l’écran allumé',
+    keepAwakeHint: 'Sur l’écran maison, tant qu’il est affiché.',
+    keepAwakeOff: `Désactivé${NB}: la tablette se met en veille comme d’habitude.`,
+    awake: {
+      active: 'Écran maintenu allumé',
+      released: `Veille possible${NB}: le navigateur a repris la main`,
+      insecure: `Indisponible ici${NB}: le navigateur ne le permet qu’en https`,
+      unsupported: 'Indisponible dans ce navigateur',
+      denied: 'Refusé par le navigateur'
+    } as Record<string, string>,
+    night: `Atténuer la nuit (22${NB}h – 7${NB}h)`,
+    nightHint: `L’écran maison s’assombrit et peut se mettre en veille${NB}; un premier toucher le rallume sans rien changer.`,
+    nightOn: `Nuit${NB}: écran atténué`,
+    wake: 'Toucher pour rallumer'
   }
 };
 
