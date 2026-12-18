@@ -183,6 +183,44 @@ describe('EnergieData', () => {
     expect(d.day?.date).toBe('2026-09-21');
   });
 
+  it('Mois → Semaine → Jour in quick succession, answers in reverse order: only the last choice lands (FRONTEND audit §4)', async () => {
+    const d = new EnergieData(NOW);
+    d.start('2026-10-12');
+    await flush();
+    // Each request waits for its own release: Semaine asks twice (its bars, the week), Jour once; Jour is answered first.
+    const calls: ((r: EnergyReport) => void)[] = [];
+    vi.mocked(api.energyReport).mockImplementation(() => new Promise<EnergyReport>((res) => calls.push(res)));
+    d.setView('week');
+    d.setView('day');
+    expect(calls).toHaveLength(3);
+    expect(d.loading).toBe(true);
+    expect(d.data?.view).toBe('month'); // the report on screen stays until its successor lands
+    calls[2](rep({ group: 'day' }));
+    await flush();
+    expect(d.data?.view).toBe('day');
+    expect(d.data?.period).toEqual({ from: '2026-10-12', to: '2026-10-13' });
+    expect(d.loading).toBe(false);
+    calls[0](rep({ group: 'day' }));
+    calls[1](rep({ group: 'week' }));
+    await flush();
+    expect(d.data?.view).toBe('day'); // the superseded Semaine answer is dropped
+    expect(d.loading).toBe(false);
+    expect(d.view).toBe('day');
+  });
+
+  it('times each report: `took` is how long the one on screen took to arrive', async () => {
+    let now = 1000;
+    let release: (r: EnergyReport) => void = () => {};
+    vi.mocked(api.energyReport).mockImplementation(() => new Promise<EnergyReport>((res) => (release = res)));
+    const d = new EnergieData(() => now);
+    d.setView('day');
+    d.start('2026-10-12');
+    now = 1450;
+    release(rep());
+    await flush();
+    expect(d.took).toBe(450);
+  });
+
   it('a failed report says so in French, and retry fetches again', async () => {
     vi.mocked(api.energyReport).mockRejectedValueOnce(new ApiError(422, 'Période invalide.'));
     const d = new EnergieData(NOW);

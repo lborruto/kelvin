@@ -12,6 +12,7 @@
   import { figures, houseWhy, methodLines, thinText } from '#lib/weatherCost.js';
   import Disclosure from './Disclosure.svelte';
   import Fig from './Fig.svelte';
+  import Notice from './Notice.svelte';
   import ForecastStrip from './ForecastStrip.svelte';
   import Segmented from './Segmented.svelte';
   import Skeleton from './Skeleton.svelte';
@@ -80,8 +81,11 @@
       <Skeleton h="var(--sk-more)" />
     </div>
   {:else if model === null}
-    <p class="muted failed">{m.weatherCost.failed}
-      {#if onretry}<button type="button" class="btn btn-sm" onclick={onretry}>{m.common.retry}</button>{/if}</p>
+    <!-- Only this panel failed (Maison's notice: what failed, what still works, retry); the board stays. -->
+    <Notice title={m.weatherCost.failed} icon="alert">
+      <p>{m.energyPage.sectionKept}</p>
+      {#if onretry}<button type="button" class="btn btn-sm retry" onclick={onretry}>{m.common.retry}</button>{/if}
+    </Notice>
   {:else if off}
     <p class="muted">{why}</p>
   {:else}
@@ -170,11 +174,8 @@
   .muted {
     color: var(--mu);
   }
-  .failed {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin: 0;
+  .retry {
+    margin-top: 8px;
   }
   .tag {
     font-size: 12px;
