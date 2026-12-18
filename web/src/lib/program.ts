@@ -178,7 +178,10 @@ export function moveSlot(segs: Seg[], i: number, delta: number, step: number = D
   const lo = i > 0 ? segs[i - 1].end : 0;
   const hi = i < segs.length - 1 ? segs[i + 1].start : lastEnd(step);
   const start = Math.max(lo, Math.min(hi - len, snap(s.start + delta, step)));
-  return segs.map((x, j) => (j === i ? { start, end: start + len } : x));
+  // A length off the step (06:15–08:00, held by a radiator) would carry its end off the step, which the backend refuses
+  // (`program_step`): the end lands on the step too, one step long at least, never over the next period.
+  const end = len % step ? Math.min(hi, Math.max(start + step, snap(start + len, step))) : start + len;
+  return segs.map((x, j) => (j === i ? { start, end } : x));
 }
 
 export function resizeSlot(segs: Seg[], i: number, edge: 'start' | 'end', to: number, step: number = DEFAULT_STEP): Seg[] {
