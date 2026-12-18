@@ -16,6 +16,7 @@
   import OutdoorToggle from '#lib/components/OutdoorToggle.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import Menu, { type MenuItem } from '#lib/components/Menu.svelte';
+  import Notice from '#lib/components/Notice.svelte';
   import PageHeader from '#lib/components/PageHeader.svelte';
   import PeriodBar from '#lib/components/PeriodBar.svelte';
   import PeriodNav from '#lib/components/PeriodNav.svelte';
@@ -32,7 +33,7 @@
   import WeatherCostPanel from '#lib/components/WeatherCostPanel.svelte';
   import WhereTop from '#lib/components/WhereTop.svelte';
   import type { TempoColour, TempoCounts } from '#lib/api/types.js';
-  import { addDays, bucketLabel, spanLabel, bucketSpan, dataSpan, firstCounted, periodTitle, SERIES, VIEWS, type View } from '#lib/energy.js';
+  import { addDays, bucketLabel, spanLabel, bucketSpan, dataSpan, firstCounted, isLatest, periodTitle, SERIES, VIEWS, type View } from '#lib/energy.js';
   import { exportActions } from '#lib/export.js';
   import { freshness } from '#lib/freshness.js';
   import { fmtDateLong, fmtDay, fmtEurHero, fmtKwhHero, fmtTime, monthName, monthYear } from '#lib/format.js';
@@ -125,6 +126,13 @@
     whereOpen = false;
   });
   let chart = $derived(loaded?.chart ?? null);
+  /** Everything on the board describes the report on screen (one resolved period), never the period being asked for:
+   *  the navigator moves at once, the figures, dates and coverage follow when their answer lands. */
+  let shownLatest = $derived(!!loaded && isLatest(loaded.period, data.last));
+  /** A view or period on its way while the previous report stays on screen, dimmed and labelled. */
+  let pending = $derived(
+    !!loaded && data.loading && !!data.period && (data.view !== loaded.view || data.period.from !== loaded.period.from || data.period.to !== loaded.period.to)
+  );
   // The report renders with the Linky line as soon as both answers are in, so nothing above it
   // moves (no CLS). It never waits on the live stream.
   // The alerts answer with the rest: their callouts then come in the same frame as the panels they sit
@@ -211,7 +219,7 @@
   // said in the note under the chart).
   let ghost = $derived.by(() => {
     const pm = main?.projection?.month;
-    if (!loaded || loaded.view !== 'year' || !data.latest || !pm || group !== 'month') return null;
+    if (!loaded || loaded.view !== 'year' || !shownLatest || !pm || group !== 'month') return null;
     const index = bars.findIndex((b) => b.key === pm.key);
     return index >= 0 ? { index, value: pm.kwh, key: pm.key, label: m.projection.approx(pm.eur != null ? fmtEurHero(pm.eur) : fmtKwhHero(pm.kwh)) } : null;
   });
@@ -290,6 +298,17 @@
   let tempLine = $derived(temps && outdoorLine.on ? temps : null);
   let forecastShown = $derived(!!tempLine?.some((t) => t.kind === 'fc' && t.v != null));
   let forecastSlot = $derived(!!tempLine && group === 'day' && bars.some((b) => b.key >= today.iso));
+  /** An incomplete period of days: the last measured day is marked on the bars, and the days after it named as weather
+   *  forecast (the dashed outdoor line over them) or as days to come; they stay blank, never zero. */
+  let measuredTo = $derived.by(() => {
+    // Without Linky the bars are the radiators', counted up to yesterday.
+    const lastDay = chart?.linky ? (chart.last_day ?? main?.last_day ?? null) : chart ? addDays(today.iso, -1) : null;
+    if (!chart || group !== 'day' || !lastDay || !bars.some((b) => b.key > lastDay)) return null;
+    const index = bars.findLastIndex((b) => b.key <= lastDay);
+    if (index < 0) return null;
+    const forecast = !!tempLine?.some((t, i) => i > index && t.kind === 'fc' && t.v != null);
+    return { index, day: fmtDay(lastDay), forecast };
+  });
 
   // Analyse: Comparaisons and Projection (and Heures creuses / pleines when the Tempo rows took its place in the board).
   let cards = $derived(!loaded || !loaded.main.linky ? 0 : tempoLens ? 3 : 2);
@@ -405,52 +424,46 @@
   function fadeIn(_n: Element): TransitionConfig {
     return { duration: dur(T.exit), css: (t) => `opacity: ${t}` };
   }
-  /** The board on screen (`.panels`) and its container: another view cross-fades the board, the Résumé excepted (it
-   *  stays, so its figure rolls with Tick as it does on ‹ ›). */
+  /** The board on screen (`.panels`). Another view draws a new board in place of the old one in the same frame (the old
+   *  one is gone at once: two boards never overlap, so their words never cross); the new view's widgets rise 6 px and
+   *  fade in, the Résumé excepted (never redrawn, its figure rolls with Tick as it does on ‹ ›). A newer arrival cancels
+   *  an entrance still running, and an answer that took longer than `SLOW_MS` (the dimmed board already said « wait »)
+   *  arrives without motion. */
   let panelsEl = $state<HTMLElement>();
-  let cqEl = $state<HTMLElement>();
+  const SLOW_MS = 300;
   let drawnView: View | null = null;
   let entering = false;
+  let entrances: Animation[] = [];
+  const settle = () => {
+    for (const a of entrances) a.cancel();
+    entrances = [];
+  };
+  /** The Résumé's figures roll (Tick) only between two periods of one view answered quickly; another view or a slow
+   *  answer draws them anew (EnergyHero `rollKey`). */
+  let rollKey = $state(0);
   $effect.pre(() => {
-    const v = loaded?.view ?? null;
-    if (v === drawnView) return;
-    const before = drawnView;
-    drawnView = v;
-    if (!before || !v || !panelsEl || !cqEl || reducedMotion()) return;
-    untrack(() => leaveBoard(panelsEl!, cqEl!));
-    entering = true;
+    const shown = loaded;
+    const v = shown?.view ?? null;
+    const slow = untrack(() => data.took) > SLOW_MS;
+    if (v !== drawnView) {
+      const before = drawnView;
+      drawnView = v;
+      untrack(settle);
+      entering = !!before && !!v && !reducedMotion() && !slow;
+      untrack(() => rollKey++);
+    } else if (shown && slow) untrack(() => rollKey++);
   });
   $effect(() => {
     void loaded?.view;
     if (!entering || !panelsEl) return;
     entering = false;
-    // The new view's widgets rise 6 px and fade in; the Résumé, never redrawn, only comes back from its dim.
     for (const el of panelsEl.children) {
       if (!(el instanceof HTMLElement) || el.classList.contains('hero')) continue;
-      el.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: T.enter, easing: EASE_OUT });
+      entrances.push(el.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: dur(T.enter), easing: EASE_OUT }));
     }
   });
-  /** The previous view's board leaves as a still copy laid over the new one (out of the flow: nothing below moves),
-   *  fading out from its dim over 150 ms. The copy is inert and hidden from assistive technology; the Résumé's place
-   *  in it is kept empty at its size (the live Résumé shows through). */
-  function leaveBoard(panels: HTMLElement, host: HTMLElement) {
-    host.querySelector(':scope > .board-ghost')?.remove();
-    const ghost = panels.cloneNode(true) as HTMLElement;
-    ghost.classList.add('board-ghost');
-    ghost.setAttribute('aria-hidden', 'true');
-    ghost.inert = true;
-    const liveParts = panels.querySelectorAll<HTMLElement>('.hero .answer, .hero .keys');
-    ghost.querySelectorAll<HTMLElement>('.hero .answer, .hero .keys').forEach((el, i) => {
-      el.style.height = `${liveParts[i]?.offsetHeight ?? 0}px`;
-      el.replaceChildren();
-    });
-    ghost.querySelectorAll<HTMLElement>('.hero').forEach((el) => (el.style.visibility = 'hidden'));
-    ghost.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
-    Object.assign(ghost.style, { position: 'absolute', top: `${panels.offsetTop}px`, left: `${panels.offsetLeft}px`, width: `${panels.offsetWidth}px`, margin: '0', pointerEvents: 'none' });
-    host.append(ghost);
-    const a = ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T.exit, easing: 'linear', fill: 'forwards' });
-    a.onfinish = a.oncancel = () => ghost.remove();
-  }
+  // Leaving the page mid-entrance: nothing keeps running.
+  $effect(() => settle);
 </script>
 
 <svelte:head><title>{m.page.title(m.nav.energy)}</title></svelte:head>
@@ -505,7 +518,17 @@
   <PeriodBar title={narrowTitle(data.view, data.period)} view={m.energy.views[data.view]} canPrev={data.canPrev} canNext={data.canNext} onstep={step} anchor={navEl} />
 {/if}
 
-{#if data.error}<p class="error" role="alert">{data.failed ? m.energyPage.failedPeriod(periodTitle(data.failed.view, data.failed.period), data.error()) : data.error()} <button type="button" class="btn btn-sm" onclick={() => navigate(() => data.retry())}>{m.energyPage.retry}</button></p>{/if}
+{#if data.error}
+  <!-- The report failed (Maison's notice: what failed, what still works, how to retry). Only that section: a report
+       already on screen stays, with the panels that loaded on their own. -->
+  <div class="fail">
+    <Notice title={data.failed ? m.energyPage.failTitle(periodTitle(data.failed.view, data.failed.period)) : data.error()} icon="alert" role="alert">
+      {#if data.failed && data.error() !== m.energyData.reportFailed}<p>{data.error()}</p>{/if}
+      <p>{loaded ? m.energyPage.failKept(periodTitle(loaded.view, loaded.period)) : m.energyPage.failNone}</p>
+      <button type="button" class="btn btn-sm retry" onclick={() => navigate(() => data.retry())}>{m.energyPage.retry}</button>
+    </Notice>
+  </div>
+{/if}
 {#if ready && linkyProblem}
   <p class="callout bad" role="status">{linkyProblem.text}&nbsp;<a href="{ROUTES.linky}">{linkyProblem.link}</a></p>
 {/if}
@@ -544,6 +567,7 @@
         label={m.energyPage.houseChart(unitWord)}
         height={barsHeight}
         tempo={tempoDots}
+        {measuredTo}
         ghost={ghost ? { index: ghost.index, value: ghost.value } : null}
         line={tempLine}
         dir={navDir}
@@ -560,6 +584,7 @@
         unit="kWh"
         label={m.energyPage.radChart(unitWord)}
         height={barsHeight}
+        {measuredTo}
         line={tempLine}
         dir={navDir}
         bind:selected={selectedBar}
@@ -594,7 +619,11 @@
       {#each [236, 236, 236] as h, i (i)}<div class="skeleton panel-sk" class:half={i < 2} style:height="{h}px"></div>{/each}
     </div></div>
 {:else if ready && loaded && main && chart}
-<div class="cq" bind:clientWidth={boardW} bind:this={cqEl} in:fadeIn>
+<div class="cq" bind:clientWidth={boardW} in:fadeIn>
+{#if pending}
+  <!-- The report on screen while the next one loads: named, so its figures are never read as the new period's. -->
+  <p class="stale">{m.energyPage.stale(periodTitle(loaded.view, loaded.period))}</p>
+{/if}
 {#if linky?.state === 'off'}
   <!-- No Linky: an invitation, then the radiators alone (spec §4 « Sans Linky »). -->
   <section class="invite" aria-labelledby="invite-title">
@@ -607,8 +636,8 @@
   </section>
 {/if}
 <!-- Another view has other widgets: the board is drawn anew for it, so the view's report replaces the previous view's
-     content instead of moving it (no layout shift when a slow report lands); the previous board cross-fades out over
-     it (`leaveBoard`). The Résumé is never redrawn, so its figure rolls. Within a view the same widgets stay, dimmed
+     content instead of moving it (no layout shift when a slow report lands); the previous board leaves in the same frame
+     (never laid over the new one) and the new widgets rise in, unless the answer was slow. The Résumé is never redrawn, so its figure rolls. Within a view the same widgets stay, dimmed
      while a new period loads. -->
 <div class="panels" class:dayish class:year={loaded.view === 'year'} class:busy aria-busy={data.loading} bind:this={panelsEl}>
   {#key loaded.view}
@@ -635,8 +664,8 @@
   {/if}
   {/key}
 
-  <EnergyHero report={main} view={loaded.view} last={data.last} latest={data.latest} linkyState={linky?.state ?? null}
-    syncAt={linky?.last_ok_at != null ? linky.last_ok_at * 1000 : null} first={data.first} ongofirst={toFirst} onreveal={reveal} />
+  <EnergyHero report={main} view={loaded.view} last={data.last} latest={shownLatest} linkyState={linky?.state ?? null}
+    syncAt={linky?.last_ok_at != null ? linky.last_ok_at * 1000 : null} first={data.first} ongofirst={toFirst} onreveal={reveal} {rollKey} />
 
   {#key loaded.view}
 
@@ -869,17 +898,6 @@
     text-decoration: underline;
     text-underline-offset: 3px;
   }
-  .error {
-    color: var(--bad);
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 12px;
-    font-size: 13px;
-  }
-  .error .btn {
-    color: var(--tx);
-  }
   /* « Reliez votre compteur Linky »: the glyph disc, the words, the primary; stacked on a phone. */
   .invite {
     display: grid;
@@ -930,11 +948,39 @@
     position: relative;
     margin-top: 16px;
   }
-  /* The previous view's board while it fades out: a still copy (its marks do not arrive again). */
-  .cq > :global(.board-ghost),
-  .cq > :global(.board-ghost *) {
-    animation: none !important;
-    transition: none !important;
+  /* The report still on screen while the next loads: a pill straddling the board's top edge (out of the flow, nothing
+     moves), shown only when the wait lasts. */
+  .stale {
+    position: absolute;
+    z-index: 2;
+    top: 0;
+    left: 50%;
+    max-width: calc(100% - 24px);
+    margin: 0;
+    padding: 3px 10px;
+    overflow: hidden;
+    border-radius: var(--r-pill);
+    background: var(--s2);
+    box-shadow: inset 0 0 0 1px var(--line);
+    color: var(--mu);
+    font-size: 12px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    transform: translate(-50%, -50%);
+    animation: kv-fade-in var(--t-state) ease both;
+    animation-delay: 180ms;
+    pointer-events: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .stale {
+      animation: none;
+    }
+  }
+  .fail {
+    margin-top: 12px;
+  }
+  .fail .retry {
+    margin-top: 8px;
   }
   .panels {
     display: grid;

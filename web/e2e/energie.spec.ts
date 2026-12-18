@@ -745,7 +745,7 @@ test.describe('Énergie layout', () => {
 test.describe('Énergie Résumé and context (UX batch 6)', () => {
   test.skip(({ isMobile }) => isMobile, 'explicit widths');
 
-  test('first viewport at 390 × 844: title, views, period, the figure, its range, the split bar and the comparison', async ({ page }) => {
+  test('first viewport at 390 × 844: title, views, period, the figure, its range, the comparison and the first chart’s head', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/energy');
     await settled(page);
@@ -755,8 +755,10 @@ test.describe('Énergie Résumé and context (UX batch 6)', () => {
       page.locator('#period-label'),
       page.locator('.hero .big'),
       page.locator('.hero .range'),
-      page.locator('.hero .split .bar'),
-      page.locator('.hero .delta')
+      page.locator('.hero .cmp'),
+      page.locator('.hero .base'),
+      // FRONTEND audit §4: the split bar waits under « Détails », so the first chart starts on the first screen.
+      page.locator('.bars-w .whead')
     ]) {
       const b = (await loc.boundingBox())!;
       expect(b.y + b.height, (await loc.evaluate((e) => e.className || e.tagName)) as string).toBeLessThanOrEqual(844);
@@ -831,5 +833,108 @@ test.describe('Énergie Résumé and context (UX batch 6)', () => {
     await page.keyboard.press('Escape');
     await expect(card).toHaveCount(0);
     await expect(fig).toBeFocused();
+  });
+});
+
+// FRONTEND audit 2026-12-18 §4, §5, §6: one resolved period on the board, a labelled wait, a notice for a failure.
+test.describe('Énergie: period changes and failures', () => {
+  /** Holds every report request for the period length given until `release` is called. */
+  function hold(page: Page, delays: Record<number, number>) {
+    return page.route('**/api/energy?*', async (route) => {
+      const u = new URL(route.request().url());
+      const from = u.searchParams.get('period_from');
+      const to = u.searchParams.get('period_to');
+      const days = from && to ? Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) : 0;
+      const wait = days === 1 ? delays[1] : days === 7 ? delays[7] : 0;
+      if (wait) await new Promise((r) => setTimeout(r, wait));
+      await route.continue().catch(() => {});
+    });
+  }
+
+  test('Mois → Semaine → Jour answered in reverse order: only Jour lands, the old report named while it waits, never two boards', async ({ page }) => {
+    await page.goto('/energy');
+    await settled(page);
+    await hold(page, { 7: 2500, 1: 900 });
+    const label = page.locator('#period-label');
+    const monthTitle = (await label.getAttribute('aria-label')) ?? (await label.innerText());
+    await page.getByRole('radio', { name: 'Semaine' }).click();
+    await page.getByRole('radio', { name: 'Jour' }).click();
+    // The controls answer at once; the board still shows the month, dimmed and named.
+    await expect(page.getByRole('radio', { name: 'Jour' })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('.stale')).toHaveText(/^Affiché\s:\s.+ · chargement…$/);
+    await expect(page.locator('.stale')).toContainText(monthTitle);
+    await expect(page.locator('.panels')).toHaveCount(1);
+    // Jour lands, then Semaine's late answer must change nothing.
+    await expect(page.locator('#curve')).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator('.stale')).toHaveCount(0);
+    await expect(page.locator('#bars-title')).toHaveText(/^Les 7 jours jusqu’au /);
+    await page.waitForTimeout(2500);
+    await expect(page.getByRole('radio', { name: 'Jour' })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('#bars-title')).toHaveText(/^Les 7 jours jusqu’au /);
+    await expect(page.locator('.panels')).toHaveCount(1);
+    await expect(page.locator('.board-ghost')).toHaveCount(0);
+  });
+
+  test('a view switch never lays the old board over the new one: one figure at a time', async ({ page }) => {
+    await page.goto('/energy');
+    await settled(page);
+    await page.getByRole('radio', { name: 'Semaine' }).click();
+    // Sampled over the switch: the hero never shows two figures, and there is never a second board.
+    const samples: { panels: number; rolling: number }[] = [];
+    for (let i = 0; i < 20; i++) {
+      samples.push(
+        await page.evaluate(() => ({
+          panels: document.querySelectorAll('.panels').length,
+          rolling: document.querySelectorAll('.hero .big .tick.rolling').length
+        }))
+      );
+      await page.waitForTimeout(25);
+    }
+    expect(samples.every((s) => s.panels === 1 && s.rolling === 0)).toBe(true);
+  });
+
+  test('a failed period change: Maison’s notice (what failed, what is still shown, Réessayer), the report kept', async ({ page }) => {
+    await page.goto('/energy');
+    await settled(page);
+    const figure = await page.locator('.hero .big').innerText();
+    const label = page.locator('#period-label');
+    const shownTitle = (await label.getAttribute('aria-label')) ?? (await label.innerText());
+    await page.route('**/api/energy?*', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }));
+    await page.getByRole('button', { name: 'Période précédente' }).first().click();
+    const alert = page.getByRole('alert').filter({ hasText: 'chargement impossible' });
+    await expect(alert).toBeVisible();
+    await expect(alert).toContainText(`Toujours à l’écran\u00a0: ${shownTitle}.`);
+    await expect(page.locator('.hero .big')).toHaveText(figure);
+    await expect(page.getByRole('heading', { level: 2, name: shownTitle })).toBeVisible();
+    await page.unroute('**/api/energy?*');
+    await alert.getByRole('button', { name: 'Réessayer' }).click();
+    await expect(alert).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 2, name: shownTitle })).toHaveCount(0);
+  });
+
+  test('the running month: the last measured day is marked and the days after it are blank, never zero', async ({ page }) => {
+    await page.goto('/energy');
+    await settled(page);
+    const chart = page.locator('.bars-w');
+    const edge = chart.locator('.edge');
+    // On the 1st the latest month is last month, complete: nothing to mark.
+    test.skip((await edge.count()) === 0 && new Date().getDate() <= 2, 'the latest month is complete today');
+    await expect(edge).toHaveCount(1);
+    await expect(chart.locator('.edge-t').first()).toHaveText(/^jusqu’au \d{1,2}\/\d{1,2}$/);
+    await expect(chart.locator('svg desc')).toHaveText(/^Mesuré jusqu’au \d{1,2}\/\d{1,2}, les jours suivants sont à venir$/);
+  });
+
+  test('phone: the cost and the days it covers lead, the details fold, the first chart starts on the first screen', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/energy');
+    await settled(page);
+    const answer = page.locator('.hero .answer');
+    await expect(answer.locator('.range')).toBeVisible();
+    // The cost's parts and the split bar wait under « Détails »; the comparison lines stay.
+    await expect(answer.getByRole('button', { name: 'Détails', exact: true })).toBeVisible();
+    await expect(answer.locator('.parts')).toBeHidden();
+    const top = await page.locator('.bars-w').evaluate((el) => el.getBoundingClientRect().top);
+    expect(top).toBeLessThan(844 - 200);
+    expect(await overflow(page)).toBe(0);
   });
 });

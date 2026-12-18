@@ -346,9 +346,10 @@ depends on.
   (`dur()` returns 0 under reduced motion — pass it to every Svelte transition); what moves and why is DESIGN « Motion »:
   only the heat aura loops, selection marks slide (`thumb`), figures roll (`Tick`), data marks arrive once and within
   520 ms (e2e waits for no finite animation), nothing eases while a pointer drags; an e2e reading the DOM right after
-  a change polls, since a leaving node stays for its 150 ms fade (Énergie's old board as an inert `aria-hidden` copy
-  after a view switch, the old period label, Programme's old day header, a skeleton handing over; a `Tick` figure is
-  one text node at rest, its rolling cells `aria-hidden`); Maison's arrival plays once per app session. A sheet's
+  a change polls, since a leaving node stays for its 150 ms fade (the old period label, Programme's old day header, a skeleton handing over; a `Tick` figure is
+  one text node at rest, its rolling cells `aria-hidden`); Énergie's board describes one resolved report (a view
+  switch replaces the old board in the same frame, never under a copy; a slow answer arrives without motion; the
+  report still shown while the next loads is named by a pill, DESIGN « Énergie » States); Maison's arrival plays once per app session. A sheet's
   content stays mounted while it leaves, so a value waiting in it is flushed on close (`flushDrafts`), never on
   unmount. Press feedback is styling only: buttons, chips, tiles and segments scale to 0.97 (`--t-press` in,
   `--t-state` back), grouped-list rows tint instead; −/+ show it on touch down (`pressable`) but still step on the

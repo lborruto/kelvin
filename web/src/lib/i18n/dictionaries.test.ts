@@ -79,7 +79,7 @@ export const ARGS: Record<string, unknown[]> = {
   'roomEnergy.roomFrom': [1, 2, '7/10'],
   'roomEnergy.roomPartial': [1, 2],
   'roomEnergy.statsOf': [1, 3],
-  'hero.compare': ['C1', 'P', 12],
+  'hero.baseline': ['P', 12],
   'compare.tooFew': [9, 13],
   'heatingPanel.days': [3, 12],
   'heatingPanel.unmeasured': [true],
