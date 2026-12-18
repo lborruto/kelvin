@@ -29,12 +29,14 @@ describe('per-device preferences', () => {
   });
 
   it('ignore a broken or mistyped stored value', () => {
-    expect(parseDevicePrefs('{nope')).toEqual({ wallMode: false, keepAwake: false, wallRoomOrder: [] });
+    expect(parseDevicePrefs('{nope')).toEqual({ wallMode: false, keepAwake: false, wallRoomOrder: [], wallNight: false });
     expect(parseDevicePrefs('{"wallMode":"yes","keepAwake":true,"wallRoomOrder":[1,"a"]}')).toEqual({
       wallMode: false,
       keepAwake: true,
-      wallRoomOrder: ['a']
+      wallRoomOrder: ['a'],
+      wallNight: false
     });
+    expect(parseDevicePrefs('{"wallNight":true}').wallNight).toBe(true);
   });
 
   it('keep working when the storage refuses writes', () => {
