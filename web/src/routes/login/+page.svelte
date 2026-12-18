@@ -164,10 +164,6 @@
     <!-- The server line holds one 20 px line from the first paint (skeleton, then the line): nothing moves
          when the list arrives. Opening « Changer » is the only thing that grows it. -->
     <div class="server" class:claim={claiming}>
-      {#if claiming}
-        <p class="claim-title"><Icon name="info" size={16} /><span>{m.login.claimTitle}</span></p>
-        <p class="claim-body">{m.login.claimBody}</p>
-      {/if}
       {#if listState === 'loading'}
         <div class="line"><span class="skeleton sk" aria-hidden="true"></span></div>
       {:else if listState === 'failed'}
@@ -238,6 +234,14 @@
     {#if error}<p class="error" id="login-error" role="alert" in:fade={{ duration: dur(T.state) }}><Icon name="alert" size={16} /><span>{error()}</span></p>{/if}
     {#if error && wrongAccount}<p class="hint" in:fade={{ duration: dur(T.state) }}>{m.login.wrongAccountHelp}</p>{/if}
 
+    <!-- A first setup: what this sign-in binds, framed, under the button (it arrives with the server list, so it
+         sits where only the fine print and the language switch are below it: nothing above moves). -->
+    {#if claiming}
+      <div class="claim-box">
+        <p class="claim-title"><Icon name="info" size={16} /><span>{m.login.claimTitle}</span></p>
+        <p class="claim-body">{chosen ? m.login.claimBody(chosen.name) : ''}</p>
+      </div>
+    {/if}
     <div class="fine">
       <!-- With the list: the first-sign-in sentence (no home yet), or how the server is changed (a claimed
            home). Only the fine print and the language switch are below it. -->
@@ -385,13 +389,15 @@
   .failed p {
     margin: 0;
   }
-  /* First setup: the server choice framed with what it binds, so it cannot be missed. */
-  .server.claim {
-    gap: 6px;
+  /* First setup: what it binds, framed, so it cannot be missed; the server line above it reads in 600. */
+  .claim-box {
+    display: grid;
+    gap: 4px;
     padding: 12px 14px;
     border: 1px solid var(--field);
     border-radius: var(--radius);
     background: var(--s1);
+    animation: kv-fade-in var(--t-state) ease;
   }
   .claim-title {
     display: flex;
@@ -406,7 +412,7 @@
     color: var(--mu);
   }
   .claim-body {
-    margin: 0 0 4px;
+    margin: 0;
     font-size: 13px;
     line-height: 18px;
     color: var(--mu);

@@ -31,8 +31,12 @@ test.describe('the login screen of a claimed home', () => {
     await expect(page.getByText(/^Serveur\s*: Sauter Cozytouch$/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Changer' })).toHaveCount(0);
     await expect(page.getByRole('combobox')).toHaveCount(0);
-    await expect(page.getByText('Pour changer de serveur, repartez d’une installation neuve (voir le README).')).toBeVisible();
-    await expect(page.getByText(/^Première connexion/)).toHaveCount(0);
+    // Changing server (a fresh install) is a rare answer: behind « Aide ».
+    const fresh = page.getByText('Pour changer de serveur, repartez d’une installation neuve (voir le README).');
+    await expect(fresh).toBeHidden();
+    await page.getByText('Aide', { exact: true }).click();
+    await expect(fresh).toBeVisible();
+    await expect(page.getByText('Première installation')).toHaveCount(0);
     await expect(page.getByText(/^Mot de passe oublié\s*\? Changez-le dans l’application Cozytouch\.$/)).toBeVisible();
   });
 
@@ -50,17 +54,17 @@ test.describe('the login screen of a claimed home', () => {
     await expect(pw).toHaveAttribute('name', 'password');
     await expect(pw).toHaveAttribute('autocomplete', 'current-password');
     await expect(pw).toHaveValue('kelvin');
-    // Keyboard order on a claimed home: email → password → reveal → submit → language.
+    // Keyboard order on a claimed home: email → password → reveal → submit → « Aide » → language.
     await page.getByLabel('Email').focus();
     const names: string[] = [];
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 5; i++) {
       await page.keyboard.press('Tab');
       names.push(await page.evaluate(() => {
         const el = document.activeElement as HTMLElement;
         return el.getAttribute('aria-label') ?? el.getAttribute('name') ?? el.textContent!.trim();
       }));
     }
-    expect(names).toEqual(['password', 'Afficher le mot de passe', 'Se connecter', 'Français']);
+    expect(names).toEqual(['password', 'Afficher le mot de passe', 'Se connecter', 'Aide', 'Français']);
     await pw.focus();
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/schedule$/);

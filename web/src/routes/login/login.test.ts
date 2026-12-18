@@ -262,10 +262,10 @@ describe('Login, Batch 11', () => {
     render(Page);
     expect(await screen.findByText('Première installation')).toBeInTheDocument();
     expect(screen.getByText(/deviennent ceux de la maison/)).toBeInTheDocument();
-    // The server choice sits inside that block, above the fields.
-    const block = screen.getByText('Première installation').closest('.server')!;
-    expect(block).toContainElement(screen.getByRole('button', { name: 'Changer' }));
-    expect(block.compareDocumentPosition(screen.getByLabelText('Email')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // It names the server chosen, and follows the choice.
+    expect(screen.getByText(/^Ce compte et le serveur Sauter Cozytouch deviennent/)).toBeInTheDocument();
+    await fireEvent.change(await openPicker(), { target: { value: 'thermor_cozytouch' } });
+    expect(screen.getByText(/^Ce compte et le serveur Thermor Cozytouch deviennent/)).toBeInTheDocument();
     expect(screen.getByText('Mot de passe oublié ? Changez-le dans l’application Cozytouch.')).toBeInTheDocument();
     expect(screen.queryByText('Aide')).toBeNull();
   });

@@ -1254,7 +1254,7 @@ export const fr = {
     forgotServer: (name: string) => `Mot de passe oublié${NB}? Changez-le dans l’application ${name}.`,
     // Audit 2026-12 §5: first setup says what it binds; help holds the rare answers; a shared screen stays neutral.
     claimTitle: 'Première installation',
-    claimBody: 'Le compte et le serveur choisis ici deviennent ceux de la maison. Les changer ensuite demande une installation neuve.',
+    claimBody: (server: string) => `Ce compte et le serveur ${server} deviennent ceux de la maison. Les changer ensuite demande une installation neuve.`,
     help: 'Aide',
     wrongAccountHelp: `Utilisez le compte qui a installé Kelvin${NB}: son email figure dans Réglages › Compte, sur un appareil déjà connecté.`,
     expired: 'Votre session a pris fin. Reconnectez-vous pour continuer.',
@@ -1322,7 +1322,6 @@ export const fr = {
     create: 'Créer',
     rename: 'Renommer',
     roomField: 'Nom de la pièce',
-    radiatorField: 'Nom du radiateur',
     save: 'Enregistrer',
     deleteRoom: 'Supprimer la pièce',
     deleteTitle: (name: string) => `Supprimer ${name}${NB}?`,
