@@ -133,7 +133,7 @@
         <DayBar {segs} locked={locked} height={26} ticks label={`${label}${m.common.colon}${lockText(locked)}`} />
         {#if locked === 'midnight'}<p class="locked-times num">{slotTimes(segs).join(' · ')}</p>{/if}
         <p class="lock" data-lock={day}><Icon name="lock" size={16} />{lockText(locked)}</p>
-        <Notice title={m.program.lockedKeepTitle} role={null}>{m.program.lockedKeepBody}</Notice>
+        <Notice title={m.program.lockedKeepTitle} role={null}>{m.program.lockedKeepBody[locked]}</Notice>
       </div>
     {:else}
       <ol class="rows" class:pending in:arrive|global={{ from: dir }}>

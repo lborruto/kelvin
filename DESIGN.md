@@ -613,11 +613,15 @@ top to bottom, a period edited in a sheet. Nothing is sent before « Envoyer ».
   line with its dot. Locked days: a faint 45° hatch, a lock and « non reconnu » / « fin à minuit » (a midnight day keeps its
   periods at heat 45 %); no drag ever reaches them. Pending: dashed muted outlines. Each day's header is a button named as a
   sentence (periods, comfort total, today, edited, lock reason); beside the editor it is `aria-pressed`, a roving tab stop, and
-  arrows/Home/End move and select. Desktop drag (pointer only; the header and the editor are the keyboard path): a block moves,
+  arrows/Home/End move and select. Desktop drag (a mouse only; the header and the editor are the keyboard path): a block moves,
   its top or bottom edge resizes, in the room's programme step through `#lib/program` (30 min on Sauter; one step before
   midnight at the latest, 23:30, never over a neighbour), with
   an ink time bubble (« fin 23:30 »); a drag on an empty area of a day under 3 periods draws out a 1 h period; any drag selects
-  the day in the editor. A block not in the week as last sent (or saved, `base`) wears the dashed signature. On a phone
+  the day in the editor. On a touch screen or with a pen nothing drags (a tablet at 1024 px and wider): blocks, edges and
+  empty areas are `touch-action: pan-y`, a press that travels more than 10 px or that the browser takes for a scroll changes
+  nothing, and a tap selects the day (and the block) on release; the day editor beside it edits without dragging. Selecting
+  a locked day puts its plain explanation in the editor (below). A block not in the week as last sent (or saved, `base`)
+  wears the dashed signature. On a phone
   the WeekCalendar (compact) is drawn only for an offline room: read-only (no buttons, sentences as hidden text) beside a
   neutral Notice (plug-off); an offline room on desktop is the same, with no editor.
 - **Phone week** (`DayStrip` + `DayAgenda`, a room that answers): `DayStrip` is seven day buttons in a row, each its letter
@@ -633,16 +637,23 @@ top to bottom, a period edited in a sheet. Nothing is sent before « Envoyer ».
   a period not yet sent is dashed; a send on its way dashes every card and makes them inert. Then « Ajouter une plage »
   (« 3 plages au maximum » when full), « **Confort 8 h 30** · éco le reste du temps » and « Copier vers… ». A locked day
   is its hatched DayBar with ticks, its times (a midnight day), its reason (`data-lock`) and the neutral Notice « Ce jour
-  reste tel que le radiateur l’a. »; no period to open, no add, no copy.
-- **PeriodSheet** (a Confort card tapped; a Sheet « Plage Confort », 420 px dialog / bottom sheet): « Début » and « Fin »,
-  each − [time field] + moving by the room's step (a time off the step moves onto it; the time rolls), the step note, a preview DayBar of
-  the day with ticks, « S’applique à » (day chips, at first every unlocked day holding the same times ticked; ticking a
-  day gives it the period, unticking one the sheet gave it takes it back, unticking a day that had it leaves that day as
-  it is; locked days absent with their sentence), a status line saying why a change was refused (`periodEdit.ts`: no
-  room on a day, overlap, off the step). Footer: « Supprimer » (danger, on every ticked day; then a toast « Plage
-  supprimée sur 3 jours. » with « Rétablir » while nothing else changed, focus on « Ajouter une plage ») and the primary
-  « OK », over « Rien n’est envoyé avant « Envoyer ». ». Every change goes into the draft at once (closing loses
-  nothing); « Annuler » in the send bar undoes them all.
+  reste tel que le radiateur l’a. » whose body says what the lock means, that its current times are sent back unchanged,
+  and the next step (`lockedKeepBody[lock]`: end the period before midnight, or keep 3 periods at most, in the Cozytouch
+  app); no period to open, no add, no copy.
+- **PeriodSheet** (a Confort card tapped; a Sheet « Plage Confort », 420 px dialog / bottom sheet): the scope first, above
+  the times: « S’applique à » (13 px muted) over « Lun. à ven. · 5 jours » (16/600; three days or more in a row as a range,
+  other days listed: « Lun., mer. et ven. · 3 jours »; one day « Lundi seulement »), with one .btn-sm that narrows it to the
+  day opened (« Lundi seul ») and then widens it back (« Les 5 jours »), then the day chips (at first every unlocked day
+  holding the same times ticked; ticking a day gives it the period, unticking one the sheet gave it takes it back,
+  unticking a day that had it puts it back to the times it held when the sheet opened, so « Lundi seul » after an
+  adjustment changes Monday alone; locked days absent with their sentence). Then « Début » and « Fin », each − [time
+  field] + moving by the room's step (a time off the step moves onto it; the time rolls), the step note, a preview DayBar
+  of the day with ticks, and a status line saying why a change was refused (`periodEdit.ts`: no room on a day, overlap,
+  off the step). Footer: « Supprimer sur 5 jours » (danger, its reach in its words; « Supprimer » for one day; it wraps to
+  its own line at 320 px; then a toast « Plage supprimée sur 5 jours. » with « Rétablir » while nothing else changed,
+  focus on « Ajouter une plage ») and the primary « OK », over « Gardé en brouillon : rien n’est envoyé avant « Envoyer ».
+  ». Every change goes into the draft at once (closing loses nothing and announces « Brouillon · 5 jours modifiés. Rien
+  n’est envoyé avant « Envoyer ». »); « Annuler » in the send bar undoes them all.
 - **DayEditor** (desktop only: s1 widget beside the agenda, `1fr | clamp(340px, 32 %, 410px)`, sticky): round s2 « ‹ › » around the
   day (h2 20/700), then a reserved 13 px line « Chambre 1 · aujourd’hui · ● modifié ». The editable DayBar (40 px;
   --in well, field edge, 10 px; heat 80 % blocks with times in heat ink; the block being adjusted keeps two 5 × 18 ink handles
@@ -651,12 +662,12 @@ top to bottom, a period edited in a sheet. Nothing is sent before « Envoyer ».
   600 text, no clock glyph); a row added rises 6 px and fades in, one removed fades out of the flow, and the rows and
   what follows them FLIP to their new places (`--t-move`); a block added takes the selection. « + Ajouter une plage » and « Copier vers… » (.btn-sm), « 3 plages au maximum · pas de
   30 min » (the room's step). Then « **Confort 8 h 30** · éco le reste du temps ». A locked day: the hatched bar, the lock
-  line with its reason, and a neutral Notice « Ce jour reste tel que le radiateur l’a. » (Kelvin sends it back
-  unchanged; no copy lands on it). Its `compact` mode (a phone day page) is no longer used by any screen.
+  line with its reason, and a neutral Notice « Ce jour reste tel que le radiateur l’a. » saying in plain words what the
+  lock means, that its current times are sent back unchanged (no copy lands on it) and how to make it editable. Its `compact` mode (a phone day page) is no longer used by any screen.
 - **CopySheet** (« Copier mardi vers… », ChoiceSheet: 400 px dialog / bottom sheet): shortcut chips, then the days as 40 px
   chips in 4 columns (picked: ink with ✓; the source day dashed, not a choice; locked days absent with « Dimanche est
   verrouillé : il n’est pas proposé. »), the large primary « Copier sur N jours » and « Rien n’est envoyé avant « Envoyer ». ».
-- **SendBar:** an s2 card (16 px, hairline): « 1 jour modifié » (14/600; « Envoi arrêté » after a 409, « Envoi en cours… »
+- **SendBar:** an s2 card (16 px, hairline): « Brouillon · 1 jour modifié » (14/600; the edits are a draft until Envoyer; « Envoi arrêté » after a 409, « Envoi en cours… »
   while sending) over « Aussi pour… », then Annuler (s3) and Envoyer (ink), both .btn-sm. Desktop adds « Rien n’est envoyé
   avant « Envoyer ». Voir les modifications ». The conflict Notice (bad, `role="alert"`, Recharger / Remplacer quand même
   in danger) sits above the bar; on a phone both ride a dock sticky above the tab bar. « Aussi pour… » picks rooms as ink

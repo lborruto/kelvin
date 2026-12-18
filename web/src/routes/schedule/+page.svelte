@@ -16,7 +16,7 @@
   import DayEditor from '#lib/components/DayEditor.svelte';
   import DayStrip from '#lib/components/DayStrip.svelte';
   import PeriodSheet from '#lib/components/PeriodSheet.svelte';
-  import { addPeriod, daysWith, dropPeriod, firstFree, samePeriod, setPeriod, validPeriod } from '#lib/components/periodEdit.js';
+  import { addPeriod, daysWith, dropPeriod, firstFree, restorePeriod, samePeriod, setPeriod, validPeriod } from '#lib/components/periodEdit.js';
   import Icon from '#lib/components/Icon.svelte';
   import Notice from '#lib/components/Notice.svelte';
   import PendingTag from '#lib/components/PendingTag.svelte';
@@ -338,7 +338,7 @@
       : unsentRooms
         ? m.program.sendStopped
         : changes.length
-          ? m.program.daysChanged(changes.length)
+          ? m.program.draftDays(changes.length)
           : m.program.noDaysChanged
   );
   // A retry would overwrite later edits of the room being edited, so it is only offered while the draft is the sent week.
@@ -545,8 +545,12 @@
   // The phone's period sheet: one Confort period across the days that hold it (`periodEdit`). Every change goes
   // into the draft at once (Annuler in the send bar undoes them all); nothing is sent before « Envoyer ».
   // `days`: where the period applies (edits reach them); `added`: days the sheet gave it to; `own`: a day that held
-  // it and was unticked keeps its own copy, unchanged (ticked again, it takes the period's times).
-  let period = $state<{ day: Day; seg: Seg; days: Day[]; added: Day[]; own: Partial<Record<Day, Seg>> } | null>(null);
+  // it and was unticked goes back to the times it held when the sheet opened (`orig`; ticked again, it takes the
+  // period's times), so « Lundi seul » after an adjustment still changes Monday alone. `initial`: the days holding it
+  // when the sheet opened (« Les 5 jours » ticks them again).
+  let period = $state<{
+    day: Day; seg: Seg; orig: Seg; days: Day[]; initial: Day[]; added: Day[]; own: Partial<Record<Day, Seg>>;
+  } | null>(null);
   let periodOpen = $state(false);
   let periodTrigger = $state<HTMLElement | null>(null);
   let periodMsg = $state('');
@@ -562,7 +566,8 @@
   function openPeriod(i: number, el: HTMLElement) {
     const seg = vWeek?.[selected][i];
     if (!seg || !editable) return;
-    period = { day: selected, seg, days: daysWith(vWeek!, seg, vLocks), added: [], own: {} };
+    const days = daysWith(vWeek!, seg, vLocks);
+    period = { day: selected, seg, orig: { ...seg }, days, initial: days, added: [], own: {} };
     periodMsg = '';
     periodTrigger = el;
     periodOpen = true;
@@ -585,7 +590,12 @@
       if (period.added.includes(d)) {
         putWeek(dropPeriod(vWeek, [d], period.seg));
         period.added = period.added.filter((x) => x !== d);
-      } else period.own[d] = period.seg;
+      } else {
+        // Back to the times it held when the sheet opened (they fit: only this period changed on that day).
+        const back = restorePeriod(vWeek, d, period.seg, period.orig);
+        if (back) putWeek(back);
+        period.own[d] = back ? period.orig : period.seg;
+      }
       period.days = period.days.filter((x) => x !== d);
     } else {
       const mine = period.own[d];
@@ -624,6 +634,12 @@
         if (editable && JSON.stringify(stored ? sDraft : draft) === JSON.stringify(next)) putWeek(before);
       }
     });
+  }
+  // Closing the sheet keeps every change in the draft: said once, so « OK » never reads as a send.
+  function closePeriod() {
+    periodOpen = false;
+    const n = stored ? sChanges.length : changes.length;
+    if (n) announcer.say(stored ? m.holidays.copyNote : m.program.draftKept(n));
   }
   function addOnSelected() {
     if (!vWeek || !editable || vLocks[selected]) return;
@@ -923,9 +939,9 @@
 {/if}
 
 {#if house.loaded && period && vWeek}
-  <PeriodSheet open={periodOpen} day={period.day} index={Math.max(0, periodIndex)} seg={period.seg} days={period.days} week={vWeek} locks={vLocks}
-    {slotStep} pending={!editable} message={periodMsg} note={stored ? m.holidays.copyNote : m.program.copyNote} trigger={periodTrigger}
-    onset={setPeriodTimes} ontoggle={togglePeriodDay} ondelete={deletePeriod} onclose={() => (periodOpen = false)} />
+  <PeriodSheet open={periodOpen} day={period.day} index={Math.max(0, periodIndex)} seg={period.seg} days={period.days} initial={period.initial}
+    week={vWeek} locks={vLocks} {slotStep} pending={!editable} message={periodMsg} note={stored ? m.holidays.copyNote : m.program.draftNote}
+    trigger={periodTrigger} onset={setPeriodTimes} ontoggle={togglePeriodDay} ondelete={deletePeriod} onclose={closePeriod} />
 {/if}
 
 {#if house.loaded && roomId && holOn}

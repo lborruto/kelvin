@@ -1,8 +1,11 @@
-<!-- One Confort period, edited (Programme, a period tapped in the phone's day agenda): its start and end each
-     move by the room's step with − / + or are typed / picked in the time field between them, a 24 h bar shows
-     the day as it now reads, « S’applique à » ticks the days the period applies to (at first every day holding
-     the same times; tick a day to give it the period, untick one to leave that day as it is), « Supprimer » takes
-     it off every ticked day, « OK » closes.
+<!-- One Confort period, edited (Programme, a period tapped in the phone's day agenda). The scope comes first, above
+     the times (audit 2026-12-18 §3): « Lun. à ven. · 5 jours » says which days an edit reaches (runs of three days or
+     more as a range, other days listed), one button narrows it to the day opened (« Lundi seul ») or widens it back
+     (« Les 5 jours »), and the day chips tick the days the period applies to (at first every day holding the same
+     times; tick a day to give it the period, untick one to put that day back as it was when the sheet opened). Then
+     its start and end, each moved by the room's step with − / + or typed / picked in the time field between them, and
+     a 24 h bar of the day as it now reads. « Supprimer sur 5 jours » takes it off every ticked day (its scope in its
+     words), « OK » closes and the last line says the edits are a draft.
      Every change goes into the draft at once (closing never loses one) and nothing is sent before « Envoyer »;
      the page owns the week and refuses what a day cannot take (`periodEdit`), saying why in `message`. -->
 <script lang="ts">
@@ -14,7 +17,7 @@
   import DayBar from './DayBar.svelte';
   import Icon from './Icon.svelte';
   import Sheet from './Sheet.svelte';
-  import { setPeriod } from './periodEdit.js';
+  import { dayRuns, setPeriod } from './periodEdit.js';
 
   interface Props {
     open: boolean;
@@ -24,13 +27,15 @@
     seg: Seg;
     /** The days holding the period, `day` included. */
     days: Day[];
+    /** The days that held it when the sheet opened: « Les 5 jours » ticks them again after « Lundi seul ». */
+    initial?: Day[];
     week: Week;
     locks?: Partial<Record<Day, DayLock>>;
     slotStep?: number;
     pending?: boolean;
     /** Why the last change was refused (a day without room, an overlap); empty otherwise. */
     message?: string;
-    /** The last line (« Rien n’est envoyé avant « Envoyer ». »). */
+    /** The last line (« Gardé en brouillon : rien n’est envoyé avant « Envoyer ». »). */
     note: string;
     trigger?: HTMLElement | null;
     onset: (seg: Seg) => void;
@@ -40,13 +45,30 @@
     onclose: () => void;
   }
   let {
-    open, day, index, seg, days, week, locks = {}, slotStep = DEFAULT_STEP, pending = false, message = '', note, trigger = null,
+    open, day, index, seg, days, initial = [], week, locks = {}, slotStep = DEFAULT_STEP, pending = false, message = '', note, trigger = null,
     onset, ontoggle, ondelete, onclose
   }: Props = $props();
   const uid = $props.id();
   let label = $derived(m.days[day]);
   let offered = $derived(DAYS.filter((d) => !locks[d]));
   let lockedOut = $derived(DAYS.filter((d) => locks[d]));
+  // « Lun. à ven. · 5 jours », « Lun., mer. et ven. · 3 jours », « Lundi seulement ».
+  const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+  let scope = $derived(
+    days.length <= 1
+      ? m.program.scopeOne(label)
+      : m.program.scope(
+          cap(m.program.list(dayRuns(days).flatMap((r) => (r.length >= 3 ? [m.program.dayRange(m.daysAbbr[r[0]], m.daysAbbr[r.at(-1)!])] : r.map((d) => m.daysAbbr[d]))))),
+          days.length
+        )
+  );
+  // One action narrows the scope to the day opened, then offers the days it held back; a single button, so focus stays.
+  let widen = $derived(days.length <= 1 && initial.filter((d) => !locks[d]).length > 1);
+  function scopeAction() {
+    if (pending) return;
+    if (days.length > 1) for (const d of days.filter((x) => x !== day)) ontoggle(d);
+    else for (const d of initial.filter((x) => x !== day && !locks[x] && !days.includes(x))) ontoggle(d);
+  }
 
   const can = (to: Seg) => !pending && setPeriod(week, days, seg, to, slotStep) !== null;
   // One step earlier or later, onto the step: a time the radiator holds off the step (22:45) moves to 22:30 or 23:00.
@@ -104,13 +126,15 @@
 
 <Sheet {open} title={m.program.periodTitle} {trigger} {onclose} width={420}>
   <div class="body">
-    <div class="edges">{@render edge('start')}{@render edge('end')}</div>
-    <p class="note step">{m.program.stepNote(slotStep)}</p>
-    <div class="bar">
-      <DayBar segs={week[day]} height={22} ticks label={`${label}${m.common.colon}${m.program.list(week[day].map((s) => `${fromMin(s.start)}–${fromMin(s.end)}`))}`} />
-    </div>
     <fieldset class="days">
-      <legend>{m.program.appliesTo}</legend>
+      <legend class="visually-hidden">{m.program.appliesTo}</legend>
+      <div class="scope">
+        <p class="scope-line"><span class="k" aria-hidden="true">{m.program.appliesTo}</span> <b data-scope>{scope}</b></p>
+        {#if days.length > 1 || widen}
+          <button type="button" class="btn btn-sm scope-btn" aria-disabled={pending} onclick={scopeAction}
+            >{days.length > 1 ? m.program.onlyDay(label) : m.program.allDays(initial.filter((d) => !locks[d]).length)}</button>
+        {/if}
+      </div>
       <div class="chips">
         {#each offered as d (d)}
           <label class="dchip hit" class:fixed={d === day}><input class="visually-hidden" type="checkbox" checked={days.includes(d)}
@@ -122,13 +146,19 @@
         <p class="note locked"><Icon name="lock" size={13} />{m.program.lockedNotOffered(m.program.list(lockedOut.map((d) => m.days[d])), lockedOut.length)}</p>
       {/if}
     </fieldset>
+    <div class="edges">{@render edge('start')}{@render edge('end')}</div>
+    <p class="note step">{m.program.stepNote(slotStep)}</p>
+    <div class="bar">
+      <DayBar segs={week[day]} height={22} ticks label={`${label}${m.common.colon}${m.program.list(week[day].map((s) => `${fromMin(s.start)}–${fromMin(s.end)}`))}`} />
+    </div>
     <p class="msg" role="status">{message}</p>
   </div>
   {#snippet footer()}
     <div class="acts">
-      <button type="button" class="btn btn-danger" aria-disabled={pending}
-        aria-label={days.length > 1 ? m.program.removeOnDays(days.length) : m.program.removeSlot(index + 1, label)}
-        onclick={() => !pending && ondelete()}><Icon name="trash" size={16} />{m.program.removeShort}</button>
+      <!-- Its scope in its words (« Supprimer sur 5 jours »), so the name is what it shows; one day keeps its full name. -->
+      <button type="button" class="btn btn-danger del" aria-disabled={pending}
+        aria-label={days.length > 1 ? undefined : m.program.removeSlot(index + 1, label)}
+        onclick={() => !pending && ondelete()}><Icon name="trash" size={16} />{days.length > 1 ? m.program.removeOn(days.length) : m.program.removeShort}</button>
       <button type="button" class="btn btn-primary btn-lg ok" onclick={onclose}>{m.program.done}</button>
     </div>
     <p class="note end">{note}</p>
@@ -245,11 +275,32 @@
     border: 0;
     min-width: 0;
   }
-  legend {
+  /* The scope above the times: what an edit reaches, and the one action that narrows (or widens) it. */
+  .scope {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 10px;
+    margin-bottom: 10px;
+    min-height: 44px;
+  }
+  .scope-line {
+    display: grid;
+    gap: 1px;
+    min-width: 0;
+    margin: 0;
+  }
+  .scope-line .k {
     padding: 0;
-    margin-bottom: 8px;
-    font-size: 13px;
-    color: var(--mu);
+  }
+  .scope-line b {
+    font-size: 16px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .scope-btn {
+    flex: none;
   }
   .chips {
     display: grid;
@@ -309,11 +360,15 @@
   }
   .acts {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 10px;
   }
+  .del {
+    flex: none;
+  }
   .ok {
-    flex: 1;
+    flex: 1 1 96px;
   }
   .end {
     margin-top: 10px;

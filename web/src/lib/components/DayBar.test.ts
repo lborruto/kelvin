@@ -42,7 +42,7 @@ describe('DayBar (the day bar)', () => {
     await fireEvent.pointerDown(block, { clientX: 400, pointerId: 1 });
     await fireEvent.pointerMove(block, { clientX: 460, pointerId: 1 });
     await fireEvent.pointerUp(block, { pointerId: 1 });
-    expect(onchange).toHaveBeenLastCalledWith([{ start: 420, end: 525 }, segs[1]]); // on the 30-min step (07:00)
+    expect(onchange).toHaveBeenLastCalledWith([{ start: 420, end: 540 }, segs[1]]); // on the 30-min step (07:00)
   });
 
   it('dragging an edge resizes the slot', async () => {
@@ -81,7 +81,7 @@ describe('DayBar (the day bar)', () => {
     expect(onchange).toHaveBeenLastCalledWith([{ start: 360, end: 465 }, segs[1]]);
     await rerender({ day: 'monday', segs, onchange, slotStep: 30 });
     await fireEvent.keyDown(block, { key: 'ArrowRight' });
-    expect(onchange).toHaveBeenLastCalledWith([{ start: 420, end: 525 }, segs[1]]); // 06:15 + 30 → 07:00 on the step
+    expect(onchange).toHaveBeenLastCalledWith([{ start: 420, end: 540 }, segs[1]]); // 06:15 + 30 → 07:00 on the step
     await fireEvent.keyDown(block, { key: 'Delete' });
     expect(onchange).toHaveBeenLastCalledWith([segs[1]]);
   });

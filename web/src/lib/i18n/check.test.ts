@@ -155,6 +155,7 @@ export const DYNAMIC = [
   'daysAbbr',
   'daysLetter',
   'program.lockedShort',
+  'program.lockedKeepBody',
   'range',
   'program.dayError',
   'program.presets',

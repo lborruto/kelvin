@@ -343,7 +343,7 @@ export const fr = {
     notRunning: (mode: string) => `La pièce est en mode ${mode}${NB}: ce programme s’applique en mode Programme.`,
     ecoRest: 'Hors des plages Confort, la pièce est en Éco.',
     howTo: `Comment modifier${NB}?`,
-    howToBody: `Choisissez un jour. Touchez sa barre pour ajouter une plage (3 au plus), glissez-la pour la déplacer, tirez ses bords pour l’ajuster, ou saisissez les heures. Clavier${NB}: flèches ±${NB}15${NB}min, Suppr retire la plage. Rien n’est envoyé avant «${NB}Envoyer${NB}».`,
+    howToBody: `Choisissez un jour. Touchez sa barre pour ajouter une plage (3 au plus), glissez-la pour la déplacer, tirez ses bords pour l’ajuster, ou saisissez les heures. Clavier${NB}: flèches ±${NB}15${NB}min, Suppr retire la plage. Sur un écran tactile, touchez un jour ou une plage puis réglez ses heures à côté${NB}: faire défiler ne change rien. Rien n’est envoyé avant «${NB}Envoyer${NB}».`,
     week: 'Semaine',
     todayTag: 'aujourd’hui',
     edited: 'modifié',
@@ -381,7 +381,10 @@ export const fr = {
     lockedTag: 'verrouillé',
     lockedShort: { midnight: 'fin à minuit', unrecognised: 'non reconnu' },
     lockedKeepTitle: 'Ce jour reste tel que le radiateur l’a.',
-    lockedKeepBody: 'Kelvin le renvoie à l’identique à chaque envoi. Aucune copie n’arrive sur ce jour.',
+    lockedKeepBody: {
+      midnight: `Une plage de ce jour va jusqu’à minuit, une heure que Kelvin ne sait pas écrire. Ses horaires actuels sont renvoyés à l’identique à chaque envoi et aucune copie n’arrive sur ce jour. Pour le modifier ici, faites finir cette plage avant minuit dans l’app Cozytouch.`,
+      unrecognised: `Le radiateur décrit ce jour d’une façon que Kelvin ne sait pas lire (plus de 3 plages, par exemple). Ses horaires actuels sont renvoyés à l’identique à chaque envoi et aucune copie n’arrive sur ce jour. Pour le modifier, utilisez l’app Cozytouch${NB}: avec 3 plages au plus, il redevient modifiable ici.`
+    },
     lockedNotOffered: (days: string, n: number) =>
       n > 1 ? `${days} sont verrouillés${NB}: ils ne sont pas proposés.` : `${days} est verrouillé${NB}: il n’est pas proposé.`,
     sendStopped: 'Envoi arrêté',
@@ -397,12 +400,21 @@ export const fr = {
     endLater: 'Fin plus tard',
     appliesTo: 'S’applique à',
     noRoomOn: (day: string) => `${day}${NB}: pas de place pour cette plage (3 au plus, sans chevauchement).`,
-    removeOnDays: (n: number) => `Supprimer cette plage sur ${int(n)} jours`,
     removed: (n: number) => (n > 1 ? `Plage supprimée sur ${int(n)} jours.` : 'Plage supprimée.'),
     restore: 'Rétablir',
     removeShort: 'Supprimer',
     offStep: (n: number) => `Ces heures ne sont pas sur le pas de ${int(n)}${NB}min${NB}: ajustez-les d’abord.`,
-    done: 'OK'
+    done: 'OK',
+    scope: (days: string, n: number) => `${days} · ${int(n)} ${plural(n, { one: 'jour', other: 'jours' })}`,
+    scopeOne: (day: string) => `${day} seulement`,
+    dayRange: (from: string, to: string) => `${from} à ${to}`,
+    onlyDay: (day: string) => `${day} seul`,
+    allDays: (n: number) => `Les ${int(n)} jours`,
+    removeOn: (n: number) => `Supprimer sur ${int(n)} jours`,
+    draftDays: (n: number) => `Brouillon · ${int(n)} ${plural(n, { one: 'jour modifié', other: 'jours modifiés' })}`,
+    draftNote: `Gardé en brouillon${NB}: rien n’est envoyé avant «${NB}Envoyer${NB}».`,
+    draftKept: (n: number) =>
+      `Brouillon · ${int(n)} ${plural(n, { one: 'jour modifié', other: 'jours modifiés' })}. Rien n’est envoyé avant «${NB}Envoyer${NB}».`
   },
   roomChart: {
     slider: (chart: string) => `${chart}${NB}: lire moment par moment`,

@@ -123,8 +123,10 @@ describe('editing', () => {
     expect(moveSlot(segs, 0, 60, 15)).toEqual([{ start: 435, end: 540 }, segs[1]]);
     expect(moveSlot(segs, 0, -1000, 15)).toEqual([{ start: 0, end: 105 }, segs[1]]);
     expect(moveSlot(segs, 0, 2000, 15)).toEqual([{ start: 945, end: 1050 }, segs[1]]);
-    // A 06:15 period (held by a radiator) moved on a 30-minute step lands on the step.
-    expect(moveSlot(segs, 0, 60)).toEqual([{ start: 450, end: 555 }, segs[1]]);
+    // A 06:15–08:00 period (held by a radiator) moved on a 30-minute step lands on the step, both ends (the backend
+    // refuses a time off the step it does not hold).
+    expect(moveSlot(segs, 0, 60)).toEqual([{ start: 450, end: 570 }, segs[1]]);
+    expect(moveSlot(segs, 0, 30)).toEqual([{ start: 420, end: 540 }, segs[1]]);
   });
   it('resizes with a one-step minimum', () => {
     expect(resizeSlot(segs, 1, 'end', 1380, 15)).toEqual([segs[0], { start: 1050, end: 1380 }]);

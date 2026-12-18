@@ -3,7 +3,11 @@
      Desktop (`onedit`): drag a block, or its top or bottom edge, in the room's steps (30 minutes on Sauter) with a time bubble; a click
      selects it; dragging on an empty area of a day with fewer than 3 periods draws out a 1 h period. Every
      change goes through `#lib/program.js` (snap, one step before midnight at the latest, neighbours never overlap). The compact
-     agenda (a phone, for an offline room: the day strip and agenda replace it otherwise) is a picture. Locked days are hatched and never take an edit. -->
+     agenda (a phone, for an offline room: the day strip and agenda replace it otherwise) is a picture. Locked days are hatched and never take an edit.
+     Drag is for a mouse only (audit 2026-12-18 §3.4, TABLET §5.3): on a touch screen or a pen a block, an empty area
+     or an edge is a tap target that selects the day (and the block) on release, and a vertical gesture starting
+     anywhere is the page's scroll (`touch-action: pan-y`), so it never draws, moves or resizes a period. The day
+     editor beside the agenda edits without dragging (times, keyboard). -->
 <script lang="ts">
   import { DAYS, type Day, type DayLock } from '#lib/api/types.js';
   import { m } from '#lib/i18n/index.js';
@@ -74,6 +78,8 @@
   let drag = $state<{ day: Day; i: number; kind: Kind; origin: number; base: Seg[]; y0: number; moved: boolean } | null>(null);
   let sel = $state<{ day: Day; i: number } | null>(null);
   let bubble = $state<{ day: Day; at: number; text: string } | null>(null);
+  // A touch or pen press: it selects on release unless it travelled (a scroll) or the browser took it.
+  let tap: { id: number; day: Day; i: number; x: number; y: number } | null = null;
 
   const pct = (min: number) => `${(min / 1440) * 100}%`;
   let hours = $derived(compact ? [0, 6, 12, 18, 24] : [0, 3, 6, 9, 12, 15, 18, 21, 24]);
@@ -112,6 +118,10 @@
   function grab(e: PointerEvent, d: Day, i: number, kind: Kind) {
     if (!interactive || e.button !== 0) return;
     e.stopPropagation();
+    if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+      tap = { id: e.pointerId, day: d, i, x: e.clientX, y: e.clientY };
+      return;
+    }
     if (!compact) onselect?.(d);
     if (i >= 0) sel = { day: d, i };
     else sel = null;
@@ -121,6 +131,7 @@
   }
 
   function move(e: PointerEvent, d: Day) {
+    if (tap && e.pointerId === tap.id && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 10) tap = null;
     const g = drag;
     if (!g || g.day !== d || !canEdit(d)) return;
     if (!g.moved && Math.abs(e.clientY - g.y0) < 4) return;
@@ -151,12 +162,19 @@
       kind === 'start' ? m.program.bubbleStart(fromMin(s.start)) : kind === 'end' ? m.program.bubbleEnd(fromMin(s.end)) : `${fromMin(s.start)}–${fromMin(s.end)}`;
     bubble = { day: d, at: kind === 'end' ? s.end : s.start, text };
   }
-  function up() {
+  function up(e?: PointerEvent) {
+    const t = tap;
+    tap = null;
+    if (t && e && e.pointerId === t.id && Math.hypot(e.clientX - t.x, e.clientY - t.y) <= 10) {
+      if (!compact) onselect?.(t.day);
+      sel = t.i >= 0 && week[t.day]?.[t.i] ? { day: t.day, i: t.i } : null;
+    }
     drag = null;
     bubble = null;
   }
   // The system took the pointer (a scroll, a gesture): the day goes back to how the drag found it.
   function cancel() {
+    tap = null;
     const g = drag;
     if (g?.moved) onedit?.(g.day, g.base);
     if (g?.kind === 'new') sel = null;
@@ -474,9 +492,10 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  /* pan-y: a vertical gesture from a block is the page's scroll on a touch screen (drag is for a mouse). */
   .blk.grab {
     cursor: grab;
-    touch-action: none;
+    touch-action: pan-y;
   }
   .dragging .blk.grab {
     cursor: grabbing;
@@ -514,7 +533,7 @@
     right: 0;
     height: 8px;
     cursor: ns-resize;
-    touch-action: none;
+    touch-action: pan-y;
   }
   .edge.top {
     top: -2px;

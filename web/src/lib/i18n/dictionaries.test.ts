@@ -67,6 +67,10 @@ export const ARGS: Record<string, unknown[]> = {
   'program.copyTitle': ['thursday'],
   'program.list': [['06:30–08:00', '12:00–14:00', '17:00–23:00']],
   'program.duration': [7, 30],
+  'program.scope': ['X', 5],
+  'program.scopeOne': ['X'],
+  'program.onlyDay': ['X'],
+  'program.dayRange': ['X', 'Y'],
   'inspector.radMeasured': [1, 2],
   'inspector.rates': [[['a', '1'], ['b', '2']]],
   'roomEnergy.roomFrom': [1, 2, '7/10'],
@@ -278,7 +282,7 @@ const SCANNER_BLIND = new Set([
   // Programme (Tableau batch): day abbreviations and letters
   'daysAbbr.monday', 'daysAbbr.tuesday', 'daysAbbr.wednesday', 'daysAbbr.thursday', 'daysAbbr.friday', 'daysAbbr.saturday',
   'daysAbbr.sunday', 'daysLetter.monday', 'daysLetter.tuesday', 'daysLetter.wednesday', 'daysLetter.thursday',
-  'daysLetter.friday', 'daysLetter.sunday', 'program.bubbleEnd', 'program.lockedShort.unrecognised',
+  'daysLetter.friday', 'daysLetter.sunday', 'program.bubbleEnd', 'program.lockedShort.unrecognised', 'program.onlyDay', 'program.scopeOne',
   // Maison and the room sheet (Tableau): short French words and figures the scanner reads as neutral.
   'maison.climate', 'maison.boostLaunch', 'maison.paused', 'maison.awayEnd', 'maison.alerts', 'maison.ecowatt', 'maison.progLastKnown',
   'energyUi.ecowatt', 'energyUi.analysis', 'energyUi.qualityMeta',

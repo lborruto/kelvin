@@ -44,6 +44,28 @@ export function setPeriod(week: Week, days: Day[], from: Seg, to: Seg, step: num
   return next;
 }
 
+/** `from` back to `to` on one day, whatever the step (`to` is the time the day held when the sheet opened, which the
+ * radiator may keep off the step); null when the day lacks `from` or would overlap a neighbour. */
+export function restorePeriod(week: Week, day: Day, from: Seg, to: Seg): Week | null {
+  if (samePeriod(from, to)) return week;
+  const i = week[day].findIndex((s) => samePeriod(s, from));
+  if (i < 0) return null;
+  const segs = sorted(week[day].map((s, j) => (j === i ? { ...to } : s)));
+  if (validateDay(segs)) return null;
+  return { ...week, [day]: segs };
+}
+
+/** The days as runs of consecutive days in week order (« lun. à ven. », « mer. »): the period sheet's scope line. */
+export function dayRuns(days: Day[]): Day[][] {
+  const runs: Day[][] = [];
+  for (const d of DAYS.filter((x) => days.includes(x))) {
+    const last = runs.at(-1);
+    if (last && DAYS.indexOf(d) === DAYS.indexOf(last.at(-1)!) + 1) last.push(d);
+    else runs.push([d]);
+  }
+  return runs;
+}
+
 /** The period added to `day`: unchanged when the day already holds it; null when it is full or would overlap. */
 export function addPeriod(week: Week, day: Day, seg: Seg): Week | null {
   if (week[day].some((s) => samePeriod(s, seg))) return week;

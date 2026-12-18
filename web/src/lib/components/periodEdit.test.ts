@@ -1,13 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import { DAYS, type Day } from '#lib/api/types.js';
 import type { Seg, Week } from '#lib/program.js';
-import { addPeriod, daysWith, dropPeriod, firstFree, setPeriod, stretches, validPeriod } from './periodEdit.js';
+import { addPeriod, dayRuns, daysWith, dropPeriod, firstFree, restorePeriod, setPeriod, stretches, validPeriod } from './periodEdit.js';
 
 const week = (over: Partial<Record<Day, Seg[]>> = {}): Week => ({ ...(Object.fromEntries(DAYS.map((d) => [d, []])) as unknown as Week), ...over });
 const morning = { start: 360, end: 480 };
 const evening = { start: 1080, end: 1320 };
 
 describe('periodEdit', () => {
+  it('puts a day back to the times it held, off the step included, refusing an overlap', () => {
+    const odd = { start: 510, end: 1365 };
+    const w = week({ monday: [{ start: 540, end: 1380 }] });
+    expect(restorePeriod(w, 'monday', { start: 540, end: 1380 }, odd)!.monday).toEqual([odd]);
+    expect(restorePeriod(w, 'monday', morning, odd)).toBeNull(); // Monday does not hold it
+    expect(restorePeriod(w, 'monday', w.monday[0], w.monday[0])).toBe(w);
+    const two = week({ tuesday: [morning, { start: 510, end: 600 }] });
+    expect(restorePeriod(two, 'tuesday', morning, { start: 360, end: 540 })).toBeNull();
+  });
+
+  it('groups days into runs of consecutive days, in week order', () => {
+    expect(dayRuns(['friday', 'monday', 'tuesday', 'wednesday', 'thursday'])).toEqual([['monday', 'tuesday', 'wednesday', 'thursday', 'friday']]);
+    expect(dayRuns(['monday', 'wednesday', 'thursday', 'sunday'])).toEqual([['monday'], ['wednesday', 'thursday'], ['sunday']]);
+    expect(dayRuns([])).toEqual([]);
+  });
+
   it('finds the days holding the same period, locked days left out', () => {
     const w = week({ monday: [morning, evening], tuesday: [morning], wednesday: [{ start: 360, end: 510 }], sunday: [morning] });
     expect(daysWith(w, morning, { sunday: 'midnight' })).toEqual(['monday', 'tuesday']);

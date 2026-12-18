@@ -231,6 +231,34 @@ describe('WeekCalendar: drag (desktop)', () => {
     expect(onedit).not.toHaveBeenCalled();
   });
 
+  it('on a touch screen or a pen nothing drags: a press that travels is a scroll, a tap selects the day and the block', async () => {
+    const onedit = vi.fn();
+    const onselect = vi.fn();
+    const { container } = render(WeekCalendar, { ...base, selected: 'tuesday', onedit, onselect });
+    const bar = stubDay(container, 'monday');
+    const blk = bar.querySelector('.blk')!;
+    for (const pointerType of ['touch', 'pen']) {
+      // From a block, its bottom edge or empty space: a vertical gesture moves, resizes or draws nothing and selects nothing.
+      for (const [el, y] of [[blk, 400], [bar.querySelector('.edge.bottom')!, 480], [bar, 720]] as const) {
+        await fireEvent.pointerDown(el, { clientY: y, clientX: 50, button: 0, pointerId: 7, pointerType });
+        await fireEvent.pointerMove(el, { clientY: y + 60, clientX: 50, pointerId: 7, pointerType });
+        await fireEvent.pointerCancel(el, { pointerId: 7, pointerType });
+        await fireEvent.pointerDown(el, { clientY: y, clientX: 50, button: 0, pointerId: 8, pointerType });
+        await fireEvent.pointerMove(el, { clientY: y + 40, clientX: 50, pointerId: 8, pointerType });
+        await fireEvent.pointerUp(el, { clientY: y + 40, clientX: 50, pointerId: 8, pointerType });
+      }
+    }
+    expect(onedit).not.toHaveBeenCalled();
+    expect(onselect).not.toHaveBeenCalled();
+    expect(bar.querySelector('.blk.sel')).toBeNull();
+    // A tap on a block selects its day and the block, on the release.
+    await fireEvent.pointerDown(blk, { clientY: 400, clientX: 50, button: 0, pointerId: 9, pointerType: 'touch' });
+    expect(onselect).not.toHaveBeenCalled();
+    await fireEvent.pointerUp(blk, { clientY: 404, clientX: 52, pointerId: 9, pointerType: 'touch' });
+    expect(onselect).toHaveBeenCalledWith('monday');
+    expect(onedit).not.toHaveBeenCalled();
+  });
+
   it('a day with 3 periods, a locked day, a pending send or the phone agenda never take a drag', async () => {
     const onedit = vi.fn();
     const r = render(WeekCalendar, { ...base, selected: 'wednesday', onedit, locks: { sunday: 'midnight' } });
