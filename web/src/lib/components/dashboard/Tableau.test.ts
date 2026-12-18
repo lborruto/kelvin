@@ -1,5 +1,5 @@
 import { flushSync } from 'svelte';
-import { fireEvent, render, screen, within } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyLocale } from '#lib/i18n/index.js';
 import { alerts } from '#lib/stores/alerts.svelte.js';
@@ -158,9 +158,11 @@ describe('Maison on the phone', () => {
     const { container } = render(Tableau);
     await settle();
     const plus = screen.getByRole('button', { name: 'Augmenter Chambre 1 · Confort' });
-    // The tile's one state line says it (round 2): « Éco · Confort à 17:30 », no third line under the control.
+    // The tile's one state line says it (round 2, audit 2026-12-18): « Éco · Confort à 20,0° dès 17:30 », the value the
+    // −/+ sets and when it applies, no third line under the control; the reading is named « dans la pièce ».
     const tile = plus.closest('.rt')!;
-    expect(tile.querySelector('.s')).toHaveTextContent(/^(Éco|En chauffe) · Confort à \d\d:\d\d$/); // real timers: the next comfort slot from now
+    expect(tile.querySelector('.s')).toHaveTextContent(/^(Éco|En chauffe) · Confort à 20,0° dès \d\d:\d\d$/); // real timers: the next comfort slot from now
+    expect(tile.querySelector('.rc')).toHaveTextContent('dans la pièce');
     expect(tile.querySelector('.wait')).toBeNull();
     expect(container.querySelector('.rt')).toBeTruthy();
     for (let i = 0; i < 2; i++) {
@@ -168,9 +170,19 @@ describe('Maison on the phone', () => {
       await fireEvent.pointerUp(plus);
     }
     expect(api.roomSetpoint).not.toHaveBeenCalled();
+    api.roomSetpoint.mockResolvedValueOnce({
+      pending: { id: 'q1', label: 'Chambre 1 : confort 21 °C', label_code: 'setpoint', radiator_ids: ['c'], status: 'pending', error: null, created_at: 3, expected: { c: { comfort: 21 } } }
+    });
+    // While the idle wait runs, the state line is the local cue, in place (no toast, no announcement per tap).
+    await waitFor(() => expect(tile.querySelector('.sw')).toHaveTextContent('Envoi dans un instant'));
     await new Promise((r) => setTimeout(r, 1600));
     expect(api.roomSetpoint).toHaveBeenCalledTimes(1);
     expect(api.roomSetpoint).toHaveBeenCalledWith('ch1', 'comfort', 21);
+    // Sent: the radiator's answer is awaited.
+    await waitFor(() => expect(tile.querySelector('.sw')).toHaveTextContent('En attente du radiateur'));
+    // Confirmed: « Consigne confirmée » (a setting, not a warm room), still in place.
+    house.applyPending({ id: 'q1', label: 'Chambre 1 : confort 21 °C', label_code: 'setpoint', radiator_ids: ['c'], status: 'confirmed', error: null, created_at: 3, expected: {} });
+    await waitFor(() => expect(tile.querySelector('.sw')).toHaveTextContent('Consigne confirmée'));
   });
 
   it('a phone menu holds the house actions; « Partir… » is named in words beside the title', async () => {
@@ -522,7 +534,9 @@ describe('a tile and its commands', () => {
     const tile = [...container.querySelectorAll('article.rt')].find((t) => t.textContent?.includes('Chambre 1'))!;
     expect(tile.querySelector('.s')).toHaveClass('pending');
     expect(tile).toHaveTextContent('Manuel');
-    expect(within(tile as HTMLElement).getByText('Envoi…')).toBeInTheDocument();
+    // The command's stage takes the state line's place (one cue, in place), not a tag under the −/+.
+    expect(tile.querySelector('.sw')).toHaveTextContent('En attente du radiateur');
+    expect(within(tile as HTMLElement).queryByText('Envoi…')).toBeNull();
     house.applyPending({ id: 'p1', label: 'Chambre 1 : Manuel', radiator_ids: ['c'], status: 'failed', error: 'x', created_at: 2, expected: { c: { mode: 'manual', target: 21 } } });
     flushSync();
     const retry = within(tile as HTMLElement).getByRole('button', { name: 'Réessayer' });

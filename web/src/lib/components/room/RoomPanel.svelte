@@ -2,9 +2,9 @@
      one mode control, one primary button; everything else folded.
      Phone (`sheet`): the name and the status sentence (« Programme · Éco jusqu’à 06:15 », dashed until confirmed) with ×;
      the notices (offline, read-only, window); the Dial: the target as the big figure (what the dial sets), the room's
-     reading a dot on the arc and said in words under the figure (« En chauffe · 20,8 °C dans la pièce »), the heat
-     glow inside while the room heats, −/+ under the arc's ends; ONE line of consequence (« Pris en compte à la
-     prochaine plage Confort (06:15) » during Éco, « Pas de consigne à l’arrêt »…); the mode switch (Arrêt |
+     reading a dot on the arc and said in words by the name (« Salon · 20,8 °C dans la pièce »), the heat
+     glow inside while the room heats, −/+ under the arc's ends; ONE line of consequence (« Confort à 21,0 °C dès
+     06:15 » during Éco, « Pas de consigne à l’arrêt »…); the mode switch (Arrêt |
      Programme | Manuel); the one primary button « Chauffer maintenant… » (it unfolds its choice: temperature,
      duration, consequence, Lancer; a boost running turns it into its card with the time left and Arrêter); then
      « Programme, températures, radiateurs » folds the day's chart and programme bar, the programme temperatures, the
@@ -37,6 +37,7 @@
   import { Settle } from '#lib/settle.svelte.js';
   import { radiatorTitle, roomName, whenText as atText } from '#lib/setup.js';
   import { reportedKey, requestKey, roomReading, roomStatus, sharedProgram, whenParts } from '#lib/status.js';
+  import type { DraftPhase } from '#lib/send.js';
   import { auth } from '#lib/stores/auth.svelte.js';
   import { detail as tech } from '#lib/stores/detail.svelte.js';
   import { history } from '#lib/stores/history.svelte.js';
@@ -316,6 +317,17 @@
   const boostDraft = new SendDraft({ value: () => boostTemp, debounceMs: () => 0, send: (v) => (boostTemp = v) });
   // Programme in an Éco period: −/+ sets Confort, taken at the next comfort slot.
   let waitAt = $derived(p?.waiting ? nextComfortAt(program, now) : null);
+  // The setpoint draft's phase: « Envoi dans un instant » while the idle send waits, then the waiting cue until the
+  // command shows up (the PendingTag under the status line, one cue at a time).
+  let draftPhase = $derived<DraftPhase>(!p || preview ? null : draft.phase);
+  // The room and its reading together in the head (« Salon · 20,8 °C dans la pièce »); the dial's figure is the
+  // setting, named above it. Not for Arrêt (the reading is the dial's one figure), offline or read-only.
+  let headReading = $derived(!offline && !readonly && reading != null && !(mode === 'off' && status?.kind === 'off'));
+  // The boost form's plan next to « Lancer »: the room, the duration and when it would end.
+  let boostPlan = $derived.by(() => {
+    const w = whenParts(now + boostHours * 3_600_000, now);
+    return m.roomSheet.boostPlan(name, fmtDuration(boostHours * 60), w.time, w.on !== null);
+  });
 
   // What the big figure is, in words, above it; and the dial's name (kept for assistive tech and e2e).
   let dialLabel = $derived(preview ? m.boost.temp : p ? m.roomSheet.setpoint(primaryLabel(p.kind)) : m.room.setpoint);
@@ -326,7 +338,9 @@
       ? p.kind === 'manual'
         ? m.room.setpoint
         : p.kind === 'boost'
-          ? m.boost.title
+          ? override?.kind === 'boost'
+            ? m.roomSheet.boostUntil(fmtTime(boostEndMs(override)))
+            : m.boost.title
           : m.roomSheet.setpoint(m.level.comfort)
       : status?.kind === 'window'
         ? m.roomSheet.pausedLevel(levelNow)
@@ -347,7 +361,7 @@
         : offline
       ? (lastKnown ?? '')
       : p?.waiting
-        ? m.roomSheet.waitComfort(waitAt == null ? null : fmtTime(waitAt))
+        ? m.room.comfortFrom(fmtTemp(draft.shown), waitAt == null ? null : fmtTime(waitAt), waitAt != null && whenParts(waitAt, now).on === 'tomorrow')
         : mode === 'off' && status?.kind === 'off'
           ? m.roomSheet.offNote
           : p?.kind === 'manual' && rc.manual < rc.total
@@ -357,8 +371,14 @@
   // The dial on a phone: as large as the width allows, and short enough that the title, the dial, the sentence, the
   // modes and the primary button stand above the fold (390 × 664; usable at 320 × 568).
   // From 400 px wide it may grow to 380 px (never wider than the content, never under 340 where 340 fits).
+  // The height left is measured, not guessed: the scroller's (--fold-h) minus the head and the notices as drawn
+  // (--chrome-h: a long name on two lines, enlarged text, a window notice) minus the rest of the folded view
+  // (--rest-h: the sentence, the modes, the primary button and their gaps, smaller on a short phone, where the
+  // blank space goes before the dial shrinks; DESIGN « Room sheet »).
   let fit = $derived(
-    phone ? `min(calc(100dvh - ${room?.window_open || offline ? 460 : 390}px - env(safe-area-inset-bottom, 0px)), max(340px, calc(100vw - 50px)))` : undefined
+    phone
+      ? 'min(calc(var(--fold-h, calc(100dvh - 116px - env(safe-area-inset-bottom, 0px))) - var(--chrome-h, 76px) - var(--rest-h, 196px)), max(340px, calc(100vw - 50px)))'
+      : undefined
   );
   let dialSize = $derived(phone ? 380 : 300);
 
@@ -413,28 +433,79 @@
       });
     });
   }
-  /** The phone fold is as tall as the sheet's scroller shows (`--fold-h`), so the folded view fills the sheet. */
+  /** The sheet's scroller (the phone layout): the details reveal scrolls it. */
+  let scroller: HTMLElement | null = null;
+  /** The phone fold is as tall as the sheet's scroller shows (`--fold-h`), so the folded view fills the sheet; the
+   * head and the notices as drawn are `--chrome-h` (the dial takes what is left). */
   function fillScroller(node: HTMLElement) {
     let el: HTMLElement | null = node.parentElement;
     while (el && !/(auto|scroll)/.test(getComputedStyle(el).overflowY)) el = el.parentElement;
     if (!el || typeof ResizeObserver !== 'function') return;
-    const scroller = el;
+    const sc = el;
+    scroller = sc;
     const set = () => {
-      const cs = getComputedStyle(scroller);
-      const h = scroller.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+      const cs = getComputedStyle(sc);
+      const h = sc.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
       if (h > 0) node.style.setProperty('--fold-h', `${h}px`);
+      const hd = node.querySelector<HTMLElement>('.hd');
+      const stack = node.querySelector<HTMLElement>('.upper > .stack');
+      const gap = parseFloat(getComputedStyle(node.querySelector('.upper') ?? node).rowGap) || 0;
+      const sh = stack?.offsetHeight ?? 0;
+      if (hd) node.style.setProperty('--chrome-h', `${hd.offsetHeight + (sh ? sh + gap : 0)}px`);
     };
     set();
     const ro = new ResizeObserver(set);
-    ro.observe(scroller);
-    return { destroy: () => ro.disconnect() };
+    ro.observe(sc);
+    for (const x of node.querySelectorAll<HTMLElement>('.hd, .upper > .stack')) ro.observe(x);
+    return {
+      destroy: () => {
+        ro.disconnect();
+        if (scroller === sc) scroller = null;
+      }
+    };
+  }
+
+  // « Programme, températures, radiateurs »: opening it shows its first heading and the useful part of its chart
+  // inside the sheet (the least scroll that does, never past the row itself, which stays reachable at the top);
+  // closing it keeps the row where it was, the sheet settling on the folded view. Immediate under reduced motion.
+  let moreBtn = $state<HTMLButtonElement>();
+  async function toggleMore() {
+    const sc = scroller;
+    if (!phone || !sc || !moreBtn) {
+      more = !more;
+      return;
+    }
+    const behavior: ScrollBehavior = reducedMotion() ? 'auto' : 'smooth';
+    if (more) {
+      // Back to the folded view: the row ends at the sheet's bottom, as before it was opened.
+      const fold = moreBtn.closest('.fold') as HTMLElement | null;
+      const target = Math.max(0, (fold?.offsetTop ?? 0) + (fold?.offsetHeight ?? 0) - sc.clientHeight + parseFloat(getComputedStyle(sc).paddingBottom));
+      if (sc.scrollTop > target) sc.scrollTo({ top: target, behavior });
+      more = false;
+      return;
+    }
+    more = true;
+    await tick();
+    const box = sc.querySelector<HTMLElement>('.rest .grp.box') ?? sc.querySelector<HTMLElement>('.rest');
+    if (!box) return;
+    const view = sc.getBoundingClientRect();
+    const row = moreBtn.getBoundingClientRect();
+    // The chart's box bottom in view (with a little air), but the row never above the scroller's top.
+    const want = box.getBoundingClientRect().bottom + 12 - view.bottom;
+    const most = row.top - view.top - 4;
+    const by = Math.min(want, most);
+    if (by > 0) sc.scrollBy({ top: by, behavior });
   }
 </script>
 
 {#snippet head()}
   <div class="hd">
     <div class="ttl">
-      <p class="name" class:muted={offline} aria-hidden="true">{name}</p>
+      <div class="idrow">
+        <p class="name" class:muted={offline} aria-hidden="true">{name}</p>
+        {#if headReading}<p class="rd"><span aria-hidden="true">·</span>{' '}<span class="num head"><Fig value={fmtTemp(reading)} title={m.roomReading.title(name)}
+              rows={readingRows} provenance={readingProv} /></span>{' '}{m.roomSheet.inRoom}</p>{/if}
+      </div>
       {@render statusLine()}
     </div>
     <button type="button" class="btn btn-icon round" aria-label={m.common.close} onclick={() => onclose?.()}><Icon name="x" size={18} /></button>
@@ -463,15 +534,15 @@
         {#if rc.modes.length && room!.mode === 'mixed'}<span>{m.room.mixedMode}</span>{/if}
       </p>
     {/if}
-    {#if pending}<div class="pend"><PendingTag {pending} radiators={room?.radiator_ids} onretry={retry} ondismiss={(id) => house.dismiss(id)} /></div>{/if}
+    {#if pending || draftPhase}<div class="pend"><PendingTag {pending} radiators={room?.radiator_ids} local={draftPhase} onretry={retry}
+          ondismiss={(id) => house.dismiss(id)} /></div>{/if}
   {/if}
 {/snippet}
 
 <!-- Under the figure: the room's reading in words (with « En chauffe » in heat while it heats). `.head .fig` stays
      the hook e2e uses to open the reading's Fiche. The primary button is named with the glossary term first. -->
 {#snippet inRoom()}
-  {#if heating}<span class="warm hl" transition:fade={{ duration: dur(T.state) }}><span class="dot" aria-hidden="true"></span>{m.room.heatingNow}</span>{' '}{/if}<span class="num head"><Fig value={fmtTemp(reading)}
-      title={m.roomReading.title(name)} rows={readingRows} provenance={readingProv} /></span>{' '}{m.roomSheet.inRoom}
+  <span class="hold">{#if heating}<span class="warm hl" transition:fade={{ duration: dur(T.state) }}><span class="dot" aria-hidden="true"></span>{m.room.heatingNow}</span>{/if}</span>
 {/snippet}
 {#snippet top()}{#key figTop}<span class="ftop" in:fade={{ duration: dur(T.state) }}>{figTop}</span>{/key}{/snippet}
 
@@ -493,7 +564,7 @@
          heat, −/+ and the knob edit it through `boostDraft`); Annuler hands the setpoint back. -->
     <Dial value={preview ? boostTemp : p!.value} label={dialLabel} min={preview ? boostMin : p!.min} max={preview ? boostMax : p!.max} measured={reading}
       pending={preview ? false : p!.pending} paused={!house.online} {heating} boost={boosting} {preview} away={status?.kind === 'away'} size={dialSize} {fit}
-      draft={preview ? boostDraft : draft} onchange={preview ? (v) => (boostTemp = v) : send} {valueText} {top} under={inRoom} />
+      draft={preview ? boostDraft : draft} onchange={preview ? (v) => (boostTemp = v) : send} announce={preview} {valueText} {top} under={inRoom} />
   {:else if mode === 'off' && status?.kind === 'off'}
     <!-- Arrêt: no target, so the room's reading is the one figure, said as such; Arrêt itself is the mode switch's. -->
     <Dial value={null} label={dialLabel} measured={reading} dim steppers={false} readout={fmtTempShort(reading)} size={dialSize} {fit} {valueText} {top} />
@@ -564,9 +635,10 @@
         <div class="dur-row"><span>{m.boost.during}</span><Segmented block options={hourOptions} value={String(boostHours)} label={m.room.duration}
             onchange={(v) => (boostHours = Number(v))} /></div>
         {#if rc.boost < rc.total}<p class="note">{m.roomCaps.partial(rc.boost, rc.total)}</p>{/if}
+        <p class="plan num" id="{uid}-plan">{boostPlan}</p>
         <div class="row">
           <button type="button" class="btn" onclick={closeBoost}>{m.common.cancel}</button>
-          <button type="button" class="btn btn-primary go" aria-disabled={busy || paused} aria-describedby="{uid}-say" onclick={boost}>{m.boost.start}</button>
+          <button type="button" class="btn btn-primary go" aria-disabled={busy || paused} aria-describedby="{uid}-plan {uid}-say" onclick={boost}>{m.boost.start}</button>
         </div>
       </section>
     {:else}
@@ -683,7 +755,8 @@
          the dial centred in the room left, the sentence, the modes) ends where the primary button and the details row
          begin, so those sit in the thumb zone, and what changes above them (a sentence, « Envoi… ») is absorbed around
          the dial: the modes never move; the primary zone grows downwards. The details come after the fold. -->
-    <div class="panel sheet" use:fillScroller style:--tail="{(rc.boost > 0 && !offline && !readonly ? 66 : 0) + (offline || readonly ? 0 : 58)}px">
+    <div class="panel sheet" use:fillScroller
+      style:--tail="calc({(rc.boost > 0 && !offline && !readonly ? 52 : 0) + (offline || readonly ? 0 : 44)}px + {(rc.boost > 0 && !offline && !readonly ? 1 : 0) + (offline || readonly ? 0 : 1)} * var(--g))">
       <div class="fold" class:fill={!readonly && !offline}>
         <div class="upper">
           {@render head()}
@@ -695,7 +768,7 @@
           {@render primary()}
           {#if !offline}
             <!-- While the boost form is open it takes this row's place (the row fades out under it, out of the flow). -->
-            <button type="button" class="more-btn" class:gone={preview} aria-expanded={more} aria-controls="{uid}-more" onclick={() => (more = !more)}>
+            <button type="button" class="more-btn" class:gone={preview} aria-expanded={more} aria-controls="{uid}-more" bind:this={moreBtn} onclick={toggleMore}>
               <span>{m.roomSheet.more}</span><span class="chev" class:open={more} aria-hidden="true"><Icon name="chevron-down" size={16} /></span>
             </button>
           {/if}
@@ -750,8 +823,23 @@
     isolation: isolate;
   }
   .panel.sheet {
+    /* The folded view's gaps and what the dial leaves for the rest (see `fit`). */
+    --g: 14px;
+    --rest-h: 196px;
     display: grid;
-    gap: 14px;
+    gap: var(--g);
+  }
+  /* A short phone (320 × 568): blank space goes first (smaller gaps, one line held for the sentence), then the
+     dial may shrink to 168 px, so « Chauffer maintenant… » stands whole above the sheet's edge at rest. */
+  @media (max-height: 640px) {
+    .panel.sheet {
+      --g: 8px;
+      --rest-h: 156px;
+      --fit-min: 168px;
+    }
+    .panel.sheet .say {
+      min-height: 20px;
+    }
   }
   /* The folded phone view: the upper part takes what the primary zone and the details row (--tail, their resting
      heights and gaps) leave of the scroller's height (--fold-h, measured; the fallback is the tall sheet's), so the
@@ -760,7 +848,7 @@
   .upper {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: var(--g);
   }
   .fold {
     position: relative;
@@ -795,7 +883,7 @@
 
   .modes-zone {
     display: grid;
-    gap: 14px;
+    gap: var(--g, 14px);
   }
   /* Desktop: the head across the top, then the controls (left, sticky) beside the details (right). */
   .panel.modal {
@@ -856,6 +944,34 @@
   }
   .name.muted {
     color: var(--mu);
+  }
+  /* The room and its reading on one line (wrapping under a long name): « Salon · 20,8 °C dans la pièce ». */
+  .idrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 8px;
+    min-width: 0;
+  }
+  .rd {
+    color: var(--mu);
+    font-size: 14px;
+    line-height: 20px;
+  }
+  .rd .num {
+    color: var(--tx);
+    font-weight: 600;
+  }
+  /* Under the dial's figure: « En chauffe » while the room heats, its line held so the figure never moves. */
+  .hold {
+    display: block;
+    min-height: 18px;
+  }
+  /* The boost form's plan (room, duration, end), next to Lancer. */
+  .plan {
+    color: var(--tx);
+    font-size: 13.5px;
+    line-height: 20px;
   }
   .st {
     color: var(--tx);

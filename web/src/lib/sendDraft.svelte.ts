@@ -1,5 +1,5 @@
 import { untrack } from 'svelte';
-import { SEND_IDLE_MS } from './send';
+import { SEND_IDLE_MS, type DraftPhase } from './send';
 
 /** How long a sent value stays on screen with no answer from the radiator before the truth comes back. */
 const FALLBACK_MS = 10_000;
@@ -42,6 +42,9 @@ export class SendDraft {
   local = $state<number | null>(null);
   /** `local` was sent: waiting for the radiator. */
   committed = $state(false);
+  /** The send answered with its command (the house store's pending is now the truth about it): until then the
+   * control says the value is on its way (`#lib/send` DraftPhase `sent`). */
+  answered = $state(false);
   #value: () => number | null;
   #pending: () => boolean;
   #debounceMs: () => number;
@@ -101,6 +104,11 @@ export class SendDraft {
     return this.local !== null && !this.committed && this.local !== this.#value();
   }
 
+  /** The draft's phase (`#lib/send` DraftPhase): shown and not sent, or sent and not answered yet. */
+  get phase(): DraftPhase {
+    return this.unsent ? 'unsent' : this.committed && this.local !== null && !this.answered ? 'sent' : null;
+  }
+
   /** True while the idle wait runs. */
   get armed(): boolean {
     return this.#timer !== undefined;
@@ -115,6 +123,7 @@ export class SendDraft {
     if (v === this.local && this.committed) return;
     this.local = v;
     this.committed = false;
+    this.answered = false;
     clearTimeout(this.#fallback);
   }
 
@@ -157,6 +166,7 @@ export class SendDraft {
     this.hold();
     clearTimeout(this.#fallback);
     this.committed = false;
+    this.answered = false;
     this.local = null;
   }
 
@@ -178,7 +188,10 @@ export class SendDraft {
       };
       r.then((res) => {
         if (res === null) drop();
+        else if (this.committed && this.local === sent) this.answered = true;
       }, drop);
+    } else {
+      this.answered = true;
     }
   }
 }

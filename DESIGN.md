@@ -83,8 +83,9 @@ only accent for actions; colour carries meaning only (heat, away, tariff, errors
    temporaire. Action buttons are ink, never orange.
 3. **Tempo colours only when the price row in force is Tempo.**
 4. **−/+ in Programme always changes Confort** (owner, 2026-10-29; it changed the level running now before): during an
-   Éco period the line under it says when it applies (« Pris en compte à la prochaine plage Confort (17:30) » in the
-   room sheet, « Confort à 17:30 » under a desktop tile); Éco is set in « Températures du programme ».
+   Éco period the line under it says the value and when it applies (« Confort à 21,0 °C dès 17:30 » in the room sheet,
+   « Confort à 21,0° dès 17:30 » on a tile; « dès demain 06:15 » when it is tomorrow); Éco is set in « Températures du
+   programme ».
 5. **Dark only.** No light theme, no « Thème » preference, no `prefers-color-scheme` path. « Détails techniques »
    stays.
 
@@ -209,7 +210,8 @@ Skeleton shimmer 1.4 s × 7, then stops. Reduced motion: nothing travels or scal
 - **A figure that changes in place rolls** (`Tick`): up when it rose, down when it fell; only the digits that
   changed roll (« 19,5° » → « 20,0° »: the comma and ° stay), the whole text when its length or a non-digit changes;
   never on first render. At rest the figure is one text node (what assistive tech and tests read); the rolling cells
-  are an `aria-hidden` copy over it. A value changing faster than 140 ms (a slider drag) is written plain. A label
+  are an `aria-hidden` copy over it. A value changing again before its roll would end (`--t-move` + 20 ms: a slider drag, a held −/+ stepping
+  every 150 ms, quick taps) is written plain, so no roll queues behind another, then settles on the exact final value. A label
   that names a place in a sequence (Énergie's period, Programme's phone day header, a PeriodSheet time) rolls the
   same way in the travel direction.
 - **Data marks arrive once**, when their data first arrives, never on a re-render: bars sweep left to right over
@@ -327,7 +329,9 @@ the compact stepper) or `layout="widget"` (desktop column: 40 px disc, name, 32 
 `MiniSpark`). The body is one link to the room sheet (stretched); the control and tags sit above it and act in
 place. The disc is heat only while heating. Variants (a control renders only for `normal`): `off` (no stepper; a note), `absence` (cool glyph, no
 stepper), `readonly` (a chip, no control), `offline` (transparent, hairline, plug, faint, « Hors ligne depuis … ·
-hint », full width, never red, no temperature). `pending` dashes the status line; the reading rolls with `Tick` when it changes and new state words cross-fade over the old (`--t-state`); `heating` gives the disc its aura (« Motion »), which fades out over `--t-focal` when the room stops. Pressing the tile's own link scales the tile to 0.97 (never a press on −/+ or a tag).
+hint », full width, never red, no temperature). `readingCaption` names the big figure under it (« dans la pièce »,
+11 px muted), so the measured value never reads as the setting; with a control the status line holds two lines, so a
+cue that comes or goes never moves the −/+. `pending` dashes the status line; the reading rolls with `Tick` when it changes and new state words cross-fade over the old (`--t-state`); `heating` gives the disc its aura (« Motion »), which fades out over `--t-focal` when the room stops. Pressing the tile's own link scales the tile to 0.97 (never a press on −/+ or a tag).
 
 ### IconTile, SummaryChip, Widget
 - **IconTile** (`.tl`): s1, radius 20, ≥ 68 px, a 40 px disc (heat with `tone="heat"`), a 15/600 title over a
@@ -514,8 +518,13 @@ tableau stays mounted (links keep scroll and focus: `data-sveltekit-noscroll`, `
   jusqu’à 23:30 »; phone « En chauffe · → 23:00 » / « Confort → 23:30 »; absence cool with its temperature and
   « jusqu’à … » as the note; Arrêt « La pièce ne chauffe pas. » (phone « Ne chauffe pas »); a boost warm with its
   end. The −/+ is `primarySetpoint` (decision 4), « 20,0° » on the phone tile, « 20,0 °C » in the widget; during Éco
-  the phone tile says it in its state line, « Éco · Confort à 06:15 » (« En chauffe · Confort à 06:15 »), with no
-  line under the control; the widget keeps a muted line under it, « Confort à 17:30 » (no link: « Chauffe temporaire » is the tile for that). A
+  the phone tile says it in its state line, « Éco · Confort à 21,0° dès 06:15 » (« En chauffe · Confort à … »), with no
+  line under the control; the widget keeps a muted line under it, « Confort à 21,0 °C dès 17:30 » (no link: « Chauffe
+  temporaire » is the tile for that). **Command cue** (audit 2026-12-18): while the owner edits, the state line (the
+  widget's too) becomes where the command stands, from `#lib/send` `commandStage`: « Envoi dans un instant » during
+  the 1,5 s wait, « En attente du radiateur » (« des radiateurs ») until the answer, « Consigne confirmée » (never
+  « il fait chaud »), then the tile's own words again. A failure, a partial answer or offline stays the PendingTag
+  with its Réessayer/dismiss. No toast or announcement per tap: the app announcer says each stage once. A
   phone tile clamps its name and its state line to two lines each (never an ellipsis on one), and its control sits
   at the tile's foot, so the −/+ of a row stay level.
 - **BillWidget:** « Octobre, jusqu’au 15 » (the last Linky day), « abonnement inclus », the € (a Fig: energy,
@@ -560,17 +569,21 @@ without the parameter), leaves the page exactly as it was and gives focus back t
 Opening and closing it is not a page change: no cross-fade, no focus jump to the h1. Its data (history, energy,
 the outdoor lane, the radiators) is its own, whether Maison is mounted or not. `/rooms/[id]` (older links)
 redirects to `/?sheet=[id]`. `RoomPanel` is its content:
-- **Head** (both layouts): the name (22/700) over one status sentence (« Programme · Éco jusqu’à 06:15 », « puis Éco
+- **Head** (both layouts): the name (22/700) with the room's reading beside it, « Salon · 20,8 °C dans la pièce »
+  (a Fig; wraps under a long name; absent at Arrêt, offline, read-only), over one status sentence (« Programme · Éco jusqu’à 06:15 », « puis Éco
   17,0 °C » after a comfort period; dashed until the radiators confirm), then a muted sub-line when there is one (the
   live power with « Détails techniques », presence, radiators offline, mixed modes) and the PendingTag; × on the
-  right. No ⋯ menu: its links close the details.
+  right. No ⋯ menu: its links close the details. The status tag also carries the setpoint's own draft (`local`):
+  « Envoi dans un instant » while the value waits, « En attente des radiateurs », « Consigne confirmée », or
+  « 1 radiateur sur 2 a répondu » from the server's exact offline list. The setpoint dial does not announce its own
+  value (`announce={false}`): the command's stages are said once by the app announcer.
 - **Dial** (`Dial.svelte`, the one focal object, 300 px desktop; on a phone up to 380 px: the width less 50 px, at
   least 340, and capped by the height left so the head, the dial, the sentence, the modes and the primary button
   stand above the fold): a 270° arc open at the
   bottom on a 10–26 °C scale, the s2 track, the target filled from the start in ink and a raised knob at it. The
   **target is the big figure** (« Consigne Confort » above it; « Consigne », « Chauffe temporaire »); the room's
   reading is a small dot just inside the arc (never heat, never on the fill; it fades out when it would sit under the
-  knob) and a sentence under the figure, « En chauffe · 20,8 °C dans la pièce » (the reading a Fig). While the room heats a heat glow lives inside the dial (the aura, « Motion »);
+  knob); under the figure only « En chauffe » while it heats (the reading is in the head). While the room heats a heat glow lives inside the dial (the aura, « Motion »);
   during a running boost and while the boost form is open the arc is heat (handed over in `--t-move`); an absence is a still cool tint. A drag starts only near the knob (within
   30 px along the arc) and follows the finger, its knob pulsing once per 0,5 °C crossed, snapping on release; a tap elsewhere on the ring steps 0,5 °C towards
   it on release (never a jump), the bottom gap does nothing, a cancelled touch restores what was shown
@@ -579,7 +592,7 @@ redirects to `/?sheet=[id]`. `RoomPanel` is its content:
   19,6 °C dans la pièce »). Arc and −/+ share one `SendDraft` (one send 1,5 s after the last touch, dashed until
   reported, flushed on close).
 - **One sentence** under the dial (two lines held, so a sentence that comes or goes never moves the modes): during
-  Éco « Pris en compte à la prochaine plage Confort (06:15) », at Arrêt « Pas de consigne à l’arrêt », offline the
+  Éco « Confort à 21,0 °C dès 06:15 » (the value on the dial and the real next Confort start), at Arrêt « Pas de consigne à l’arrêt », offline the
   last known mode, a room only partly in Manuel « S’applique à 1 radiateur sur 2 », while the boost form is open or a
   boost runs « Puis retour… » (what follows it); else nothing.
 - **Modes** (`RoomModes`): one segmented switch Arrêt | Programme | Manuel (a mode the room cannot take is absent)
@@ -591,7 +604,9 @@ redirects to `/?sheet=[id]`. `RoomPanel` is its content:
   control**: « Chauffer à » above the figure, the arc in heat, the knob and −/+ edit the boost temperature through a
   separate `SendDraft` (never the setpoint's draft; nothing is sent on close, Lancer sends what the dial shows). The
   form itself is « pendant » with the duration Segmented (1 h · 2 h · 4 h · 8 h), Annuler and Lancer, in the space of the button and the
-  details row; Annuler folds it back to the button. A running boost is its card instead, one line: « Chauffe encore
+  details row; Annuler folds it back to the button. Above Annuler and Lancer the plan keeps the room in view:
+  « Salon · 2 h, jusqu’à 21:45 » (Lancer is described by it). A running boost puts « Chauffe jusqu’à 21:45 » above the
+  dial's figure, the arc in heat. A running boost is its card instead, one line: « Chauffe encore
   1 h 20 » (`roomSheet.boostLeftShort`) and Arrêter. Button, form and card cross-fade in one grid cell (the leaving
   one fades out over 150 ms under the next, which rises 6 px); no height animates.
   **Known limit:** during a running boost « Puis retour… » can say « au mode manuel » for a room that was in
@@ -614,8 +629,12 @@ redirects to `/?sheet=[id]`. `RoomPanel` is its content:
 - **Phone:** the folded view fills the sheet: the head and the notices on top, the dial and its sentence centred in
   the space left, then the modes, the primary button and « Programme, températures, radiateurs » (`aria-expanded`)
   at the bottom, in the thumb zone. What changes above them (a sentence, « Envoi… ») is absorbed around the dial, so
-  they never move; the primary zone grows downwards. The details unfold after the fold (unfolded at once with
-  `?boost=1`) and close with a 150 ms fade. The sheet's head is its `dragZone`.
+  they never move; the primary zone grows downwards. The dial's size is measured from what is drawn above it (`--chrome-h`:
+  the head and the notices) and a reserve below (`--rest-h`); under 640 px of height the gaps shrink first (`--g` 14 →
+  8 px) and the dial may go down to 168 px (`--fit-min`), so at 320 × 568 « Chauffer maintenant… » is whole at rest.
+  The details unfold after the fold (unfolded at once with `?boost=1`) and close with a 150 ms fade; opening them
+  scrolls just enough to show their first heading and chart with the row still in view (smooth, immediate under
+  reduced motion), closing them brings the folded view back. The sheet's head is its `dragZone`.
 - **States:** Arrêt (no target: the room's reading is the one figure, muted, « Dans la pièce » above it, no knob,
   no −/+; « Pas de consigne à l’arrêt »; leaving Arrêt is the mode switch); window open (the bad notice; the kept
   setpoint muted with « Confort · en pause » above it, no −/+; never a heat colour); an absence or a restore (the
@@ -963,11 +982,13 @@ seule sur ce serveur ». The page renders once the setup and `/auth/me` are know
 One Sheet (460 px `--pop` dialog with « Partir en absence » and ×; phone bottom sheet), mounted in the layout and
 opened from the sidebar « Partir… », Maison, the phone and `/home#away`; focus starts on the chosen chip. Lead 13.5
 muted; « Jusqu’à (heure de Paris) » (13 faint) over day chips (40 px, radius 12, s2; the chosen one ink,
-`aria-pressed`): « Demain 18:00 » (always the default), « Jusqu’à mon retour » (no end date: the consequence reads
-« … jusqu’à votre retour, puis reprendront leur réglage. »), « Date précise… » (a `datetime-local`); the chips fill their rows (a lone chip on a second row stretches); « Température » over a
+`aria-pressed`): « Demain 18:00 » (always the default), « Jusqu’à mon retour » (no end date: the outcome reads
+« … jusqu’à votre retour, sans date de fin, … »), « Date précise… » (a `datetime-local`); the chips fill their rows (a lone chip on a second row stretches); « Température » over a
 block Stepper captioned « pendant l’absence » (7–19, 12,0 °C) and « hors-gel à partir de 7 °C »; the consequence in an
-s1 group (14.5 px, `aria-live`), each offline room on its own line with the plug-off glyph (« Chambre 2 est hors
-ligne : elle ne recevra peut-être pas la consigne. »). Footer: « Partir » (`.btn-lg` primary, away glyph, full width;
+s1 group (`aria-live`): first its scope, muted 13.5 px, « Consigne demandée pour 2 pièces · Chambre 2 hors ligne »
+(the plug-off glyph before the offline rooms; « Salon : 1 radiateur sur 2 hors ligne » for a room only partly
+reachable; « Chambre 1 reste à l’arrêt » for a room already off), then the outcome in 14.5 px, « À 12,0 °C jusqu’à
+sam. 19 déc., 18:00, puis chaque pièce reprend son réglage. » (« jusqu’à votre retour, sans date de fin, … »). Footer: « Partir » (`.btn-lg` primary, away glyph, full width;
 paused with its reason while Kelvin is not connected or another house command is on its way); × and, on a phone, the
 grab bar close the sheet, and « Annuler » appears only while extending (it steps back out of « Prolonger »). Running: « Absence en cours », the state in cool glyph, « Prolonger… » and « Terminer maintenant ». An open-ended
 absence reads « Absence jusqu’à votre retour · 12,0 °C » here, « Absence · 12,0 °C · jusqu’à votre retour » with
@@ -1164,7 +1185,11 @@ The mode switch's look and behaviour for any device command with a few values: a
 How far Kelvin vouches for a device: 11 px / 600, `--mu` text, 1 px `--line` border, radius 6 px, beside the radiator's or device's name. « Devrait fonctionner », « Expérimental », « Lecture seule » (on `--s2`); none for tested hardware. A read-only radiator shows the chip and one muted line saying Kelvin does not drive it, then its facts; no control. A control a radiator cannot take is absent, never shown disabled.
 
 #### PendingTag
-Inline 12 px status after a command: "Envoi…" (muted, with an 8 px dashed spinning dot), "Confirmé" (ok, its check drawing itself in 250 ms), or the error in bad with a ghost "Réessayer" and a 44 px dismiss button. States cross-fade in one cell (160 ms in, 150–200 ms out). A command confirmed while some of its radiators were offline reads "Confirmé · 2 hors ligne" (muted, still dot, dismiss; for the house or a programme send) and, on an offline room (`radiators` prop), "Hors ligne : consigne non reçue" ("Consigne non reçue (hors ligne à l’envoi)" once the room is back online) until dismissed or re-sent (a newer command takes the rooms it reaches out of it); the sender also gets an info toast « Absence à 18 °C — confirmé pour 2 radiateurs, 2 hors ligne (consigne non reçue). ». The tag is visual: screen readers hear the progress from the app announcer (below).
+Inline 12 px status after a command: "Envoi…" (muted, with an 8 px dashed spinning dot), "Confirmé" (ok, its check drawing itself in 250 ms), or the error in bad with a ghost "Réessayer" and a 44 px dismiss button. States cross-fade in one cell (160 ms in, 150–200 ms out). A command confirmed while some of its radiators were offline reads "Confirmé · 2 hors ligne" (muted, still dot, dismiss; for the house or a programme send) and, on an offline room (`radiators` prop), "Hors ligne : consigne non reçue" ("Consigne non reçue (hors ligne à l’envoi)" once the room is back online) until dismissed or re-sent (a newer command takes the rooms it reaches out of it); the sender also gets an info toast « Absence à 18 °C — confirmé pour 2 radiateurs, 2 hors ligne (consigne non reçue). ». For one room's control (`radiators` and `local`, the draft's phase from `#lib/send` `commandStage`) it says the room's
+words: « Envoi dans un instant » (still dashed dot) while a value waits for the idle send, « En attente du radiateur »
+/ « des radiateurs » until the answer, « Consigne confirmée » for a setpoint, and « 1 radiateur sur 2 a répondu »
+(muted, dismiss, no Réessayer) when some of the room's radiators were offline, counted from the server's exact list.
+The tag is visual: screen readers hear the progress from the app announcer (below).
 
 #### RadiatorPanel
 One per radiator in the room sheet's « Radiateurs · n » group, separated by hairlines, as a disclosure: the row (an h4 holding a 52 px button, `aria-expanded`) shows a radiator glyph (heat while it draws power, plug-off when offline), the name (14/600; the model and power when it has no name of its own), a 12 px muted line (power when named, « En ligne » or « Hors ligne depuis 14:32 », never red; with « Détails techniques » also the raw « RSSI n » and « dernier signal il y a 3 min » inline), the reading in ink (« — » muted when offline) and a turning chevron. Open (slide 220 ms): the facts list, the **Infos** section (modèle, puissance, niveau de signal as the raw « RSSI n » with its scale marked unverified, connexion, dernier signal, each « — » when unknown), the level or dryer switch, the mode switch and setpoint when the room has several radiators, the toggles (fenêtre ouverte, présence, veilleuse and its slider), and ghost « Renommer » (pencil) and « Faire clignoter » buttons. An offline radiator's commands are `aria-disabled` (its slider hidden) under « Les commandes reprendront quand il sera rallumé. ».

@@ -104,7 +104,7 @@ test.describe('accessibility (axe)', () => {
       await page.goto('/home#away');
       const sheet = page.getByRole('dialog', { name: 'Partir en absence' });
       await sheet.getByRole('button', { name: 'Jusqu’à mon retour' }).click();
-      await expect(sheet.getByText(/jusqu’à votre retour, puis/)).toBeVisible();
+      await expect(sheet.getByText(/jusqu’à votre retour, sans date de fin, puis/)).toBeVisible();
       expect(await violations(page)).toEqual([]);
       await sheet.getByRole('button', { name: 'Partir' }).click();
       await expect(sheet).toBeHidden();

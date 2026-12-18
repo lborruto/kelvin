@@ -45,7 +45,7 @@
   import { SendDraft } from '#lib/sendDraft.svelte.js';
   import { Settle } from '#lib/settle.svelte.js';
   import { announcer } from '#lib/stores/announcer.svelte.js';
-  import { DETENT_MS, pressable, reducedMotion } from '#lib/motion.js';
+  import { DETENT_MS, pressable, reducedMotion, T } from '#lib/motion.js';
   import Icon from './Icon.svelte';
   import PendingEdge from './PendingEdge.svelte';
   import Tick from './Tick.svelte';
@@ -98,6 +98,9 @@
     preview?: boolean;
     /** Read-out of the target on screen (sent or not). */
     shown?: number | null;
+    /** Announce the value once it is sent (one announcement per settled choice); off where the command's own progress
+     * is announced (the room sheet's setpoint: the house store says « envoi… », « confirmé »). */
+    announce?: boolean;
     /** A small line above the figure: what it is (« Confort »). */
     top?: Snippet;
     /** The line under the figure (« En chauffe · 20,8° dans la pièce »). */
@@ -107,7 +110,7 @@
     value, label, min = 7, max = 28, step = 0.5, scaleMin = 10, scaleMax = 26, measured = null, dim = false, steppers = true,
     paused = false, pending = false, heating = false, boost = false, away = false, word = null, readout = null, muted = false, size = 280, fit,
     format = (v) => fmtTempShort(v), valueText = (v) => fmtTemp(v), debounceMs = SEND_IDLE_MS, onchange, draft, preview = false,
-    shown: shownOut = $bindable(null), top, under
+    shown: shownOut = $bindable(null), announce = true, top, under
   }: Props = $props();
 
   const own = untrack(() => draft)
@@ -136,8 +139,9 @@
   const frac = (v: number | null) => (v == null ? 0 : (Math.min(hi, Math.max(lo, v)) - lo) / Math.max(0.5, hi - lo));
   let inert = $derived(dim || paused);
 
-  // The figure rolls (Tick) one step at a time; a value that runs (a drag, a held −/+) is written plainly.
-  const RUN_MS = 140;
+  // The figure rolls (Tick) one step at a time; a value that runs (quick taps, a held −/+ every 150 ms, a drag) is
+  // written plainly: no roll queued behind another (each lasts --t-move), the exact final value once it stops.
+  const RUN_MS = T.move + 20;
   let running = $state(false);
   let changedAt = 0;
   let runTimer: ReturnType<typeof setTimeout> | undefined;
@@ -155,7 +159,7 @@
 
   const say = (v: number) => announcer.say(m.stepper.announce(label, fmtTemp(v)));
   function show(v: number) {
-    d.set(snapStep(v, step, min, max), say);
+    d.set(snapStep(v, step, min, max), announce ? say : undefined);
   }
 
   // --- The arc (pointer) ---------------------------------------------------------------------------------------
@@ -300,7 +304,7 @@
     if (base === null) return false;
     const next = snapStep(base + dir * step, step, min, max);
     if (next === base) return false;
-    d.set(next, say);
+    d.set(next, announce ? say : undefined);
     if (!holding) d.arm();
     return true;
   }
@@ -402,7 +406,8 @@
 </div>
 
 <style>
-  /* The diameter: `size` at most, never wider than the column, and on a short phone `fit` (never under 200 px). */
+  /* The diameter: `size` at most, never wider than the column, and on a short phone `fit` (never under `--fit-min`,
+     200 px by default; the room sheet allows 168 px on a short phone once its blank space is gone). */
   .dial {
     --d: min(var(--size), 100%);
     width: 100%;
@@ -411,7 +416,7 @@
     isolation: isolate;
   }
   .dial.fitted {
-    --d: max(200px, min(var(--size), 100%, var(--fit)));
+    --d: max(var(--fit-min, 200px), min(var(--size), 100%, var(--fit)));
   }
   .face {
     position: relative;

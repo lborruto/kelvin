@@ -2,13 +2,13 @@
   import { untrack, type Snippet } from 'svelte';
   import { fmtTemp } from '#lib/format.js';
   import { m } from '#lib/i18n/index.js';
-  import { pressable } from '#lib/motion.js';
+  import { pressable, T } from '#lib/motion.js';
   import { Settle } from '#lib/settle.svelte.js';
   import { announcer } from '#lib/stores/announcer.svelte.js';
   import Icon from './Icon.svelte';
   import PendingEdge from './PendingEdge.svelte';
   import Tick from './Tick.svelte';
-  import { HOLD_DELAY_MS, HOLD_REPEAT_MS, SEND_IDLE_MS } from '#lib/send.js';
+  import { HOLD_DELAY_MS, HOLD_REPEAT_MS, SEND_IDLE_MS, type DraftPhase } from '#lib/send.js';
   import { SendDraft } from '#lib/sendDraft.svelte.js';
 
   interface Props {
@@ -45,11 +45,14 @@
     /** A draft shared with another control of the same value (the room sheet's slider): both continue from the
      * value on screen and one send goes out, by the draft (`onchange` and `debounceMs` are then the draft's). */
     draft?: SendDraft;
+    /** Read-out of the draft's phase (`#lib/send` DraftPhase): a value waiting for the idle send, or sent and not
+     * answered yet; the caller says it in words (« Envoi dans un instant »). */
+    phase?: DraftPhase;
   }
   let {
     value, min, max, step = 0.5, label, pending = false, disabled = false,
     debounceMs = SEND_IDLE_MS, format = (v) => fmtTemp(v), announce = true, onchange, caption, size = 'md', block = false, below, between,
-    id, shown: shownOut = $bindable(null), draft
+    id, shown: shownOut = $bindable(null), draft, phase = $bindable(null)
   }: Props = $props();
 
   // The unsent value and its one timer: the caller's (shared with the room sheet's slider) or this stepper's own.
@@ -62,9 +65,14 @@
   $effect(() => {
     shownOut = shown;
   });
-  // The figure rolls to its new value (Tick), one step at a time. A value that runs (the room sheet's slider dragged
-  // through ten steps in a breath) is written plainly instead: rolling figures would pile up on one another.
-  const RUN_MS = 140;
+  $effect(() => {
+    phase = d.phase;
+  });
+  // The figure rolls to its new value (Tick), one step at a time. A value that runs (quick taps, a held −/+ stepping
+  // every 150 ms, the room sheet's slider dragged through ten steps in a breath) is written plainly instead: a roll
+  // lasts --t-move, so rolls queued closer than that would pile up; the figure settles on the exact final value
+  // once the run ends (a fresh Tick, nothing to roll).
+  const RUN_MS = T.move + 20;
   let running = $state(false);
   let changedAt = 0;
   let runTimer: ReturnType<typeof setTimeout> | undefined;

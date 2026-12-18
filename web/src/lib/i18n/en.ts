@@ -80,7 +80,11 @@ export const en: Messages = {
     missedWhileOffline: 'Setting not received (offline when sent)',
     partial: (label: string, n: number, k: number) =>
       `${label} — confirmed for ${int(n)} ${plural(n, { one: 'radiator', other: 'radiators' })}, ${int(k)} offline (setting not received).`,
-    cannotRetry: 'Can’t retry from here: try the action again.'
+    cannotRetry: 'Can’t retry from here: try the action again.',
+    unsent: 'Sending in a moment',
+    awaitRadiator: (n: number) => (n > 1 ? 'Waiting for the radiators' : 'Waiting for the radiator'),
+    setpointConfirmed: 'Setpoint confirmed',
+    answered: (k: number, n: number) => `${int(k)} of ${int(n)} ${plural(n, { one: 'radiator', other: 'radiators' })} answered`
   },
   banner: {
     offline: (time: string | null) => (time ? `Offline · data from ${time}` : 'Offline'),
@@ -230,6 +234,8 @@ export const en: Messages = {
     presenceDetected: 'Presence detected',
     heatingNow: 'Heating',
     target: (t: string) => `target ${t}`,
+    comfortFrom: (temp: string, time: string | null, tomorrow = false) =>
+      time ? `Comfort at ${temp} from ${tomorrow ? 'tomorrow ' : ''}${time}` : `Comfort at ${temp} from the next period`,
     title: 'Room',
     windowOpen: 'Window open',
     windowNotice: 'Window open, reported by the radiator: the room is losing its heat.',
@@ -978,16 +984,12 @@ export const en: Messages = {
     tempLabel: 'Away temperature',
     frost: 'frost protection from 7°C',
     during: 'while away',
-    consequence: (n: number, temp: string, t: string) =>
-      n === 1
-        ? `The room will go to ${temp} until ${t}, then back to its settings.`
-        : `The ${int(n)} rooms will go to ${temp} until ${t}, then back to their settings.`,
-    consequenceOpen: (n: number, temp: string) =>
-      n === 1
-        ? `The room will go to ${temp} until you’re back, then back to its settings.`
-        : `The ${int(n)} rooms will go to ${temp} until you’re back, then back to their settings.`,
-    offline: (names: string[], n: number) =>
-      n === 1 ? `${names[0]} is offline: it may not get the setting.` : `${list(names)} are offline: they may not get the setting.`,
+    scope: (n: number) => (n === 0 ? 'No room is answering right now' : `Setting requested for ${int(n)} ${plural(n, { one: 'room', other: 'rooms' })}`),
+    scopeOffline: (names: string[]) => `${list(names)} offline`,
+    scopePartial: (name: string, k: number, n: number) => `${name}: ${int(k)} of ${int(n)} ${plural(n, { one: 'radiator', other: 'radiators' })} offline`,
+    scopeOff: (names: string[], n: number) => (n === 1 ? `${names[0]} stays off` : `${list(names)} stay off`),
+    outcome: (temp: string, t: string) => `At ${temp} until ${t}, then each room goes back to its setting.`,
+    outcomeOpen: (temp: string) => `At ${temp} until you’re back, with no end date, then each room goes back to its setting.`,
     noRoom: 'No radiator takes a temperature: going away would change nothing.',
     allOff: 'Every room is off: going away would change nothing.',
     go: 'Go away',
@@ -1689,7 +1691,6 @@ export const en: Messages = {
     energyLink: 'Energy',
     offNote: 'The room isn’t heating.',
     offNoteShort: 'Not heating',
-    waitShort: (time: string | null) => (time ? `Comfort at ${time}` : 'Comfort from the next period'),
     nextAt: (level: string, time: string) => `${level} → ${time}`,
     arrowAt: (time: string) => `→ ${time}`,
     arrowLevel: (level: string, time: string) => `→ ${level} ${time}`,
@@ -1790,7 +1791,8 @@ export const en: Messages = {
     readSetpoint: 'Setpoint read',
     measured: 'Measured temperature',
     thenLevel: (level: string, temp: string) => `then ${level} ${temp}`,
-    waitComfort: (time: string | null) => (time ? `Applies from the next comfort period (${time})` : 'Applies from the next comfort period'),
+    boostUntil: (time: string) => `Boost until ${time}`,
+    boostPlan: (name: string, duration: string, time: string, tomorrow: boolean) => `${name} · ${duration}, until ${tomorrow ? 'tomorrow ' : ''}${time}`,
     heatNow: 'Heat now…',
     inRoom: 'in the room',
     inRoomTop: 'In the room',

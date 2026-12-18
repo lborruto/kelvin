@@ -12,7 +12,10 @@ const LABELS = codes.labels as Record<string, { params: Record<string, unknown> 
  * a list, an object. A task that adds such a message adds its line here. */
 export const ARGS: Record<string, unknown[]> = {
   'energyUi.linkyCallsValue': [2, 10],
-  'away.offline': [['Chambre 2'], 1],
+  'away.scopeOffline': [['Chambre 2']],
+  'away.scopeOff': [['Bureau'], 1],
+  'away.scopePartial': ['Chambre 1', 1, 2],
+  'pending.answered': [1, 2],
   'pending.partial': ['B', 2, 1],
   'devices.syncAt': ['14:10'],
   'maison.allOffOffline': [['Chambre 2'], 1],

@@ -47,9 +47,29 @@
     backable = false;
     const back = trigger;
     trigger = null;
-    // Closed over the same page: focus goes back to what opened the sheet (the router moved it to <body>).
-    if (sheetOnly(from?.url, to?.url) && back?.isConnected) back.focus({ preventScroll: true });
+    // Closed over the same page: focus goes back to what opened the sheet (the router moved it to <body>). A room
+    // whose availability changed while its sheet was open is drawn again elsewhere (Maison's offline row): its new
+    // link to this sheet stands in for the tile that is gone.
+    if (!sheetOnly(from?.url, to?.url)) return;
+    const id = roomSheetOf(from?.url);
+    const target = back?.isConnected ? back : id ? opener(id) : null;
+    target?.focus({ preventScroll: true });
   });
+
+  /** A link on the page that opens this room's sheet (a tile, a sidebar row), outside any dialog. */
+  function opener(id: string): HTMLElement | null {
+    // A room tile's link first (Maison), else a sidebar row.
+    const links = [...document.querySelectorAll<HTMLAnchorElement>('a.cover[href]'), ...document.querySelectorAll<HTMLAnchorElement>('a[href]')];
+    for (const a of links) {
+      if (a.closest('dialog')) continue;
+      try {
+        if (roomSheetOf(new URL(a.href, location.href)) === id) return a;
+      } catch {
+        // Not a URL: not a link to a sheet.
+      }
+    }
+    return null;
+  }
 
   const close = () => {
     if (!roomId) return;

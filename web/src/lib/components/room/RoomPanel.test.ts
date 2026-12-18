@@ -226,11 +226,14 @@ describe('the room panel, in order', () => {
     const primary = screen.getByRole('group', { name: 'Consigne Confort' });
     expect(primary.querySelector('output')).toHaveTextContent('20,0°');
     expect(primary.querySelector('.top')).toHaveTextContent('Consigne Confort');
-    // The reading is said in words under the figure, never a second big number, never in a colour.
-    expect(primary.querySelector('.under')).toHaveTextContent('19,5 °C dans la pièce');
-    expect(primary.querySelector('.under .fig')!.getAttribute('style') ?? '').not.toMatch(/color/);
+    // The room and its reading together in the head (audit 2026-12-18 §2.1), in words, never a second big number,
+    // never in a colour; the dial is the setting, named above its figure.
+    expect(container.querySelector('.hd .idrow')).toHaveTextContent(/^Salon\s*· 19,5 °C dans la pièce$/);
+    expect(container.querySelector('.hd .rd .fig')!.getAttribute('style') ?? '').not.toMatch(/color/);
+    expect(primary.querySelector('.under')).not.toHaveTextContent('dans la pièce');
     expect(screen.queryByText(/^Éco · /)).toBeNull();
-    expect(container.querySelector('.say.wait')).toHaveTextContent('Pris en compte à la prochaine plage Confort (17:30)');
+    // During Éco the line says the new Confort and when it applies.
+    expect(container.querySelector('.say.wait')).toHaveTextContent('Confort à 20,0 °C dès 17:30');
     const dial = screen.getByRole('slider', { name: 'Consigne Confort' });
     expect(dial).toHaveAttribute('aria-valuenow', '20');
     expect(dial).toHaveAttribute('aria-valuetext', '20,0\u00a0°C, 19,5\u00a0°C dans la pièce');
@@ -462,7 +465,7 @@ describe('the room panel, in order', () => {
     // No −/+ while the window is open (the setpoint is kept, paused): no heat colour either.
     expect(screen.queryByRole('group', { name: /^Consigne/ })).toBeNull();
     expect(container.querySelector('.dial .top')).toHaveTextContent('Éco · en pause');
-    expect(container.querySelector('.dial .under')).toHaveTextContent('19,5 °C dans la pièce');
+    expect(container.querySelector('.hd .rd')).toHaveTextContent('19,5 °C dans la pièce');
     expect(container.querySelector('.dial output')).toHaveClass('muted');
     expect(container.querySelector('.dial.heating')).toBeNull();
   });
@@ -529,8 +532,8 @@ describe('the room panel, in order', () => {
     const { container } = render(RoomPanel, { roomId: 'salon' });
     expect(container.querySelector('.st')).toHaveTextContent('Schedule · Eco until 17:30');
     expect(container.querySelector('.dial .top')).toHaveTextContent('Setpoint Comfort');
-    expect(container.querySelector('.dial .under')).toHaveTextContent('19.5 °C in the room');
-    expect(container.querySelector('.say.wait')).toHaveTextContent('Applies from the next comfort period (17:30)');
+    expect(container.querySelector('.hd .rd')).toHaveTextContent('19.5 °C in the room');
+    expect(container.querySelector('.say.wait')).toHaveTextContent('Comfort at 20.0 °C from 17:30');
     expect(screen.getByRole('button', { name: /Heat now…$/ })).toBeInTheDocument();
     expect(screen.getByText('3.0 °C below comfort')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Edit schedule' })).toBeInTheDocument();
