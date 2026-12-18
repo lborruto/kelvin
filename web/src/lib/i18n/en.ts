@@ -1715,6 +1715,7 @@ export const en: Messages = {
     readSetpoint: 'Setpoint read',
     measured: 'Measured temperature',
     thenLevel: (level: string, temp: string) => `then ${level} ${temp}`,
+    boostUntil: (time: string) => `Boost until ${time}`,
     boostPlan: (name: string, duration: string, time: string, tomorrow: boolean) => `${name} · ${duration}, until ${tomorrow ? 'tomorrow ' : ''}${time}`,
     heatNow: 'Heat now…',
     inRoom: 'in the room',

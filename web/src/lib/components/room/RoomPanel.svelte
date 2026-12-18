@@ -2,9 +2,9 @@
      one mode control, one primary button; everything else folded.
      Phone (`sheet`): the name and the status sentence (« Programme · Éco jusqu’à 06:15 », dashed until confirmed) with ×;
      the notices (offline, read-only, window); the Dial: the target as the big figure (what the dial sets), the room's
-     reading a dot on the arc and said in words under the figure (« En chauffe · 20,8 °C dans la pièce »), the heat
-     glow inside while the room heats, −/+ under the arc's ends; ONE line of consequence (« Pris en compte à la
-     prochaine plage Confort (06:15) » during Éco, « Pas de consigne à l’arrêt »…); the mode switch (Arrêt |
+     reading a dot on the arc and said in words by the name (« Salon · 20,8 °C dans la pièce »), the heat
+     glow inside while the room heats, −/+ under the arc's ends; ONE line of consequence (« Confort à 21,0 °C dès
+     06:15 » during Éco, « Pas de consigne à l’arrêt »…); the mode switch (Arrêt |
      Programme | Manuel); the one primary button « Chauffer maintenant… » (it unfolds its choice: temperature,
      duration, consequence, Lancer; a boost running turns it into its card with the time left and Arrêter); then
      « Programme, températures, radiateurs » folds the day's chart and programme bar, the programme temperatures, the
@@ -338,7 +338,9 @@
       ? p.kind === 'manual'
         ? m.room.setpoint
         : p.kind === 'boost'
-          ? m.boost.title
+          ? override?.kind === 'boost'
+            ? m.roomSheet.boostUntil(fmtTime(boostEndMs(override)))
+            : m.boost.title
           : m.roomSheet.setpoint(m.level.comfort)
       : status?.kind === 'window'
         ? m.roomSheet.pausedLevel(levelNow)

@@ -1779,6 +1779,8 @@ export const fr = {
     measured: 'Température mesurée',
     thenLevel: (level: string, temp: string) => `puis ${level} ${temp}`,
     // −/+ always sets Confort in Programme (owner, 2026-10-29): during an Éco period it applies at the next comfort slot.
+    // The dial's caption while a chauffe temporaire runs: the orange arc comes with its end.
+    boostUntil: (time: string) => `Chauffe jusqu’à ${time}`,
     // The boost form's plan next to « Lancer »: the room, the duration and when it ends (audit 2026-12-18 §2.2).
     boostPlan: (name: string, duration: string, time: string, tomorrow: boolean) => `${name} · ${duration}, jusqu’à ${tomorrow ? 'demain ' : ''}${time}`,
     heatNow: 'Chauffer maintenant…',
