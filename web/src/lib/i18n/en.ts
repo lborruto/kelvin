@@ -1223,6 +1223,8 @@ export const en: Messages = {
     hideDevices: 'Hide devices',
     devicesOf: (name: string) => `Devices of ${name}`,
     sameName: 'Two radiators share a name: rename them to tell them apart.',
+    ordinal: (n: number) => `No.${NB}${int(n)}`,
+    renameField: (name: string) => `New name for ${name}`,
     bridgeName: 'Radio bridge (io-homecontrol)',
     wifiName: 'Box Wi-Fi',
     notReported: '— not reported by the box',

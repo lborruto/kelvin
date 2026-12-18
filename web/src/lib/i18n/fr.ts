@@ -1265,6 +1265,8 @@ export const fr = {
     hideDevices: 'Masquer les appareils',
     devicesOf: (name: string) => `Appareils de ${name}`,
     sameName: `Deux radiateurs portent le même nom${NB}: renommez-les pour les distinguer.`,
+    ordinal: (n: number) => `n°${NB}${int(n)}`,
+    renameField: (name: string) => `Nouveau nom pour ${name}`,
     bridgeName: 'Pont radio (io-homecontrol)',
     wifiName: 'Wi-Fi de la box',
     notReported: '— non signalé par la box',

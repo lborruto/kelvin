@@ -28,6 +28,7 @@
   import { m } from '#lib/i18n/index.js';
   import { desktop } from '#lib/media.svelte.js';
   import { radiatorName } from '#lib/setup.js';
+  import { qualifiedName, qualify } from '#lib/components/devices/qualify.js';
   import { installUndo, runSetup } from '#lib/setupActions.js';
   import { auth } from '#lib/stores/auth.svelte.js';
   import { house } from '#lib/stores/house.svelte.js';
@@ -83,6 +84,10 @@
     return p?.kind === 'setup' ? p : undefined;
   };
   const toggle = (key: string) => (editing = editing === key ? null : key);
+  // How a radiator is named where it is acted on (its rename caption, its move dialog): with its facts and, among
+  // identical twins, its ordinal, as its row and « ⋯ » say it.
+  const nameOf = (r: SetupRadiator) =>
+    qualifiedName(r, qualify((setup?.radiators ?? []).filter((x) => x.room_id === r.room_id), house.radiators)[r.id]);
 
   async function createRoom(label: string): Promise<void> {
     let made: Pending | null = null;
@@ -243,11 +248,11 @@
 {#snippet radiatorActions(r: SetupRadiator)}
   {@const pending = radiatorPending(r.id)}
   {#if editable}
-    <MoveDialog bind:this={movers[r.id]} button={false} radiator={r} rooms={setup?.rooms ?? []} busy={active(pending)} onmove={(id) => moveRadiator(r, id)} />
+    <MoveDialog bind:this={movers[r.id]} button={false} radiator={r} name={nameOf(r)} rooms={setup?.rooms ?? []} busy={active(pending)} onmove={(id) => moveRadiator(r, id)} />
     {#if pending}<div class="tag"><PendingTag {pending} onretry={retry} ondismiss={(id) => house.dismiss(id)} /></div>{/if}
   {/if}
   {#if editable && editing === `radiator:${r.id}`}
-    <LabelForm name={m.devices.radiatorField} initial={radiatorName(r)} kind="device" submitText={m.devices.save}
+    <LabelForm name={m.devices.renameField(nameOf(r))} initial={radiatorName(r)} kind="device" submitText={m.devices.save}
       busy={active(pending)} onsubmit={(v) => renameRadiator(r, v)} oncancel={() => (editing = null)} />
   {/if}
 {/snippet}

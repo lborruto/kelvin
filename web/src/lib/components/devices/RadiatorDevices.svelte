@@ -16,6 +16,7 @@
   import SupportChip from '../SupportChip.svelte';
   import Icon from '../Icon.svelte';
   import DeviceRow from './DeviceRow.svelte';
+  import { qualifiedName, type Qualifier } from './qualify';
 
   interface Props {
     radiator: SetupRadiator;
@@ -28,8 +29,10 @@
     children?: Snippet;
     deviceActions?: Snippet<[SetupDevice]>;
     pending?: Pending;
+    /** Its facts and ordinal among same-named twins (RoomBlock's `qualify`). */
+    qualifier?: Qualifier;
   }
-  let { radiator, live = null, now, items = [], children, deviceActions, pending }: Props = $props();
+  let { radiator, live = null, now, items = [], children, deviceActions, pending, qualifier }: Props = $props();
   const uid = $props.id();
   // A device in the wrong room is news: its list starts open.
   let open = $state(untrack(() => radiator.devices.some((d) => d.misplaced)));
@@ -67,10 +70,10 @@
     <PendingEdge pending={pending?.status === 'sending' || pending?.status === 'pending'} confirmed={pending?.status === 'confirmed'} />
     <span class="glyph" class:off={reachable === false} aria-hidden="true"><Icon name={reachable === false ? 'plug-off' : 'rad'} size={18} /></span>
     <div class="who">
-      <span class="name">{name} <SupportChip support={radiator.support} /></span>
+      <span class="name">{name}{#if qualifier?.ordinal} <span class="ord">{m.devices.ordinal(qualifier.ordinal)}</span>{/if} <SupportChip support={radiator.support} /></span>
       {#if line}<span class="line" class:off={reachable === false}>{line}</span>{/if}
     </div>
-    <Menu label={m.devices.actionsFor(facts.model ? `${name} (${facts.model})` : name)} items={all} />
+    <Menu label={m.devices.actionsFor(qualifiedName(radiator, qualifier ?? { facts: facts.model, ordinal: null }))} items={all} />
   </div>
   {@render children?.()}
   {#if open}
@@ -113,6 +116,12 @@
     font-size: 14px;
     font-weight: 600;
     overflow-wrap: anywhere;
+  }
+  /* « n° 2 » among identical twins: muted, beside the name it completes. */
+  .ord {
+    font-weight: 500;
+    color: var(--mu);
+    font-variant-numeric: tabular-nums;
   }
   .line {
     font-size: 12.5px;
