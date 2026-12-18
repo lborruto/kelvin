@@ -122,3 +122,22 @@ test('Maison has no « Pièces » rows; its tiles open the same sheet; the older
   await expect(page.getByRole('dialog', { name: 'Chambre 1' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Maison', level: 1 })).toBeAttached();
 });
+
+// Audit 2026-12-18 §7: closing returns focus to the room it was opened from, even when that tile was drawn again while
+// the sheet was open (its availability changed, a new snapshot): the new link to the same sheet takes it.
+test('closing returns focus to the room’s tile, also when the tile was drawn again meanwhile', async ({ page }) => {
+  await page.goto('/');
+  await settled(page);
+  const link = () => page.getByRole('main').getByRole('link', { name: /^Salon,/ });
+  await link().focus();
+  await page.keyboard.press('Enter');
+  const sheet = page.getByRole('dialog', { name: 'Salon' });
+  await expect(sheet).toBeVisible();
+  await page.evaluate(() => {
+    const a = [...document.querySelectorAll<HTMLAnchorElement>('main a.cover')].find((x) => x.href.includes('sheet=p-salon'))!;
+    a.replaceWith(a.cloneNode(true));
+  });
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(link()).toBeFocused();
+});
