@@ -3,6 +3,30 @@
 What changes from one release to the next, in plain words. Versions follow
 [Semantic Versioning](https://semver.org/); the image for each one is tagged with its number.
 
+## 0.8.0
+
+- **Maison shows your rooms first.** Rooms and their − and + appear as soon as the house is
+  known; the bill, the tariff and yesterday arrive on their own, each with its own « Réessayer »
+  if it fails, instead of holding the whole page.
+- **One alert line that stays put.** Maison keeps a single line for alerts (« Chambre 2 hors
+  ligne · +1 ») that updates in place and opens the details on a tap; with no alert it says how
+  recent the readings are.
+- **What + will do, said plainly.** Each room shows its temperature « dans la pièce », says when
+  a Confort change applies during Éco, and where the command stands: « Envoi dans un instant »,
+  « En attente du radiateur », « Consigne confirmée ».
+- **Écran maison.** An optional wall display for a tablet, turned on in Réglages › Cet appareil:
+  large rooms in a fixed order, the same layout in both orientations, no account details, and
+  an option to keep the screen on.
+- **Programme says what an edit touches.** A period shows its days first (« Lun. à ven. ·
+  5 jours », « Lundi seul »), delete says how many days it removes, edits stay a draft until
+  « Envoyer », locked days explain why, and scrolling a tablet never moves a period.
+- **Énergie leads with the cost.** The month's cost and the days it covers come first, the two
+  comparisons are two short lines, the last measured day is marked, and switching period no
+  longer shows two sets of figures.
+- **Smaller fixes.** House commands confirm with the rooms they change, radiators with the same
+  name are told apart, the tariff form keeps an unsaved entry, the sign-in page is clearer on a
+  first setup and on a shared screen, and moving a period now keeps it on the radiator's step.
+
 ## 0.7.1
 
 - **Maison: tomorrow's heating cost always arrives.** When the outdoor reading came after the
