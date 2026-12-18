@@ -37,6 +37,7 @@ English is en-GB: 24 h clock, `13 October 2026`, metric units, €. A new term g
 | Heures creuses / HC | Off-peak | Never “HC”, even in compact places |
 | Heures pleines / HP | Peak | |
 | Plage (confort, HC) | Period | “Comfort period”, “Off-peak period” |
+| Brouillon (Programme) | Draft | Edits kept on the page until « Envoyer » → “Send”: « Brouillon · 5 jours modifiés » → “Draft · 5 days changed”; the period sheet’s scope « Lun. à ven. · 5 jours » → “Mon to Fri · 5 days”, « Lundi seul » → “Monday only” |
 | Période (Historique d’une pièce) | Time range | The room History selector (24 h / 7 d / 30 d): never “Period”, which is « plage » there |
 | Période (Énergie) | Period | The time Énergie shows (“Previous period”, “Share of the period”); no « plage » appears on that page |
 | Tarif | Tariff | |

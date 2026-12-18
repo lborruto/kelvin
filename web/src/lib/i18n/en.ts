@@ -331,7 +331,7 @@ export const en: Messages = {
     notRunning: (mode: string) => `The room is in ${mode} mode: this schedule applies in Schedule mode.`,
     ecoRest: 'Outside comfort periods, the room is on eco.',
     howTo: 'How to edit',
-    howToBody: `Choose a day. Tap its bar to add a period (3 at most), drag it to move it, pull its edges to adjust it, or type the times. Keyboard: arrows ±15${NB}min, Delete removes the period. Nothing is sent until you press Send.`,
+    howToBody: `Choose a day. Tap its bar to add a period (3 at most), drag it to move it, pull its edges to adjust it, or type the times. Keyboard: arrows ±15${NB}min, Delete removes the period. On a touch screen, tap a day or a period, then set its times alongside: scrolling changes nothing. Nothing is sent until you press Send.`,
     week: 'Week',
     todayTag: 'today',
     edited: 'edited',
@@ -369,7 +369,10 @@ export const en: Messages = {
     lockedTag: 'locked',
     lockedShort: { midnight: 'ends at midnight', unrecognised: 'not recognised' },
     lockedKeepTitle: 'This day stays as the radiator has it.',
-    lockedKeepBody: 'Kelvin sends it back unchanged with every send. No copy lands on this day.',
+    lockedKeepBody: {
+      midnight: 'A period on this day runs until midnight, a time Kelvin cannot write. Its current times are sent back unchanged with every send, and no copy lands on this day. To edit it here, make that period end before midnight in the Cozytouch app.',
+      unrecognised: 'The radiator describes this day in a way Kelvin cannot read (more than 3 periods, for example). Its current times are sent back unchanged with every send, and no copy lands on this day. To edit it, use the Cozytouch app: with 3 periods at most it becomes editable here again.'
+    },
     lockedNotOffered: (days: string, n: number) => (n > 1 ? `${days} are locked: they are not offered.` : `${days} is locked: it is not offered.`),
     sendStopped: 'Send stopped',
     howToPhone: 'Choose a day, then tap a comfort period to change its times and its days. Nothing is sent until you press Send.',
@@ -384,12 +387,20 @@ export const en: Messages = {
     endLater: 'End later',
     appliesTo: 'Applies to',
     noRoomOn: (day: string) => `${day}: no room for this period (3 at most, no overlap).`,
-    removeOnDays: (n: number) => `Remove this period on ${int(n)} days`,
     removed: (n: number) => (n > 1 ? `Period removed on ${int(n)} days.` : 'Period removed.'),
     restore: 'Restore',
     removeShort: 'Remove',
     offStep: (n: number) => `These times aren’t on the ${int(n)}-minute step: adjust them first.`,
-    done: 'Done'
+    done: 'Done',
+    scope: (days: string, n: number) => `${days} · ${int(n)} ${plural(n, { one: 'day', other: 'days' })}`,
+    scopeOne: (day: string) => `${day} only`,
+    dayRange: (from: string, to: string) => `${from} to ${to}`,
+    onlyDay: (day: string) => `${day} only`,
+    allDays: (n: number) => `All ${int(n)} days`,
+    removeOn: (n: number) => `Remove on ${int(n)} days`,
+    draftDays: (n: number) => `Draft · ${int(n)} ${plural(n, { one: 'day', other: 'days' })} changed`,
+    draftNote: 'Kept as a draft: nothing is sent until you press Send.',
+    draftKept: (n: number) => `Draft · ${int(n)} ${plural(n, { one: 'day', other: 'days' })} changed. Nothing is sent until you press Send.`
   },
   roomChart: {
     slider: (chart: string) => `${chart}: read moment by moment`,

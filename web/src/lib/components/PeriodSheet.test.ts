@@ -50,9 +50,34 @@ describe('PeriodSheet', () => {
     await fireEvent.click(wed);
     expect(p.ontoggle).toHaveBeenCalledWith('wednesday');
     expect(wed).not.toBeChecked();
-    await fireEvent.click(screen.getByRole('button', { name: 'Supprimer cette plage sur 2 jours' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Supprimer sur 2 jours' }));
     expect(p.ondelete).toHaveBeenCalled();
     await fireEvent.click(screen.getByRole('button', { name: 'OK' }));
     expect(p.onclose).toHaveBeenCalled();
+  });
+
+  it('says its scope above the times and narrows it to the day opened in one action, then widens it back', async () => {
+    const five = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'] as const;
+    const p = props({ days: [...five], initial: [...five] });
+    const { rerender, container } = render(PeriodSheet, p);
+    const line = container.querySelector('[data-scope]')!;
+    expect(line).toHaveTextContent(/^Lun\. à ven\. · 5 jours$/);
+    // Above the time fields, in the reading order.
+    const start = screen.getByLabelText('Lundi, plage 1, début');
+    expect(line.compareDocumentPosition(start) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Supprimer sur 5 jours' })).toBeInTheDocument();
+    await fireEvent.click(screen.getByRole('button', { name: 'Lundi seul' }));
+    expect(p.ontoggle.mock.calls.map((c: unknown[]) => c[0])).toEqual(['tuesday', 'wednesday', 'thursday', 'friday']);
+    await rerender({ ...p, days: ['monday'] });
+    expect(line).toHaveTextContent('Lundi seulement');
+    expect(screen.getByRole('button', { name: 'Supprimer la plage 1 du Lundi' })).toHaveTextContent(/^Supprimer$/);
+    p.ontoggle.mockClear();
+    await fireEvent.click(screen.getByRole('button', { name: 'Les 5 jours' }));
+    expect(p.ontoggle.mock.calls.map((c: unknown[]) => c[0])).toEqual(['tuesday', 'wednesday', 'thursday', 'friday']);
+    // Days apart are listed; three or more in a row read as a range.
+    await rerender({ ...p, days: ['monday', 'wednesday', 'friday'] });
+    expect(line).toHaveTextContent(/^Lun\., mer\. et ven\. · 3 jours$/);
+    await rerender({ ...p, days: ['monday', 'tuesday', 'wednesday', 'saturday'] });
+    expect(line).toHaveTextContent(/^Lun\. à mer\. et sam\. · 4 jours$/);
   });
 });

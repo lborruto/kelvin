@@ -115,7 +115,8 @@ describe('DayEditor', () => {
     expect(screen.queryByRole('button', { name: 'Copier vers…' })).toBeNull();
     // What Kelvin does with it.
     expect(screen.getByText('Ce jour reste tel que le radiateur l’a.')).toBeInTheDocument();
-    expect(screen.getByText(/Aucune copie n’arrive sur ce jour\./)).toBeInTheDocument();
+    expect(screen.getByText(/aucune copie n’arrive sur ce jour\. Pour le modifier ici, faites finir cette plage avant minuit/)).toBeInTheDocument();
+    expect(screen.getByText(/Ses horaires actuels sont renvoyés à l’identique à chaque envoi/)).toBeInTheDocument();
   });
 
   it('on a phone: the day is the page title, slots are numbered, the scale is every 6 h, actions are list rows', async () => {
