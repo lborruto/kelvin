@@ -101,6 +101,6 @@ test('the alert summary opens its rows over the page: no control moves, Escape g
   if (isMobile) return;
   // At 320 px the line stays on one row, short words and « +n ».
   await page.setViewportSize({ width: 320, height: 568 });
-  const box = await line.boundingBox();
-  expect(box!.height).toBeLessThan(50);
+  // The shell swaps to the phone layout after the resize: poll until the line has settled there.
+  await expect.poll(async () => (await line.boundingBox())?.height ?? Infinity).toBeLessThan(50);
 });
