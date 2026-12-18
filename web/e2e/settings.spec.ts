@@ -103,16 +103,20 @@ test.describe('an ended session', () => {
   test('says so; on a shared display it is neutral until someone signs in again', async ({ page, context }) => {
     await signIn(page);
     await page.goto('/home');
+    const tariff = page.locator('a[href="/home/tariff"]').first();
+    await expect(tariff).toBeVisible();
     await context.clearCookies();
-    await page.getByRole('link', { name: /^Tarif/ }).first().click();
+    await tariff.click();
     await expect(page).toHaveURL(/\/login\?.*expired=1/);
     await expect(page.getByText('Votre session a pris fin. Reconnectez-vous pour continuer.')).toBeVisible();
 
     await signIn(page);
     await page.evaluate(() => localStorage.setItem('kelvin-device', JSON.stringify({ wallMode: true })));
     await page.goto('/home');
+    const tariff2 = page.locator('a[href="/home/tariff"]').first();
+    await expect(tariff2).toBeVisible();
     await context.clearCookies();
-    await page.getByRole('link', { name: /^Tarif/ }).first().click();
+    await tariff2.click();
     await expect(page.getByRole('heading', { name: 'Écran déconnecté' })).toBeVisible();
     const text = await page.locator('main').innerText();
     expect(text).not.toMatch(/@|Serveur|Simulateur/);
