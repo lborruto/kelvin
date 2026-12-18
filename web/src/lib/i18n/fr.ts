@@ -130,7 +130,19 @@ export const fr = {
     allOff: 'Tout éteindre',
     allProgram: 'Tout remettre en programme',
     confirmTitle: `Tout éteindre${NB}?`,
-    confirmBody: `Toutes les pièces passent à l’arrêt. Pour les rallumer${NB}: Maison › Tout remettre en programme.`
+    confirmBody: `Toutes les pièces passent à l’arrêt. Pour les rallumer${NB}: Maison › Actions maison › Tout remettre en programme.`,
+    // The two house commands confirm with the rooms they change (TABLET §3: a shared screen previews the scope).
+    confirmOffRooms: (rooms: string[]) =>
+      `${list(rooms)} ${rooms.length > 1 ? 'passent' : 'passe'} à l’arrêt. Pour les rallumer${NB}: Maison › Actions maison › Tout remettre en programme.`,
+    confirmOffNone: 'Toutes les pièces sont déjà à l’arrêt.',
+    confirmProgramTitle: `Tout remettre en programme${NB}?`,
+    confirmProgramRooms: (rooms: string[]) => `${list(rooms)} ${rooms.length > 1 ? 'reprennent leur' : 'reprend son'} programme.`,
+    confirmProgramNone: 'Toutes les pièces suivent déjà leur programme.',
+    confirmOffline: (names: string[]) =>
+      names.length === 1
+        ? `${names[0]} est hors ligne${NB}: elle ne le recevra peut-être pas.`
+        : `${list(names)} sont hors ligne${NB}: elles ne le recevront peut-être pas.`,
+    confirmProgram: 'Remettre en programme'
   },
   page: {
     title: (name: string) => `${name} · Kelvin`,
@@ -1730,19 +1742,52 @@ export const fr = {
     awayEvery: 'toutes les pièces',
     awayEveryBut: (names: string[]) => `toutes les pièces · ${list(names)} hors ligne`,
     awayRestoring: 'Rétablissement en cours…',
-    awayEnd: 'Terminer',
+    awayEnd: 'Terminer l’absence',
+    awayExtend: 'Prolonger…',
     boostLine: (rooms: string, temp: string, t: string) => `${rooms} · ${temp} jusqu’à ${t}`,
     boostThen: 'puis retour au réglage d’avant',
     boostStop: 'Arrêter',
     boostStopLabel: (rooms: string) => `Arrêter la chauffe temporaire${NB}: ${rooms}`,
     wholeHome: 'Toute la maison',
-    awayEndLabel: 'Terminer l’absence',
     alerts: (n: number) => `Alertes · ${int(n)}`,
     dismissAll: 'Masquer tout',
-    alertsUpdate: 'Mettre à jour',
-    alertsUpdateLabel: 'Mettre à jour les alertes',
-    alertsNew: (n: number) => `${int(n)} ${plural(n, { one: 'nouvelle alerte', other: 'nouvelles alertes' })}`,
-    alertsShow: 'Afficher',
+    // The alert summary (FRONTEND §1.2): one line that is always there, the most important alert in short words and
+    // « +n » for the others, the rows on demand; with no alert, how fresh the house is.
+    alertsCount: (n: number) => `${int(n)} ${plural(n, { one: 'alerte', other: 'alertes' })}`,
+    alertsMore: (n: number) => `+${int(n)}`,
+    // Read before and after the visible words of the summary line, so its name starts the way it reads.
+    alertsLead: (n: number) => `${int(n)} ${plural(n, { one: 'alerte', other: 'alertes' })}${NB}: `,
+    alertsOthers: (n: number) => `, et ${int(n)} ${plural(n, { one: 'autre', other: 'autres' })}`,
+    alertsDetails: 'Détail des alertes',
+    alertsNewSay: (n: number, top: string) =>
+      n > 1 ? `${int(n)} nouvelles alertes${NB}: ${top}, et ${int(n - 1)} ${plural(n - 1, { one: 'autre', other: 'autres' })}` : `Nouvelle alerte${NB}: ${top}`,
+    alertsError: 'Alertes indisponibles',
+    statusOk: (t: string | null) => (t ? `Aucune alerte · relevé à ${t}` : 'Aucune alerte'),
+    statusRefreshing: (t: string | null) => (t ? `Actualisation… · relevé de ${t}` : 'Actualisation…'),
+    statusOffline: (t: string | null) => (t ? `Hors connexion · relevé de ${t}` : 'Hors connexion'),
+    statusCozytouch: (t: string | null) => (t ? `Cozytouch injoignable · relevé de ${t}` : 'Cozytouch injoignable'),
+    alertShort: {
+      unreachable: (where: string) => `${where} hors ligne`,
+      ecowatt: (level: number, when: string) => `EcoWatt ${level >= 3 ? 'rouge' : 'orange'} ${when}`,
+      today: 'aujourd’hui',
+      tomorrow: 'demain',
+      on: (day: string) => `le ${day}`,
+      tempoRed: 'Tempo rouge demain',
+      priceChange: (day: string) => `Nouveaux prix le ${day}`,
+      consentExpiring: 'Accès Linky à renouveler',
+      consentExpired: 'Accès Linky expiré',
+      commandFailed: 'Une commande a échoué',
+      linkyStalled: 'Relevés Linky en retard',
+      hcChanged: 'Heures creuses modifiées',
+      awayOpenLong: (days: number) => `Absence depuis ${int(days)} jours`
+    },
+    // A part of the energy column that did not answer: only that part says so, the rooms stay usable (FRONTEND §1.1).
+    energyMissing: {
+      month: 'Facture du mois indisponible',
+      tariff: 'Tarif indisponible'
+    },
+    energyMissingHint: 'Les pièces restent pilotables.',
+    houseMenu: 'Actions maison',
     billTitle: (month: string, day: number) => `${month}, jusqu’au ${day === 1 ? '1er' : int(day)}`,
     billSub: 'abonnement inclus',
     billEnd: (eur: string) => `≈${NB}${eur} fin du mois`,
@@ -1766,8 +1811,7 @@ export const fr = {
     todayProgram: 'Programme d’aujourd’hui',
     progLastKnown: 'dernier connu',
     dayBar: (name: string, slots: string) => `${name}${NB}: confort ${slots}`,
-    dayBarEmpty: (name: string) => `${name}${NB}: pas de plage confort aujourd’hui`,
-    more: 'Plus d’actions pour la maison'
+    dayBarEmpty: (name: string) => `${name}${NB}: pas de plage confort aujourd’hui`
   },
   // The room sheet (Tableau spec §4 « Room sheet »), over the tableau.
   roomSheet: {

@@ -358,9 +358,11 @@ depends on.
   control shows the shared dashed→solid edge; controls that can hold focus are paused with
   `aria-disabled` and a guarded handler, never native `disabled`; every route shows skeletons
   before data, never placeholder values; no horizontal scroll from 320 px and CLS < 0.05
-  (e2e checks both). What the server pushes after a screen's first frame never moves it: Maison draws a new or
-  resolved alert on the owner's tap (toast « Afficher », « Mettre à jour »), and its summary chips are one line
-  where a chip that may answer late goes last (DESIGN « Maison »). Buttons use the global `.btn-*` classes. Svelte 5 transitions on an element
+  (e2e checks both). What the server pushes after a screen's first frame never moves it: Maison's alert summary is
+  one line that always exists, whose words follow the server in place (rows on demand in a card over the page), its
+  energy parts hold their place with skeletons, and its summary chips are one line where a chip that may answer late
+  holds a skeleton or goes last (DESIGN « Maison »). Maison draws its rooms as soon as the house is in: nothing else
+  (alerts, tariff, bill) is waited for, and only a missing house shows the whole-page error. Buttons use the global `.btn-*` classes. Svelte 5 transitions on an element
   that a parent mounts inside its own `{#if}` (ChartInspector) need `|global`, or they never play.
   `--tempo-*` tokens are used only by `TempoDot` (DESIGN « Tempo day chip »); `--hc` / `--hp` (Tariff
   blues, HC always hatched) only through `SERIES` / `Swatch` / `seriesBackground` on Énergie, the tariff and the
@@ -384,7 +386,9 @@ depends on.
   whose click opens the room sheet over the current page (never a trip to Maison); they are not drawn on Maison
   (its tiles are the rooms). While a sheet is open its row is current (`aria-current="true"`) and the page's own
   nav item stays current underneath; the phone tab bar has no rooms list (tiles on Maison open the sheet). The house actions (Partir…, Tout éteindre, Tout remettre en
-  programme) live on Maison (and « Partir… » in the sidebar), never on Réglages. **Kit:** screens are built from
+  programme) live on Maison (and « Partir… » in the sidebar on the other routes), never on Réglages; Maison has one
+  absence entry (« Partir… », then the « En ce moment » card while one runs), and both house commands confirm with
+  the rooms they change. **Kit:** screens are built from
   the kit in DESIGN « Kit components » (Stepper, RoomTile, IconTile, SummaryChip, Widget, Sheet, GroupedList /
   ListRow (every grouped list; rows richer than a ListRow stay the caller's `.li`), Notice, Segmented `track` | `chips`, DayBar, MiniBars / MiniSpark, TariffBand, Skeleton); a screen that
   needs more extends a kit component additively (optional props, defaults keep the old behaviour) and never forks

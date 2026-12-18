@@ -154,7 +154,9 @@ English is en-GB: 24 h clock, `13 October 2026`, metric units, €. A new term g
 | Préremplir | Prefill |
 | EcoWatt vert / orange / rouge | EcoWatt green / orange / red |
 | Alertes | Alerts |
-| Nouvelle alerte · Afficher · Mettre à jour (les alertes) | New alert · Show · Update (the alerts) |
+| Nouvelle alerte · Détail des alertes · Alertes indisponibles | New alert · Alert details · Alerts unavailable | Maison's alert summary line (« Chambre 2 hors ligne · +1 » → “Chambre 2 offline · +1”) |
+| Actions maison · Prolonger… · Terminer l’absence | Home actions · Extend… · End away mode | Maison's house menu and absence card |
+| Aucune alerte · relevé à 18:53 · Actualisation… | No alerts · reading at 18:53 · Refreshing… | The summary line with no alert |
 | Budget mensuel | Monthly budget |
 | Rythme | Pace |
 | Degré-jour (DJU) | Degree day (HDD) |

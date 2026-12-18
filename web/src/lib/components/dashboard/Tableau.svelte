@@ -2,10 +2,11 @@
      actions, the summary chips (Climat, the month, Réseau, Absence, then Dehors with a weather place and Vacances while a holiday programme runs), the alerts / « Tout est éteint » / absence
      widgets, then one column per room that answers (rows of two), the offline rooms' column, the « Énergie et
      réseau » column (month, Maintenant, Demain, Hier) and « Programme d’aujourd’hui » under the rooms. Phone: one
-     column with two-column room tiles. Skeletons at the final shapes until the house, the alerts and the energy
-     answers are in, then everything in one frame (CLS). After that frame the alerts the server raises or resolves
-     are announced (a toast, « Mettre à jour » in the widget) and drawn when the owner asks, so a row never pushes
-     the page (DESIGN « Maison »). The room sheet opens over it (`?sheet=<id>`, the root layout). -->
+     column with two-column room tiles. Skeletons at the final shapes until the house is in; then the rooms, while
+     each energy part keeps its own skeleton until it answers (or says it failed, with « Réessayer », in its place):
+     a slow bill never hides a room (FRONTEND §1.1). The alert summary is one line that always exists, so an alert
+     raised or resolved later changes its words, never the rooms' places (DESIGN « Maison »). The room sheet opens
+     over it (`?sheet=<id>`, the root layout). The room grid and the summary slot are snippets a wall view can reuse. -->
 <script lang="ts" module>
   // The arrival (tiles rising, bars filling) plays once per app session, on Maison's first data frame; coming back
   // from another tab finds the screen already there (DESIGN « Motion »: data marks arrive once).
@@ -16,9 +17,8 @@
   import { untrack } from 'svelte';
   import { fade } from 'svelte/transition';
   import type { Room } from '#lib/api/types.js';
-  import { alertText } from '#lib/alerts-text.js';
   import { roomControls } from '#lib/capabilities.js';
-  import { fmtEurHero, fmtKwhHero, fmtTime, fmtWeekdayDate, fmtWeekdayTime, monthTitle } from '#lib/format.js';
+  import { fmtEurHero, fmtKwhHero, fmtTime, fmtWeekdayDate, monthTitle } from '#lib/format.js';
   import { m } from '#lib/i18n/index.js';
   import {
     climate,
@@ -26,9 +26,6 @@
     gridNext,
     gridNextText,
     monthSpan,
-    newAlerts,
-    sameAlerts,
-    type AlertsFrame,
     type RoomFacts
   } from '#lib/dashboard.js';
   import { desktop } from '#lib/media.svelte.js';
@@ -38,7 +35,6 @@
   import { isOffline, roomReading, roomStatus } from '#lib/status.js';
   import { alerts } from '#lib/stores/alerts.svelte.js';
   import { auth } from '#lib/stores/auth.svelte.js';
-  import { awaySheet } from '#lib/stores/away.svelte.js';
   import { grid } from '#lib/stores/grid.svelte.js';
   import { history } from '#lib/stores/history.svelte.js';
   import { house } from '#lib/stores/house.svelte.js';
@@ -48,7 +44,6 @@
   import { holidays } from '#lib/stores/holidays.svelte.js';
   import { dashboardEnergy as energy } from '#lib/stores/dashboardEnergy.svelte.js';
   import { addParisDays, parisMidnight } from '#lib/time.js';
-  import { toasts } from '#lib/stores/toasts.svelte.js';
   import { today } from '#lib/today.svelte.js';
   import HouseActions from '../HouseActions.svelte';
   import Icon from '../Icon.svelte';
@@ -56,7 +51,7 @@
   import Notice from '../Notice.svelte';
   import Skeleton from '../Skeleton.svelte';
   import SummaryChip from '../SummaryChip.svelte';
-  import AlertsWidget from './AlertsWidget.svelte';
+  import AlertSummary from './AlertSummary.svelte';
   import AllOffBanner from './AllOffBanner.svelte';
   import NowWidget from './NowWidget.svelte';
   import BillWidget from './BillWidget.svelte';
@@ -78,6 +73,8 @@
   $effect(() => {
     if (house.loaded) energy.load(today.iso, untrack(() => weather.on));
   });
+  // A display left open for days: the supplementary figures refresh on their own once stale (TABLET §4), in place.
+  $effect(() => energy.watch(() => today.iso, () => weather.on));
   // Plan 15: tomorrow's heating cost with a weather place; asked again on a new forecast (throttled in the store).
   // Another place (or none): tomorrow's line was the previous place's.
   let shownPlace = untrack(() => weather.place);
@@ -129,13 +126,20 @@
     for (const r of groups.on) history.load(key(r.id), r.radiator_ids, start, Math.min(end, now), 900);
   });
 
-  // The alerts are drawn once known (an alert's height depends on its words): only waited for when there are some.
-  let alertsReady = $derived(alerts.summary.active === 0 || alerts.answered);
-  let ready = $derived(house.loaded && alertsReady && energy.answered);
+  // The rooms draw as soon as the house is known (FRONTEND §1.1): the alert summary is one line whatever it says, and
+  // each energy part holds its own place until it answers.
+  let ready = $derived(house.loaded);
   // Seen before in this session: no arrival on this visit.
   const seen = arrived;
+  // The arrival plays once, on the first frame; what mounts later (a room back online, a notice, a late energy part)
+  // never rises again (DESIGN « Motion »: no entrance replayed on a live update).
+  let settled = $state(arrived);
   $effect(() => {
-    if (ready) arrived = true;
+    if (!ready) return;
+    arrived = true;
+    if (settled) return;
+    const t = setTimeout(() => (settled = true), dur(T.focal));
+    return () => clearTimeout(t);
   });
   // The house did not load (the stream failed before its first snapshot) or nothing came for 10 s: the skeleton gives
   // way to a notice at the skeleton's height (nothing jumps); it leaves as soon as the data is in.
@@ -192,50 +196,44 @@
     month ? (month.tariff && month.period.eur != null ? fmtEurHero(month.period.eur) : fmtKwhHero(month.period.kwh)) : ''
   );
 
-  // The alerts on screen (CLS): those of the first frame, then only what the owner asks for (« Mettre à jour »,
-  // the toast's « Afficher », a dismissal, Réessayer) or what changed while the tab was hidden. A row the server
-  // adds or resolves later would push the rooms down or pull them up under the owner's finger (CI 2026-10-17:
-  // an EcoWatt alert raised 1 s after the first frame moved the page 80 px at 320 px, CLS 0.052).
-  const liveAlerts = (): AlertsFrame => ({
-    list: (alerts.list ?? []).filter((a) => alertText(a) !== null),
-    error: alerts.error && alerts.list === null
-  });
-  let drawnAlerts = $state<AlertsFrame | null>(null);
-  let shownAlerts = $derived(drawnAlerts ?? liveAlerts());
-  let alertsChanged = $derived(drawnAlerts !== null && !sameAlerts(drawnAlerts, liveAlerts()));
-  const syncAlerts = () => (drawnAlerts = liveAlerts());
-  $effect(() => {
-    if (ready && drawnAlerts === null) untrack(syncAlerts);
-  });
-  // A new alert is announced once, with « Afficher »; the widget's « Mettre à jour » stays until it is drawn.
-  const announced = new Set<number>();
-  $effect(() => {
-    if (drawnAlerts === null) return;
-    const fresh = newAlerts(drawnAlerts, liveAlerts()).filter((a) => !announced.has(a.id));
-    if (!fresh.length) return;
-    for (const a of fresh) announced.add(a.id);
-    untrack(() => toasts.push(() => m.maison.alertsNew(fresh.length), 'info', undefined, { label: () => m.maison.alertsShow, run: syncAlerts }));
-  });
-  $effect(() => {
-    const hidden = () => {
-      if (document.visibilityState === 'hidden' && drawnAlerts !== null) syncAlerts();
-    };
-    document.addEventListener('visibilitychange', hidden);
-    return () => document.removeEventListener('visibilitychange', hidden);
-  });
+  let alertList = $derived(alerts.list);
+  let alertsError = $derived(alerts.error && alerts.list === null);
 
-  let away = $derived(house.away);
+  // The summary chips scroll inside the page when they overflow: the edge that hides more fades, with a chevron, so
+  // a cut chip reads as « more this way » (FRONTEND §1.3).
+  function edges(node: HTMLElement) {
+    const update = () => {
+      const end = node.scrollLeft + node.clientWidth < node.scrollWidth - 2;
+      node.toggleAttribute('data-more-end', end);
+      node.toggleAttribute('data-more-start', node.scrollLeft > 2);
+    };
+    const ro = new ResizeObserver(update);
+    ro.observe(node);
+    const mo = new MutationObserver(update);
+    mo.observe(node, { childList: true, subtree: true, characterData: true });
+    node.addEventListener('scroll', update, { passive: true });
+    update();
+    return {
+      destroy() {
+        ro.disconnect();
+        mo.disconnect();
+        node.removeEventListener('scroll', update);
+      }
+    };
+  }
   let holidayValue = $derived(holidayChip(holidays.view));
-  let awayUntil = $derived(away?.ends_at != null ? m.maison.awayUntil(fmtWeekdayTime(away.ends_at * 1000)) : m.maison.awayUntilReturn);
 </script>
 
 {#snippet chips(compact: boolean)}
-  <div class="chip-row chips" role="group" aria-label={m.maison.chips}>
+  <!-- No Absence chip: Maison has one absence entry (« Partir… » in the header, then the « En ce moment » card with
+       « Terminer l’absence » while one runs; FRONTEND §1.3). The month's chip holds its place as a skeleton pill until
+       its report answers. -->
+  <div class="chipwrap">
+  <div class="chip-row chips" role="group" aria-label={m.maison.chips} use:edges>
     <SummaryChip icon="flame" label={m.maison.climate} value={climateText(c, compact)} />
-    {#if month}<SummaryChip icon="euro" label={monthTitle(span.from)} value={monthValue} href={ROUTES.energy} />{/if}
+    {#if energy.month === undefined}<SummaryChip icon="euro" label="" skeleton width={130} />
+    {:else if month}<SummaryChip icon="euro" label={monthTitle(span.from)} value={monthValue} href={ROUTES.energy} />{/if}
     <SummaryChip icon="alert" label={m.maison.grid} value={gridNextText(gridNext(grid.view, today.iso))} href={ROUTES.energy} />
-    <SummaryChip icon="away" label={m.maison.away} value={away ? awayUntil : m.nav.away} tone={away ? 'cool' : null}
-      onclick={(e) => awaySheet.show(e.currentTarget as HTMLElement)} />
     <!-- Plan 14: only with a place; its words are built here so a language switch rewords the Fiche. Last: its first
          reading (« — » → « 4,2 °C ») and a place saved elsewhere arrive over the SSE after the first frame, and a
          late chip moves no other chip from the end of the row (CLS, DESIGN « Maison »). -->
@@ -245,36 +243,61 @@
          minute later), and from the end of the row it moves no other chip. Never heat: it is a programme, not heating. -->
     {#if holidayValue}<SummaryChip icon="school" label={m.holidays.chip} value={holidayValue} href={ROUTES.schedule} />{/if}
   </div>
+  <span class="cue" aria-hidden="true"><Icon name="chevron" size={14} /></span>
+  </div>
 {/snippet}
 
 <!-- Each notice sits in its own slot, whose row opens and closes around it (`collapse`): a dismissal, « Afficher »,
      Tout éteindre or a chauffe temporaire move the rooms smoothly. The slots carry the stack's spacing (14 px between,
      18 px under the last) as their own margins, so a closing slot gives it back. -->
+<!-- The alert summary comes first and always (one line: what it says changes, never its height). -->
 {#snippet notices(phone: boolean)}
-  {#if shownAlerts.list.length || shownAlerts.error}<div class="nslot" in:collapse={{ gap: 14, end: 18 }} out:collapse={{ gap: 14, end: 18 }}><div>
-    <AlertsWidget compact={phone} list={shownAlerts.list} error={shownAlerts.error} changed={alertsChanged} onsync={syncAlerts} /></div></div>{/if}
+  <AlertSummary list={alertList} count={alerts.summary.active} error={alertsError} {now} />
   {#if c.allOff}<div class="nslot" in:collapse={{ gap: 14, end: 18 }} out:collapse={{ gap: 14, end: 18 }}><div><AllOffBanner offline={offNames} {phone} /></div></div>{/if}
   {#if house.overrides.length}<div class="nslot" in:collapse={{ gap: 14, end: 18 }} out:collapse={{ gap: 14, end: 18 }}><div><NowWidget overrides={house.overrides} offline={offNames} {now} /></div></div>{/if}
 {/snippet}
 
+<!-- One energy part that did not answer: what failed, that the rooms still work, « Réessayer » for that part alone. -->
+{#snippet missing(part: 'month' | 'tariff', title: string, cls = '')}
+  <div class="miss {cls}" in:fade={{ duration: dur(T.state) }}>
+    <Notice {title} icon="wifi-off" role={null}>
+      <p>{m.maison.energyMissingHint}</p>
+      <button type="button" class="btn btn-sm retry" onclick={() => energy.retry(part)}>{m.common.retry}</button>
+    </Notice>
+  </div>
+{/snippet}
+
+<!-- Each part in its own place: a skeleton at its final shape until it answers, then the widget fading in over it
+     (a late part never moves a room: the energy column is beside or under the rooms). Without Linky the bill and Hier
+     are not drawn. -->
 {#snippet energyWidgets(phone: boolean)}
   {#if phone}
-    <MaintenantCard tariff={energy.tariff ?? null} grid={grid.view} {now} />
+    {#if energy.tariff === undefined}<Skeleton h="var(--sk-now)" shape="widget" class="sk-now" />
+    {:else if energy.failed.tariff}{@render missing('tariff', m.maison.energyMissing.tariff)}
+    {:else}<div class="late" in:fade={{ duration: dur(T.state) }}><MaintenantCard tariff={energy.tariff ?? null} grid={grid.view} {now} /></div>{/if}
     <div class="pair">
-      {#if month}<BillWidget report={month} todayIso={today.iso} {now} compact />{/if}
+      <!-- As tall as « Demain » beside it, so the bill arriving never changes the row. -->
+      {#if energy.month === undefined}<Skeleton h="100%" shape="widget" />
+      {:else if energy.failed.month}{@render missing('month', m.maison.energyMissing.month, 'span2')}
+      {:else if month}<div class="late" in:fade={{ duration: dur(T.state) }}><BillWidget report={month} todayIso={today.iso} {now} compact /></div>{/if}
       <TomorrowWidget grid={grid.view} todayIso={today.iso} compact forecast={energy.forecast} weatherOn={weather.on} />
     </div>
   {:else}
     <div class="egrid">
-      {#if month}<BillWidget report={month} todayIso={today.iso} {now} span={2} />{/if}
-      <MaintenantCard tariff={energy.tariff ?? null} grid={grid.view} {now} span={2} />
+      {#if energy.month === undefined}<div class="span2"><Skeleton h={143} shape="widget" /></div>
+      {:else if energy.failed.month}{@render missing('month', m.maison.energyMissing.month, 'span2')}
+      {:else if month}<div class="late span2" in:fade={{ duration: dur(T.state) }}><BillWidget report={month} todayIso={today.iso} {now} span={2} /></div>{/if}
+      {#if energy.tariff === undefined}<div class="span2"><Skeleton h={161} shape="widget" /></div>
+      {:else if energy.failed.tariff}{@render missing('tariff', m.maison.energyMissing.tariff, 'span2')}
+      {:else}<div class="late span2" in:fade={{ duration: dur(T.state) }}><MaintenantCard tariff={energy.tariff ?? null} grid={grid.view} {now} span={2} /></div>{/if}
       <TomorrowWidget grid={grid.view} todayIso={today.iso} forecast={energy.forecast} weatherOn={weather.on} />
-      {#if month}<YesterdayWidget report={energy.yesterday} curve={energy.curve} {now} />{/if}
+      {#if energy.month === undefined}<Skeleton h="100%" shape="widget" />
+      {:else if month}<YesterdayWidget report={energy.yesterday} curve={energy.curve} {now} />{/if}
     </div>
   {/if}
 {/snippet}
 
-<div class="maison" class:seen>
+<div class="maison" class:seen class:settled>
   <!-- Phone: the title and the house actions share one row (« Partir… » named in words, ⋯ for the two house
        commands), the date under them; nothing above the title. Desktop: the title and date left, the actions right. -->
   <header class="head">
@@ -289,8 +312,8 @@
   <div class="stage">
   {#if !ready && !failed}
     <div class="sk" aria-hidden="true" bind:clientHeight={skHeight} out:fade={{ duration: dur(T.exit) }}>
-      <!-- The real chips' widths at 390 px (Climat, the month, Réseau, Absence, Dehors), so they do not slide sideways. -->
-      <div class="sk-chips">{#each [124, 130, 196, 120, ...(weather.on ? [110] : []), ...(holidayValue ? [250] : [])] as w, i (i)}<Skeleton h={46} w={w} shape="pill" />{/each}</div>
+      <!-- The real chips' widths at 390 px (Climat, the month, Réseau, Dehors), so they do not slide sideways. -->
+      <div class="sk-chips">{#each [124, 130, 196, ...(weather.on ? [110] : []), ...(holidayValue ? [250] : [])] as w, i (i)}<Skeleton h={46} w={w} shape="pill" />{/each}</div>
       {#if desktop.matches}
         <div class="board">
           <div class="left">
@@ -509,6 +532,20 @@
   .tiles :global(.span2) {
     grid-column: span 2;
   }
+  /* « Maintenant »'s height at each phone width (French, default text size), so its arrival moves nothing below. */
+  .maison {
+    --sk-now: 202px;
+  }
+  @media (min-width: 340px) {
+    .maison {
+      --sk-now: 179px;
+    }
+  }
+  @media (min-width: 430px) {
+    .maison {
+      --sk-now: 160px;
+    }
+  }
   .phone-energy {
     display: grid;
     gap: var(--gap-w);
@@ -598,6 +635,68 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
   }
+  .egrid > .span2 {
+    grid-column: span 2;
+  }
+  /* A part that answered after the rooms: its widget fills the place its skeleton held. */
+  .late {
+    display: grid;
+    min-width: 0;
+  }
+  .late > :global(*) {
+    grid-column: auto;
+  }
+  .miss :global(.notice) {
+    flex-wrap: wrap;
+    height: 100%;
+    box-sizing: border-box;
+  }
+  .miss p {
+    margin: 0;
+  }
+  /* The chips' row hides more past an edge: that edge fades and a chevron says « more this way » (the row still
+     scrolls; nothing else moves). */
+  .chips:global([data-more-end]) {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent);
+  }
+  .chips:global([data-more-start][data-more-end]) {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 44px), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 44px), transparent);
+  }
+  .chips:global([data-more-start]:not([data-more-end])) {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 28px);
+    mask-image: linear-gradient(to right, transparent, #000 28px);
+  }
+  .chipwrap {
+    position: relative;
+    min-width: 0;
+  }
+  .cue {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    margin-top: -12px;
+    border-radius: 50%;
+    background: var(--s2);
+    color: var(--mu);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--t-state) ease;
+  }
+  .chipwrap:has(:global(.chips[data-more-end])) .cue {
+    opacity: 1;
+  }
+  /* The phone row runs edge to edge: the chevron sits at the screen's edge, inside the fade. */
+  @media (max-width: 1023px) {
+    .cue {
+      right: calc(6px - var(--gutter));
+    }
+  }
   @media (min-width: 1024px) {
     .head {
       grid-template-areas: 'title actions' 'date actions';
@@ -648,6 +747,20 @@
     animation-delay: 84ms;
   }
   .energy,
+  /* « Maintenant »'s height at each phone width (French, default text size), so its arrival moves nothing below. */
+  .maison {
+    --sk-now: 202px;
+  }
+  @media (min-width: 340px) {
+    .maison {
+      --sk-now: 179px;
+    }
+  }
+  @media (min-width: 430px) {
+    .maison {
+      --sk-now: 160px;
+    }
+  }
   .phone-energy {
     animation-delay: 112ms;
   }
@@ -688,6 +801,18 @@
   .seen :global(.spark .t.drawn),
   .seen :global(.spark ~ .dot),
   .seen :global(.mini .bars) {
+    animation: none;
+  }
+  /* After the arrival: what mounts later (a room back online, a notice, the energy parts) never rises again. */
+  .settled .chips,
+  .settled .stack,
+  .settled .tiles > :global(.keep > *),
+  .settled .rooms > :global(section),
+  .settled .offcol,
+  .settled .energy,
+  .settled .phone-energy,
+  .settled .wide,
+  .settled .body > :global(section.tp) {
     animation: none;
   }
   /* « Maintenant »: the next price stays with its period (balanced lines). */

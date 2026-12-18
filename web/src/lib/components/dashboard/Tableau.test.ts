@@ -5,7 +5,7 @@ import { applyLocale } from '#lib/i18n/index.js';
 import { alerts } from '#lib/stores/alerts.svelte.js';
 import { grid } from '#lib/stores/grid.svelte.js';
 import { house } from '#lib/stores/house.svelte.js';
-import { toasts } from '#lib/stores/toasts.svelte.js';
+import { announcer } from '#lib/stores/announcer.svelte.js';
 import { dashboardEnergy } from '#lib/stores/dashboardEnergy.svelte.js';
 import { holidays } from '#lib/stores/holidays.svelte.js';
 import { weather } from '#lib/stores/weather.svelte.js';
@@ -107,6 +107,13 @@ async function settle() {
   flushSync();
 }
 
+/** What the eye reads: the text without its screen-reader-only words, spaces collapsed. */
+function seen(el: Element | null): string {
+  const c = el!.cloneNode(true) as Element;
+  c.querySelectorAll('.visually-hidden').forEach((n) => n.remove());
+  return (c.textContent ?? '').replace(/\s+/g, ' ').trim();
+}
+
 describe('Maison before the house is known', () => {
   it('the title and skeletons only: never a placeholder value', () => {
     const { container } = render(Tableau);
@@ -126,7 +133,8 @@ describe('Maison on the phone', () => {
     expect(chips).toHaveTextContent('19,1–19,6°');
     expect(chips).toHaveTextContent(`Octobre 100,22 €`);
     expect(chips).toHaveTextContent('Réseau Rien à signaler');
-    expect(chips).toHaveTextContent('Absence Partir…');
+    // One absence entry on Maison (the header's « Partir… »): no chip for it.
+    expect(chips).not.toHaveTextContent('Absence');
     expect(screen.getByText('1 en chauffe · 1 hors ligne')).toBeInTheDocument();
     const links = screen.getAllByRole('link', { name: /^(Salon|Chambre)/ }).map((a) => a.getAttribute('aria-label'));
     expect(links).toEqual([
@@ -169,18 +177,18 @@ describe('Maison on the phone', () => {
     standard();
     const { container } = render(Tableau);
     await settle();
-    expect(screen.getAllByRole('button', { name: 'Plus d’actions pour la maison' })).toHaveLength(1);
+    expect(within(container.querySelector('.phone-actions') as HTMLElement).getAllByRole('button', { name: 'Actions maison' })).toHaveLength(1);
     expect(within(container.querySelector('.phone-actions') as HTMLElement).getByRole('button', { name: 'Partir…' })).toHaveTextContent('Partir…');
   });
 
-  it('an absence running: the phone header button reads « Absence » in cool, its end in its name', async () => {
+  it('an absence running: one entry, the « En ce moment » card with « Prolonger… » and « Terminer l’absence »', async () => {
     const away = { id: 'o', kind: 'away', room_id: null, radiator_ids: ['a'], temperature: 12, ends_at: Date.parse('2026-10-18T16:00:00Z') / 1000, restoring: false };
     load([room('salon', 'Salon', ['a'])], [rad('a', 'salon')], [away]);
     const { container } = render(Tableau);
     await settle();
-    const b = within(container.querySelector('.phone-actions') as HTMLElement).getByRole('button', { name: /^Absence · / });
-    expect(b).toHaveTextContent(/^Absence$/);
-    expect(b).toHaveClass('on');
+    expect(within(container.querySelector('.phone-actions') as HTMLElement).queryByRole('button', { name: /Partir|absence/i })).toBeNull();
+    expect(screen.getAllByRole('button', { name: /Partir|absence/i }).map((b) => b.textContent)).toEqual(['Terminer l’absence']);
+    expect(screen.getByRole('button', { name: 'Prolonger…' })).toBeInTheDocument();
   });
 
   it('everything off: « Arrêt » with no −/+, the banner offers the way back', async () => {
@@ -205,7 +213,7 @@ describe('Maison on the phone', () => {
     load([room('salon', 'Salon', ['a']), room('ch2', 'Chambre 2', ['d'])], [rad('a', 'salon'), rad('d', 'ch2', { reachable: false })], [away]);
     const { container } = render(Tableau);
     await settle();
-    expect(screen.getByRole('group', { name: 'Résumés' })).toHaveTextContent('Absence jusqu’à dim. 18:00');
+    expect(screen.getAllByText(/jusqu’à dim\. 18:00/).length).toBeGreaterThan(0);
     expect(container.querySelector('.rt.absence')).toHaveTextContent(`Absence · 12,0 °C`);
     expect(screen.queryByRole('group', { name: /^Salon · / })).toBeNull();
     expect(screen.getByText('toutes les pièces · Chambre 2 hors ligne')).toBeInTheDocument();
@@ -218,7 +226,6 @@ describe('Maison on the phone', () => {
     load([room('salon', 'Salon', ['a']), room('ch2', 'Chambre 2', ['d'])], [rad('a', 'salon'), rad('d', 'ch2', { reachable: false })], [away]);
     const { container } = render(Tableau);
     await settle();
-    expect(screen.getByRole('group', { name: 'Résumés' })).toHaveTextContent('Absence jusqu’à votre retour');
     const line = [...container.querySelectorAll('.tx b')].find((b) => b.textContent!.includes(' · '));
     expect(line?.textContent).toMatch(/^Absence · 12,0\s°C · jusqu’à votre retour$/);
     expect(container.querySelector('.rt.absence')).toHaveTextContent(`Absence · 12,0 °C`);
@@ -228,7 +235,7 @@ describe('Maison on the phone', () => {
     expect(api.cancelOverride).toHaveBeenCalledWith('o');
   });
 
-  it('alerts: a widget with its count, each row dismissable, « Masquer tout »; an offline radiator is never red', async () => {
+  it('alerts: one summary line, the most urgent first in short words, « +n »; the rows on demand', async () => {
     api.alerts.mockResolvedValue([
       { id: 1, kind: 'price_change', severity: 'warn', params: { date: '2027-02-01' }, first_seen: 0, last_seen: 0, resolved_at: null, dismissed: false },
       { id: 2, kind: 'radiator_unreachable', severity: 'bad', params: { room_id: 'ch2', radiator_id: 'd', since: null }, first_seen: 0, last_seen: 0, resolved_at: null, dismissed: false }
@@ -238,80 +245,119 @@ describe('Maison on the phone', () => {
     alerts.applySummary({ active: 2, highest: 'bad' });
     const { container } = render(Tableau);
     await settle();
-    expect(screen.getByRole('heading', { name: 'Alertes · 2' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /^Ajouter les prix/ })).toHaveAttribute('href', '/home/tariff');
-    expect(container.querySelector('li.bad')).toBeNull();
-    // Phone (round 2): folded to « Alertes · 2 › » over a peek; no « Masquer tout » until unfolded, the rows inert.
-    const toggle = screen.getByRole('button', { name: 'Alertes · 2' });
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(container.querySelector('.peek')).toHaveTextContent(/Chambre 2/);
+    // An offline radiator ranks above a price warning, and stays calm (never red).
+    const line = screen.getByRole('button', { name: /^2 alertes/ });
+    expect(seen(line)).toMatch(/^Chambre 2 hors ligne\s*·\s*\+1$/);
+    expect(line).not.toHaveClass('bad');
+    expect(line).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('button', { name: 'Masquer tout' })).toBeNull();
-    await fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    await fireEvent.click(screen.getByRole('button', { name: 'Masquer tout' }));
+    await fireEvent.click(line);
+    expect(line).toHaveAttribute('aria-expanded', 'true');
+    const pop = screen.getByRole('region', { name: 'Détail des alertes' });
+    expect(within(pop).getByRole('heading', { name: 'Alertes · 2' })).toBeInTheDocument();
+    expect(within(pop).getByRole('link', { name: /^Ajouter les prix/ })).toHaveAttribute('href', '/home/tariff');
+    expect(container.querySelector('li.bad')).toBeNull();
+    await fireEvent.click(within(pop).getByRole('button', { name: 'Masquer tout' }));
     expect(api.dismissAlert).toHaveBeenCalledTimes(2);
+    flushSync();
+    // Nothing left: the card closes and the line says how current the house is.
+    expect(screen.queryByRole('region', { name: 'Détail des alertes' })).toBeNull();
+    expect(seen(container.querySelector('.as'))).toMatch(/^Aucune alerte · relevé à/);
   });
 
-  it('alerts start unfolded on a phone when one must be fixed', async () => {
+  it('an alert that must be fixed is in bad on the summary line', async () => {
     api.alerts.mockResolvedValue([
-      { id: 4, kind: 'command_failed', severity: 'bad', params: { room_id: 'salon' }, first_seen: 0, last_seen: 0, resolved_at: null, dismissed: false }
+      { id: 4, kind: 'command_failed', severity: 'bad', params: { room_id: 'salon' }, first_seen: 0, last_seen: 0, resolved_at: null, dismissed: false },
+      { id: 2, kind: 'radiator_unreachable', severity: 'bad', params: { room_id: 'ch2', radiator_id: 'd', since: null }, first_seen: 9, last_seen: 0, resolved_at: null, dismissed: false }
     ]);
     standard();
-    alerts.applySummary({ active: 1, highest: 'bad' });
+    alerts.applySummary({ active: 2, highest: 'bad' });
     render(Tableau);
     await settle();
-    expect(screen.getByRole('button', { name: 'Alertes · 1' })).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('button', { name: 'Masquer tout' })).toBeInTheDocument();
+    const line = screen.getByRole('button', { name: /^2 alertes/ });
+    expect(line).toHaveClass('bad');
+    expect(seen(line)).toMatch(/^Une commande a échoué/);
   });
 
-  it('an alert the server raises or resolves after the first frame moves nothing until the owner asks (CLS)', async () => {
+  it('the summary follows the server in place: first alert, more, resolution; each new one said once', async () => {
     const unreachable = { id: 2, kind: 'radiator_unreachable', severity: 'bad', params: { room_id: 'ch2', radiator_id: 'd', since: null }, first_seen: 0, last_seen: 0, resolved_at: null, dismissed: false };
     const price = { id: 1, kind: 'price_change', severity: 'warn', params: { date: '2027-02-01' }, first_seen: 0, last_seen: 0, resolved_at: null, dismissed: false };
-    api.alerts.mockResolvedValue([unreachable]);
+    const said = vi.spyOn(announcer, 'say');
     standard();
-    alerts.applySummary({ active: 1, highest: 'bad' });
-    render(Tableau);
+    const { container } = render(Tableau);
     await settle();
-    expect(screen.getByRole('heading', { name: 'Alertes · 1' })).toBeInTheDocument();
-    const before = toasts.items.length;
-    // Raised: announced once, not drawn; « Mettre à jour » takes the place of « Masquer tout ».
+    const slot = container.querySelector('.as')!;
+    expect(seen(slot)).toMatch(/^Aucune alerte · relevé à /);
+    // The first alert from an empty list: the same slot, new words.
+    api.alerts.mockResolvedValue([unreachable]);
+    alerts.applySummary({ active: 1, highest: 'bad' });
+    await settle();
+    expect(container.querySelector('.as')).toBe(slot);
+    expect(seen(slot)).toMatch(/^Chambre 2 hors ligne$/);
+    expect(said.mock.calls.map((c) => c[0])).toEqual([`Nouvelle alerte${NB}: Chambre 2 hors ligne`]);
+    // A second one.
     api.alerts.mockResolvedValue([unreachable, price]);
     alerts.applySummary({ active: 2, highest: 'bad' });
     await settle();
-    expect(screen.getByRole('heading', { name: 'Alertes · 1' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /^Ajouter les prix/ })).toBeNull();
-    expect(toasts.items.slice(before).map((t) => t.text())).toEqual(['1 nouvelle alerte']);
-    expect(screen.queryByRole('button', { name: 'Masquer tout' })).toBeNull();
-    await fireEvent.click(screen.getByRole('button', { name: 'Mettre à jour les alertes' }));
-    expect(screen.getByRole('heading', { name: 'Alertes · 2' })).toBeInTheDocument();
-    // Folded on a phone: « Masquer tout » comes with the rows.
-    expect(screen.queryByRole('button', { name: 'Masquer tout' })).toBeNull();
-    await fireEvent.click(screen.getByRole('button', { name: 'Alertes · 2' }));
-    expect(screen.getByRole('button', { name: 'Masquer tout' })).toBeInTheDocument();
-    // Resolved: the row stays until the owner asks, and no toast for a row that leaves.
+    expect(seen(slot)).toMatch(/^Chambre 2 hors ligne\s*·\s*\+1$/);
+    // Resolved: gone from the line, and nothing said again.
     api.alerts.mockResolvedValue([unreachable]);
     alerts.applySummary({ active: 1, highest: 'bad' });
     await settle();
-    expect(screen.getByRole('heading', { name: 'Alertes · 2' })).toBeInTheDocument();
-    expect(toasts.items.slice(before)).toHaveLength(1);
-    // The toast's « Afficher » draws the server's list too.
-    toasts.items[before].action!.run();
-    flushSync();
-    expect(screen.getByRole('heading', { name: 'Alertes · 1' })).toBeInTheDocument();
+    expect(seen(slot)).toMatch(/^Chambre 2 hors ligne$/);
+    expect(said).toHaveBeenCalledTimes(2);
+    said.mockRestore();
   });
 
-  it('a dismissal redraws at once (the owner asked)', async () => {
-    const price = { id: 1, kind: 'price_change', severity: 'warn', params: { date: '2027-02-01' }, first_seen: 0, last_seen: 0, resolved_at: null, dismissed: false };
-    const ecowatt = { id: 3, kind: 'ecowatt', severity: 'warn', params: { date: '2026-10-14', level: 2, hours: [] }, first_seen: 0, last_seen: 0, resolved_at: null, dismissed: false };
-    api.alerts.mockResolvedValue([price, ecowatt]);
-    api.dismissAlert.mockResolvedValue(undefined);
+  it('the rooms draw before the alert list: its count holds the line until the words arrive', async () => {
+    let answer!: (v: unknown) => void;
+    api.alerts.mockReturnValue(new Promise((r) => (answer = r)));
     standard();
     alerts.applySummary({ active: 2, highest: 'warn' });
-    render(Tableau);
+    const { container } = render(Tableau);
     await settle();
-    expect(screen.getByRole('heading', { name: 'Alertes · 2' })).toBeInTheDocument();
-    await fireEvent.click(screen.getAllByRole('button', { name: /^Masquer/ }).find((b) => b.textContent === '')!);
-    expect(screen.getByRole('heading', { name: 'Alertes · 1' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^Salon,/ })).toBeInTheDocument();
+    expect(seen(container.querySelector('.as'))).toMatch(/^2 alertes$/);
+    answer([{ id: 3, kind: 'tempo_red_tomorrow', severity: 'warn', params: { date: '2026-10-14' }, first_seen: 0, last_seen: 0, resolved_at: null, dismissed: false }]);
+    await settle();
+    expect(seen(container.querySelector('.as'))).toMatch(/^Tempo rouge demain$/);
+  });
+
+  it('back from sleep: the last reading shows while the stream refreshes', async () => {
+    standard();
+    const { container } = render(Tableau);
+    await settle();
+    house.connection = 'connecting';
+    flushSync();
+    expect(seen(container.querySelector('.as'))).toMatch(/^Actualisation… · relevé de/);
+    house.connection = 'reconnecting';
+    flushSync();
+    expect(seen(container.querySelector('.as'))).toMatch(/^Hors connexion · relevé de/);
+  });
+
+  it('the rooms never wait for the energy column; a failed part says so in its place with its own retry', async () => {
+    let month!: (v: unknown) => void;
+    api.energyReport.mockImplementation((_f: string, _t: string, group: string) =>
+      group === 'month' ? new Promise((_ok, ko) => (month = () => ko(new Error('slow')))) : Promise.resolve(report)
+    );
+    standard();
+    const { container } = render(Tableau);
+    await settle();
+    // The house is in: rooms and their −/+ now, the bill still a skeleton.
+    expect(screen.getByRole('button', { name: 'Augmenter Chambre 1 · Confort' })).toBeInTheDocument();
+    expect(container.querySelector('.phone-energy .skeleton')).not.toBeNull();
+    expect(screen.queryByText('Kelvin ne répond pas')).toBeNull();
+    month(undefined);
+    await settle();
+    expect(screen.getByText('Facture du mois indisponible')).toBeInTheDocument();
+    expect(screen.getByText('Les pièces restent pilotables.')).toBeInTheDocument();
+    const calls = api.settings.mock.calls.length;
+    api.energyReport.mockResolvedValue(report);
+    await fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
+    await settle();
+    expect(api.settings.mock.calls.length).toBe(calls);
+    expect(screen.queryByText('Facture du mois indisponible')).toBeNull();
+    expect(container.querySelector('.bill')).toHaveTextContent('Octobre, jusqu’au 12');
   });
 
   it('a running boost is listed with its rooms and « Arrêter »', async () => {
@@ -383,7 +429,7 @@ describe('Maison on desktop', () => {
     standard();
     const { container } = render(Tableau);
     await settle();
-    expect(screen.getAllByRole('button', { name: 'Tout éteindre' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('button', { name: 'Actions maison' }).length).toBeGreaterThan(0);
     const heads = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
     // One « Pièces » head over the columns (each widget names its room); the offline rows under them keep a
     // visually hidden « Hors ligne » heading.
@@ -539,13 +585,13 @@ describe('Maison: the outdoor temperature (Plan 14)', () => {
     expect(within(chips).queryByText('Vacances')).toBeNull();
   });
 
-  it('hides the chip without weather (no empty widget) and keeps four skeleton chips', async () => {
+  it('hides the chip without weather (no empty widget) and keeps three skeleton chips', async () => {
     const { container, unmount } = render(Tableau);
-    expect(container.querySelectorAll('.sk-chips > *')).toHaveLength(4);
+    expect(container.querySelectorAll('.sk-chips > *')).toHaveLength(3);
     unmount();
     weather.apply(VIEW);
     const sk = render(Tableau);
-    expect(sk.container.querySelectorAll('.sk-chips > *')).toHaveLength(5);
+    expect(sk.container.querySelectorAll('.sk-chips > *')).toHaveLength(4);
     sk.unmount();
     weather.apply(null);
     standard();

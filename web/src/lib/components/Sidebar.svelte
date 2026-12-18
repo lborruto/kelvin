@@ -2,7 +2,7 @@
      (one row per room: a heat flame while heating and the reading on the right; offline rooms last, faint, a
      plug, no temperature), a glanceable status whose rows open the room's sheet over the page the user is on
      (`?sheet=<id>`, never a trip to Maison), absent on Maison itself (its tiles are the rooms); then Partir… (the
-     Absence sheet), Réglages and the Cozytouch SourceLine footer (dashed while reconnecting). The alert dot sits on
+     Absence sheet; not on Maison, whose own entry it would repeat), Réglages and the Cozytouch SourceLine footer (dashed while reconnecting). The alert dot sits on
      Maison, only for a must-fix alert. -->
 <script lang="ts">
   import { page } from '$app/state';
@@ -74,8 +74,9 @@
     {/if}
   </div>{/if}
   <div class="foot">
-    <button type="button" class="nav" class:cool={!!away} onclick={(e) => awaySheet.show(e.currentTarget)}><span class="ic"><Icon
-          name="away" size={20} /></span><span class="nm">{awayLabel}</span></button>
+    <!-- Not on Maison: its header (« Partir… ») or its « En ce moment » card is the one absence entry there. -->
+    {#if !onMaison}<button type="button" class="nav" class:cool={!!away} onclick={(e) => awaySheet.show(e.currentTarget)}><span class="ic"><Icon
+          name="away" size={20} /></span><span class="nm">{awayLabel}</span></button>{/if}
     {#each NAV_BOTTOM as l (l.href)}{@render link(l)}{/each}
     <div class="status"><CozytouchStatus {now} /></div>
   </div>

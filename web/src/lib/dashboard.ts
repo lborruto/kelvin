@@ -2,8 +2,9 @@
  * Maison, the dashboard at « / » (Tableau spec §4): the words and figures its chips, tiles and widgets show,
  * as pure functions of the house, so the screen only lays them out. Messages are read when called (i18n).
  */
-import type { Alert, GridView, Override, Radiator, TempoColour, WeekProgram } from './api/types';
+import type { GridView, Override, Radiator, TempoColour, WeekProgram } from './api/types';
 import { boostEndMs } from './away';
+import { capsOf } from './capabilities';
 import { addDays } from './energy';
 import { fmtTemp, fmtTempShort, fmtTime } from './format';
 import { stripLines } from './grid';
@@ -162,21 +163,44 @@ export function segsText(segs: Seg[]): string {
   return segs.map((s) => `${fromMin(s.start)}–${fromMin(s.end)}`).join(', ');
 }
 
-/** Maison's alerts as one frame draws them (CLS): the rows, and whether the list failed to load. */
-export interface AlertsFrame {
-  list: Alert[];
-  error: boolean;
+/** The rooms a house command changes (TABLET §3: a shared screen previews the scope before sending): `rooms`, those
+ * with a radiator that answers, takes the command and is not already there; `offline`, those whose radiators that take
+ * it are all unreachable. In the house's order, by name. */
+export interface HouseScope {
+  rooms: string[];
+  offline: string[];
 }
 
-const alertKey = (a: Alert) => `${a.id}:${a.kind}:${a.severity}:${JSON.stringify(a.params)}`;
-
-/** Both frames draw the same rows in the same words (`last_seen` alone changes nothing on screen). */
-export function sameAlerts(a: AlertsFrame, b: AlertsFrame): boolean {
-  return a.error === b.error && a.list.map(alertKey).join('|') === b.list.map(alertKey).join('|');
+export function houseScope(entries: { name: string; rads: Radiator[] }[], kind: 'off' | 'program'): HouseScope {
+  const takes = (r: Radiator) => {
+    const c = capsOf(r);
+    return kind === 'off' ? c.modes.includes('off') || c.levels.includes('off') : c.modes.includes('program');
+  };
+  const out: HouseScope = { rooms: [], offline: [] };
+  for (const { name, rads } of entries) {
+    const able = rads.filter(takes);
+    if (!able.length) continue;
+    const live = able.filter((r) => r.reachable !== false);
+    if (!live.length) out.offline.push(name);
+    else if (live.some((r) => r.mode !== kind)) out.rooms.push(name);
+  }
+  return out;
 }
 
-/** The alerts `live` has that `drawn` does not show. */
-export function newAlerts(drawn: AlertsFrame, live: AlertsFrame): Alert[] {
-  const seen = new Set(drawn.list.map((a) => a.id));
-  return live.list.filter((a) => !seen.has(a.id));
+/** The alert summary's line when no alert is active (FRONTEND §1.2, TABLET §4): how current the house is. The live
+ * stream and the last radiator reading are two things: a stream refreshing after a sleep shows the reading it has
+ * (« Actualisation… · relevé de 18:08 ») until the snapshot answers. */
+export type HouseFreshness = 'ok' | 'refreshing' | 'offline' | 'cozytouch';
+
+export function houseFreshness(connection: 'connecting' | 'open' | 'reconnecting', cozytouchConnected: boolean): HouseFreshness {
+  if (connection === 'reconnecting') return 'offline';
+  if (connection === 'connecting') return 'refreshing';
+  return cozytouchConnected ? 'ok' : 'cozytouch';
+}
+
+export function freshnessText(f: HouseFreshness, reading: string | null): string {
+  if (f === 'refreshing') return m.maison.statusRefreshing(reading);
+  if (f === 'offline') return m.maison.statusOffline(reading);
+  if (f === 'cozytouch') return m.maison.statusCozytouch(reading);
+  return m.maison.statusOk(reading);
 }

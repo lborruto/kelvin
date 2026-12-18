@@ -16,6 +16,9 @@ export const ARGS: Record<string, unknown[]> = {
   'pending.partial': ['B', 2, 1],
   'devices.syncAt': ['14:10'],
   'maison.allOffOffline': [['Chambre 2'], 1],
+  'houseActions.confirmOffRooms': [['Salon', 'Chambre 1']],
+  'houseActions.confirmProgramRooms': [['Salon', 'Chambre 1']],
+  'houseActions.confirmOffline': [['Chambre 2']],
   'maison.climateHeating': ['19,1–19,6°', 1],
   'maison.roomsSummary': [1, 1, false],
   'maison.ecowatt': [1],
@@ -129,6 +132,8 @@ export const SAME = new Set<string>([
   // Programme (Tableau batch): « S » is Saturday (and Sunday) in both languages
   'daysLetter.saturday',
   // Maison (Tableau): a date and a time, a range, arrows to a time, « Total », « Tempo Bleu », « ≈ 3,40 € »
+  // Maison's alert summary: « +2 » (the other alerts)
+  'maison.alertsMore', 'maison.alertShort.ecowatt',
   'maison.dateLine', 'maison.climateRange', 'maison.nextAt', 'maison.arrowAt', 'maison.arrowLevel', 'maison.billTotal', 'maison.tempo',
   'maison.yesterdayEur',
   // Batch 13: « ≈ 1,70 kW » and « Total » read the same in both languages
@@ -284,7 +289,7 @@ const SCANNER_BLIND = new Set([
   'daysAbbr.sunday', 'daysLetter.monday', 'daysLetter.tuesday', 'daysLetter.wednesday', 'daysLetter.thursday',
   'daysLetter.friday', 'daysLetter.sunday', 'program.bubbleEnd', 'program.lockedShort.unrecognised', 'program.onlyDay', 'program.scopeOne',
   // Maison and the room sheet (Tableau): short French words and figures the scanner reads as neutral.
-  'maison.climate', 'maison.boostLaunch', 'maison.paused', 'maison.awayEnd', 'maison.alerts', 'maison.ecowatt', 'maison.progLastKnown',
+  'maison.climate', 'maison.boostLaunch', 'maison.paused', 'maison.alerts', 'maison.ecowatt', 'maison.progLastKnown',
   'energyUi.ecowatt', 'energyUi.analysis', 'energyUi.qualityMeta',
   // Maison (UX batch 8): short French words the scanner reads as neutral.
   'tariff.historyMeta', 'linky.show', 'linky.hide',
@@ -303,8 +308,8 @@ const SCANNER_BLIND = new Set([
   'roomInfo.reachable', 'devices.reachable', 'energyPage.settings',
   // Batch 13: « 80 % de 1 500 W », « dernier signal il y a 3 min »
   'room.livePowerRow', 'roomInfo.lastSignalInline',
-  // Maison's late alerts: « 2 nouvelles alertes », « Afficher »
-  'maison.alertsNew', 'maison.alertsShow',
+  // Maison's alert summary and absence card: « 2 alertes », « +2 », « EcoWatt orange demain », « Prolonger… »
+  'maison.alertsCount', 'maison.alertsMore', 'maison.alertShort.ecowatt', 'maison.awayExtend',
   // Plan 12: no accent and no listed French word
   'support.expected', 'pilot.label', 'dryer.boost',
   // Programme redesign: figures and short words (« 7 h 30 », « … et … », « Week-end », « Raccourcis »)
