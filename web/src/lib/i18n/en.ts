@@ -80,7 +80,11 @@ export const en: Messages = {
     missedWhileOffline: 'Setting not received (offline when sent)',
     partial: (label: string, n: number, k: number) =>
       `${label} — confirmed for ${int(n)} ${plural(n, { one: 'radiator', other: 'radiators' })}, ${int(k)} offline (setting not received).`,
-    cannotRetry: 'Can’t retry from here: try the action again.'
+    cannotRetry: 'Can’t retry from here: try the action again.',
+    unsent: 'Sending in a moment',
+    awaitRadiator: (n: number) => (n > 1 ? 'Waiting for the radiators' : 'Waiting for the radiator'),
+    setpointConfirmed: 'Setpoint confirmed',
+    answered: (k: number, n: number) => `${int(k)} of ${int(n)} ${plural(n, { one: 'radiator', other: 'radiators' })} answered`
   },
   banner: {
     offline: (time: string | null) => (time ? `Offline · data from ${time}` : 'Offline'),
@@ -217,6 +221,8 @@ export const en: Messages = {
     presenceDetected: 'Presence detected',
     heatingNow: 'Heating',
     target: (t: string) => `target ${t}`,
+    comfortFrom: (temp: string, time: string | null, tomorrow = false) =>
+      time ? `Comfort at ${temp} from ${tomorrow ? 'tomorrow ' : ''}${time}` : `Comfort at ${temp} from the next period`,
     title: 'Room',
     windowOpen: 'Window open',
     windowNotice: 'Window open, reported by the radiator: the room is losing its heat.',
@@ -1641,7 +1647,6 @@ export const en: Messages = {
     energyLink: 'Energy',
     offNote: 'The room isn’t heating.',
     offNoteShort: 'Not heating',
-    waitShort: (time: string | null) => (time ? `Comfort at ${time}` : 'Comfort from the next period'),
     nextAt: (level: string, time: string) => `${level} → ${time}`,
     arrowAt: (time: string) => `→ ${time}`,
     arrowLevel: (level: string, time: string) => `→ ${level} ${time}`,
@@ -1714,7 +1719,7 @@ export const en: Messages = {
     readSetpoint: 'Setpoint read',
     measured: 'Measured temperature',
     thenLevel: (level: string, temp: string) => `then ${level} ${temp}`,
-    waitComfort: (time: string | null) => (time ? `Applies from the next comfort period (${time})` : 'Applies from the next comfort period'),
+    boostPlan: (name: string, duration: string, time: string, tomorrow: boolean) => `${name} · ${duration}, until ${tomorrow ? 'tomorrow ' : ''}${time}`,
     heatNow: 'Heat now…',
     inRoom: 'in the room',
     inRoomTop: 'In the room',

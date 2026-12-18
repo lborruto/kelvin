@@ -55,6 +55,45 @@ describe('Stepper', () => {
     expect(shown).toContain(String(onchange.mock.calls[0][0]).replace('.', ','));
   });
 
+  it('a held press writes its figure plainly (no digit roll queued behind another), then settles on the exact final value', async () => {
+    render(Stepper, { value: 20, min: 7, max: 28, label: 'Consigne', onchange: vi.fn() });
+    const plus = screen.getByRole('button', { name: 'Augmenter Consigne' });
+    const tickEl = () => screen.getByRole('status').querySelector('[data-kit="tick"]');
+    expect(tickEl()).not.toBeNull();
+    await fireEvent.pointerDown(plus);
+    await vi.advanceTimersByTimeAsync(500 + 150 * 2);
+    // Steps 150 ms apart, closer than a roll lasts (--t-move): plain text while it runs.
+    expect(tickEl()).toBeNull();
+    await fireEvent.pointerUp(plus);
+    await vi.advanceTimersByTimeAsync(600);
+    expect(tickEl()).not.toBeNull();
+    expect(screen.getByRole('status')).toHaveTextContent('21,5');
+  });
+
+  it('reads its draft’s phase out: unsent during the wait, sent until the send answers', async () => {
+    let phase: unknown = 'x';
+    let answer: (v: unknown) => void = () => {};
+    const onchange = vi.fn(() => new Promise((r) => (answer = r)));
+    render(Stepper, {
+      value: 20, min: 7, max: 28, label: 'Consigne', onchange,
+      get phase() { return phase as never; },
+      set phase(v) { phase = v; }
+    });
+    flushSync();
+    expect(phase).toBeNull();
+    await tap(screen.getByRole('button', { name: 'Augmenter Consigne' }));
+    flushSync();
+    expect(phase).toBe('unsent');
+    await vi.advanceTimersByTimeAsync(1500);
+    flushSync();
+    expect(phase).toBe('sent');
+    // The command is known: the house store's pending speaks from here.
+    answer({ id: 'p1' });
+    await vi.advanceTimersByTimeAsync(0);
+    flushSync();
+    expect(phase).toBeNull();
+  });
+
   it('every tap restarts the 1,5 s wait: one send with the final value after the last one', async () => {
     const onchange = vi.fn();
     render(Stepper, { value: 20, min: 7, max: 28, label: 'Consigne', onchange });

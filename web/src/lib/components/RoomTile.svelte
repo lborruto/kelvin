@@ -46,11 +46,14 @@
     spark?: Snippet;
     /** A PendingTag (sending, confirmed, failed with Réessayer), above the link. */
     tag?: Snippet;
+    /** What the big reading is, in a small muted word under it (« dans la pièce »): the measured value is never read
+     * as the setting the −/+ changes. */
+    readingCaption?: string;
     class?: string;
   }
   let {
     name, href, ariaLabel, reading, lead = '', tone = 'tx', rest = '', pending = false, heating = false, glyph,
-    variant = 'normal', layout = 'tile', note, hint, chip, control, spark, tag, class: cls = ''
+    variant = 'normal', layout = 'tile', note, hint, chip, control, spark, tag, readingCaption, class: cls = ''
   }: Props = $props();
   let icon = $derived<IconName>(glyph ?? (variant === 'off' ? 'power' : variant === 'absence' ? 'away' : variant === 'offline' ? 'plug-off' : 'flame'));
   let disc = $derived(heating && variant === 'normal' ? 'heat' : variant === 'absence' ? 'cool' : '');
@@ -66,11 +69,12 @@
     </div>
   </article>
 {:else}
-  <article class="rt {layout} {variant} {cls}">
+  <article class="rt {layout} {variant} {cls}" class:has-ctl={!!control && variant === 'normal'}>
     <div class="top">
       <span class="ti {disc}" aria-hidden="true"><span class="aura"></span><Icon name={icon} size={layout === 'widget' ? 18 : 17} /></span>
       {#if layout === 'widget'}<a class="cover n" {href} aria-label={ariaLabel}>{name}</a>{/if}
-      <span class="t num" class:t-widget={layout === 'widget'} aria-hidden="true"><Tick text={fmtTempShort(reading)} value={reading} /></span>
+      <span class="t num" class:t-widget={layout === 'widget'} aria-hidden="true"><Tick text={fmtTempShort(reading)} value={reading} />{#if readingCaption}<small
+          class="rc">{readingCaption}</small>{/if}</span>
     </div>
     <div class="mid">
       {#if layout === 'tile'}<a class="cover n" {href} aria-label={ariaLabel}>{name}</a>{/if}
@@ -251,6 +255,25 @@
   .t.t-widget {
     margin-left: auto;
     font-size: 32px;
+  }
+  /* « dans la pièce » under the reading: the measured value named where it stands (right-aligned with it). */
+  .t:has(.rc) {
+    display: grid;
+    justify-items: end;
+  }
+  .rc {
+    margin-top: 3px;
+    color: var(--mu);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  /* A tile with −/+ keeps two lines for its state words: the command's cue (« Envoi dans un instant », « En attente
+     du radiateur », « Consigne confirmée ») takes the state line's place and never moves the control. */
+  .tile.has-ctl .sw {
+    min-height: calc(2 * 1.3 * 12.5px);
   }
   .widget .n {
     min-width: 0;

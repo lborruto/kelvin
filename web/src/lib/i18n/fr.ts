@@ -84,7 +84,14 @@ export const fr = {
     missedWhileOffline: 'Consigne non reçue (hors ligne à l’envoi)',
     partial: (label: string, n: number, k: number) =>
       `${label} — confirmé pour ${int(n)} ${plural(n, { one: 'radiateur', other: 'radiateurs' })}, ${int(k)} hors ligne (consigne non reçue).`,
-    cannotRetry: `Impossible de réessayer ici${NB}: refaites l’action.`
+    cannotRetry: `Impossible de réessayer ici${NB}: refaites l’action.`,
+    // A room's command, one cue per stage (audit 2026-12-18 §2.1): a value waiting for the idle send, the answer awaited,
+    // a setpoint confirmed (never « warm »), an exact partial count.
+    unsent: 'Envoi dans un instant',
+    awaitRadiator: (n: number): string => (n > 1 ? 'En attente des radiateurs' : 'En attente du radiateur'),
+    setpointConfirmed: 'Consigne confirmée',
+    answered: (k: number, n: number) =>
+      `${int(k)} ${plural(k, { one: 'radiateur', other: 'radiateurs' })} sur ${int(n)} ${plural(k, { one: 'a', other: 'ont' })} répondu`
   },
   banner: {
     offline: (time: string | null) => (time ? `Hors connexion · données de ${time}` : 'Hors connexion'),
@@ -226,6 +233,9 @@ export const fr = {
     presenceDetected: 'Présence détectée',
     heatingNow: 'En chauffe',
     target: (t: string) => `consigne ${t}`,
+    // Programme during Éco: −/+ sets Confort, said with the value and when it applies (audit 2026-12-18 §2.1).
+    comfortFrom: (temp: string, time: string | null, tomorrow = false) =>
+      time ? `Confort à ${temp} dès ${tomorrow ? 'demain ' : ''}${time}` : `Confort à ${temp} à la prochaine plage`,
     title: 'Pièce',
     windowOpen: 'Fenêtre ouverte',
     windowNotice: `Fenêtre ouverte, signalée par le radiateur${NB}: la pièce perd sa chaleur.`,
@@ -1699,7 +1709,6 @@ export const fr = {
     energyLink: 'Énergie',
     offNote: 'La pièce ne chauffe pas.',
     offNoteShort: 'Ne chauffe pas',
-    waitShort: (time: string | null) => (time ? `Confort à ${time}` : 'Confort à la prochaine plage'),
     nextAt: (level: string, time: string) => `${level} → ${time}`,
     arrowAt: (time: string) => `→ ${time}`,
     arrowLevel: (level: string, time: string) => `→ ${level} ${time}`,
@@ -1774,7 +1783,8 @@ export const fr = {
     measured: 'Température mesurée',
     thenLevel: (level: string, temp: string) => `puis ${level} ${temp}`,
     // −/+ always sets Confort in Programme (owner, 2026-10-29): during an Éco period it applies at the next comfort slot.
-    waitComfort: (time: string | null) => (time ? `Pris en compte à la prochaine plage Confort (${time})` : 'Pris en compte à la prochaine plage Confort'),
+    // The boost form's plan next to « Lancer »: the room, the duration and when it ends (audit 2026-12-18 §2.2).
+    boostPlan: (name: string, duration: string, time: string, tomorrow: boolean) => `${name} · ${duration}, jusqu’à ${tomorrow ? 'demain ' : ''}${time}`,
     heatNow: 'Chauffer maintenant…',
     // The dial (round 2): the reading under the figure, a level paused by a window, the arc's value in words.
     inRoom: 'dans la pièce',

@@ -1,8 +1,13 @@
 <!-- One room on the Maison tableau (Tableau §4): the kit RoomTile fed from the house. `tile` is the phone's
      two-column tile, `widget` the desktop column's head widget with its MiniSpark. The tile body opens the room
      sheet; the −/+ changes Manuel's setpoint, or Confort in Programme (`primarySetpoint`), and sends once the owner
-     stops (Stepper, `#lib/send.js`); during an Éco period a line says when the new Confort applies. No
-     stepper when a command cannot work (Arrêt, window, absence, offline, read-only): a note says why instead. -->
+     stops (Stepper, `#lib/send.js`); during an Éco period a line says the new Confort and when it applies
+     (« Confort à 21,0° dès 06:15 »). The reading is named « dans la pièce », the −/+ value by its caption (« Confort »).
+     While the owner edits, the state line becomes the command's cue, one stage at a time and in place (two lines
+     held): « Envoi dans un instant », « En attente du radiateur », « Consigne confirmée »; what needs a control
+     (a failure, « 1 radiateur sur 2 a répondu », offline) is the PendingTag under the −/+. No toast or announcement
+     per tap: the house store announces each stage once. No stepper when a command cannot work (Arrêt, window,
+     absence, offline, read-only): a note says why instead. -->
 <script lang="ts">
   import type { Room } from '#lib/api/types.js';
   import { retry, run } from '#lib/actions.js';
@@ -12,6 +17,7 @@
   import { tileLine } from '#lib/dashboard.js';
   import { ROUTES } from '#lib/paths.js';
   import { comfortBands } from '#lib/program.js';
+  import { commandStage, type DraftPhase } from '#lib/send.js';
   import { nextComfortAt, primaryLabel, primarySetpoint, sendPrimary } from '#lib/setpoint.js';
   import { roomName } from '#lib/setup.js';
   import { roomReading, roomStatus, sharedProgram } from '#lib/status.js';
@@ -51,13 +57,36 @@
   // Programme in an Éco period: −/+ sets Confort, which applies at the next comfort slot.
   let waitAt = $derived(p?.waiting ? nextComfortAt(program, now) : null);
   let base = $derived(tileLine(status, heating, override, program, now, layout === 'tile'));
-  // A phone tile during Éco says it in its one state line, under the name: « Éco · Confort à 06:15 » (« En chauffe ·
-  // Confort à 06:15 »), the time the −/+ value below takes effect, instead of a third line under the control.
-  let line = $derived(
-    layout === 'tile' && p?.waiting
-      ? { lead: heating ? m.room.heatingNow : m.level.eco, tone: heating ? ('warm' as const) : ('tx' as const), rest: m.maison.waitShort(waitAt == null ? null : fmtTime(waitAt)) }
-      : base
+  // The −/+ value on screen (sent or not) and its draft's phase, read out of the Stepper.
+  let shownValue = $state<number | null>(null);
+  let draftPhase = $state<DraftPhase>(null);
+  let comfortFrom = $derived(
+    m.room.comfortFrom((layout === 'tile' ? fmtTempShort : fmtTemp)(shownValue ?? p?.value ?? null), waitAt == null ? null : fmtTime(waitAt))
   );
+  // The command's stage for this room: the cues without a control take the state line's place.
+  let stage = $derived(p ? commandStage(pending, room.radiator_ids, draftPhase) : null);
+  let cue = $derived(
+    stage?.stage === 'unsent'
+      ? m.pending.unsent
+      : stage?.stage === 'waiting'
+        ? m.pending.awaitRadiator(stage.total || room.radiator_ids.length)
+        : stage?.stage === 'confirmed'
+          ? pending?.label_code === 'setpoint'
+            ? m.pending.setpointConfirmed
+            : m.pending.confirmed
+          : null
+  );
+  // A phone tile during Éco says it in its one state line, under the name: « Éco · Confort à 21,0° dès 06:15 »
+  // (« En chauffe · … »), the value the −/+ below sets and when it takes effect, instead of a third line.
+  let line = $derived(
+    cue
+      ? { lead: cue, tone: 'tx' as const, rest: '' }
+      : layout === 'tile' && p?.waiting
+        ? { lead: heating ? m.room.heatingNow : m.level.eco, tone: heating ? ('warm' as const) : ('tx' as const), rest: comfortFrom }
+        : base
+  );
+  // The PendingTag only for what needs a control or stays until dismissed (a failure, a partial answer, offline).
+  let tagged = $derived(!!pending && !cue);
   let variant = $derived<'normal' | 'off' | 'absence' | 'readonly' | 'offline'>(
     offline ? 'offline' : readonly ? 'readonly' : status.kind === 'off' ? 'off' : status.kind === 'away' ? 'absence' : 'normal'
   );
@@ -96,8 +125,8 @@
 
 {#snippet stepper()}{#if p}<Stepper size={layout === 'tile' ? 'sm' : 'md'} block caption={primaryLabel(p.kind)}
     label={`${name} · ${primaryLabel(p.kind)}`} value={p.value} min={p.min} max={p.max} pending={p.pending} disabled={!house.online}
-    announce={false} format={layout === 'tile' ? (v) => fmtTempShort(v) : undefined}
-    onchange={(v) => run(() => sendPrimary(room.id, p!, v, Date.now()))} />{#if p.waiting && layout === 'widget'}<p class="wait">{m.maison.waitShort(waitAt == null ? null : fmtTime(waitAt))}</p>{/if}{/if}{/snippet}
+    announce={false} format={layout === 'tile' ? (v) => fmtTempShort(v) : undefined} bind:shown={shownValue} bind:phase={draftPhase}
+    onchange={(v) => run(() => sendPrimary(room.id, p!, v, Date.now()))} />{#if p.waiting && layout === 'widget'}<p class="wait">{comfortFrom}</p>{/if}{/if}{/snippet}
 {#snippet pendingTag()}<PendingTag {pending} radiators={room.radiator_ids} onretry={retry} ondismiss={(id) => house.dismiss(id)} />{/snippet}
 {#snippet sparkLine()}<MiniSpark points={points.map((x) => ({ t: x.t, v: x.v }))} {setpoint} {bands} {start} {end} {now} dim={variant !== 'normal'} />{/snippet}
 
@@ -107,7 +136,8 @@
 <RoomTile {name} href={ROUTES.room(room.id)} ariaLabel={label} {reading} lead={line.lead} tone={line.tone} rest={line.rest}
   pending={status.pending} {heating} {variant} {layout} {note} hint={status.hint} chip={readonly ? m.support.readonly : undefined}
   glyph={variant === 'off' ? 'power' : undefined} class={cls}
-  control={p && variant === 'normal' ? stepper : undefined} tag={pending ? pendingTag : undefined}
+  control={p && variant === 'normal' ? stepper : undefined} tag={tagged ? pendingTag : undefined}
+  readingCaption={offline ? undefined : m.roomSheet.inRoom}
   spark={layout === 'widget' && !offline ? sparkLine : undefined} />
 </div>
 
