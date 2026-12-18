@@ -747,20 +747,6 @@
     animation-delay: 84ms;
   }
   .energy,
-  /* « Maintenant »'s height at each phone width (French, default text size), so its arrival moves nothing below. */
-  .maison {
-    --sk-now: 202px;
-  }
-  @media (min-width: 340px) {
-    .maison {
-      --sk-now: 179px;
-    }
-  }
-  @media (min-width: 430px) {
-    .maison {
-      --sk-now: 160px;
-    }
-  }
   .phone-energy {
     animation-delay: 112ms;
   }
@@ -819,8 +805,10 @@
   .body :global(.w .then) {
     text-wrap: balance;
   }
-  /* A narrower desktop: the energy column goes under the rooms. */
-  @container (max-width: 1100px) {
+  /* A narrower desktop: the energy column goes under the rooms. 1127 px is the widest Maison gets beside the 88 px
+     rail (1279 px), so from 1024 to 1411 px the board stays stacked and switches once, past the full sidebar (TABLET
+     §1: it used to go beside at 1253, back under at 1280 and beside again at 1385). */
+  @container (max-width: 1127px) {
     .board {
       grid-template-columns: minmax(0, 1fr);
     }
