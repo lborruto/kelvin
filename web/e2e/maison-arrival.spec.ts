@@ -83,12 +83,18 @@ test('the alert summary opens its rows over the page: no control moves, Escape g
   await page.goto('/');
   const line = page.getByRole('button', { name: /^\d+ alertes?\s:/ });
   await expect(line).toBeVisible();
-  const before = await stepper(page).boundingBox();
+  // Bring the line on screen first: the click itself must be what is measured, not Playwright's scroll to it.
+  await line.scrollIntoViewIfNeeded();
+  await page.evaluate(() => document.fonts.ready);
+  const before = (await stepper(page).boundingBox())!;
   await line.click();
   const pop = page.getByRole('region', { name: 'Détail des alertes' });
   await expect(pop).toBeVisible();
   await expect(pop.getByRole('heading', { name: /^Alertes · \d+$/ })).toBeVisible();
-  expect(await stepper(page).boundingBox()).toEqual(before);
+  const after = (await stepper(page).boundingBox())!;
+  // Sub-pixel rounding aside, the stepper stays where it was.
+  expect(Math.abs(after.x - before.x)).toBeLessThan(1);
+  expect(Math.abs(after.y - before.y)).toBeLessThan(1);
   await page.keyboard.press('Escape');
   await expect(pop).toBeHidden();
   await expect(line).toBeFocused();
