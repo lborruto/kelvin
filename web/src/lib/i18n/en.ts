@@ -641,7 +641,7 @@ export const en: Messages = {
   },
   outdoorLine: {
     legend: 'Outdoor temperature',
-    forecast: 'forecast',
+    forecast: 'weather forecast',
     unitTemp: '°C',
     unitWh: 'Wh',
     tick: (t: string) => `${t}°`,

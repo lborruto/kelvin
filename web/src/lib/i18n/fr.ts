@@ -678,7 +678,7 @@ export const fr = {
   outdoorLine: {
     // The outdoor-temperature line over Énergie's consumption charts (its own °C axis on the right).
     legend: 'Température extérieure',
-    forecast: 'prévision',
+    forecast: 'prévision météo',
     unitTemp: '°C',
     unitWh: 'Wh',
     tick: (t: string) => `${t}°`,
