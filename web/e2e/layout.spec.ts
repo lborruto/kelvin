@@ -201,9 +201,12 @@ test.describe('layout with alerts', () => {
         await page.goto(path);
         await settled(page);
         await page.waitForTimeout(800);
-        // The alerts are really there (the real one, and the two more).
-        const where = path === '/home' ? page.locator('#alerts') : page.locator('main');
-        await expect(where.getByText(/prix changent|consentement Enedis/).first()).toBeVisible();
+        // The alerts are really there (the real one, and the two more): on Maison, counted on its summary line.
+        if (path === '/') await expect(page.getByRole('button', { name: /^\d+ alertes\s:/ })).toBeVisible();
+        else {
+          const where = path === '/home' ? page.locator('#alerts') : page.locator('main');
+          await expect(where.getByText(/prix changent|consentement Enedis/).first()).toBeVisible();
+        }
         expect(await shifts(page), `${path} at ${width} px`).toBeLessThan(0.05);
       });
     }
@@ -212,7 +215,7 @@ test.describe('layout with alerts', () => {
 
 // Maison: tiles, the offline room and the header keep their place while the data and the fonts arrive, in
 // both languages, whether the web font loads, loads late (wider than the fallback for a moment) or never
-// loads (CI). Everything below the header arrives in one frame (house, alerts, the energy answers).
+// loads (CI). The rooms arrive with the house; each energy part lands in the place its skeleton held.
 test.describe('Maison without layout shift', () => {
   test.skip(({ isMobile }) => isMobile, 'runs once, at explicit widths');
   for (const lang of ['fr', 'en'])
