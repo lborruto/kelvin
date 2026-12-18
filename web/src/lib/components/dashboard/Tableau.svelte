@@ -272,25 +272,26 @@
      are not drawn. -->
 {#snippet energyWidgets(phone: boolean)}
   {#if phone}
-    {#if energy.tariff === undefined}<Skeleton h={168} shape="widget" />
+    {#if energy.tariff === undefined}<Skeleton h="var(--sk-now)" shape="widget" class="sk-now" />
     {:else if energy.failed.tariff}{@render missing('tariff', m.maison.energyMissing.tariff)}
     {:else}<div class="late" in:fade={{ duration: dur(T.state) }}><MaintenantCard tariff={energy.tariff ?? null} grid={grid.view} {now} /></div>{/if}
     <div class="pair">
-      {#if energy.month === undefined}<Skeleton h={weather.on ? 164 : 120} shape="widget" />
+      <!-- As tall as « Demain » beside it, so the bill arriving never changes the row. -->
+      {#if energy.month === undefined}<Skeleton h="100%" shape="widget" />
       {:else if energy.failed.month}{@render missing('month', m.maison.energyMissing.month, 'span2')}
       {:else if month}<div class="late" in:fade={{ duration: dur(T.state) }}><BillWidget report={month} todayIso={today.iso} {now} compact /></div>{/if}
       <TomorrowWidget grid={grid.view} todayIso={today.iso} compact forecast={energy.forecast} weatherOn={weather.on} />
     </div>
   {:else}
     <div class="egrid">
-      {#if energy.month === undefined}<div class="span2"><Skeleton h={140} shape="widget" /></div>
+      {#if energy.month === undefined}<div class="span2"><Skeleton h={143} shape="widget" /></div>
       {:else if energy.failed.month}{@render missing('month', m.maison.energyMissing.month, 'span2')}
       {:else if month}<div class="late span2" in:fade={{ duration: dur(T.state) }}><BillWidget report={month} todayIso={today.iso} {now} span={2} /></div>{/if}
-      {#if energy.tariff === undefined}<div class="span2"><Skeleton h={178} shape="widget" /></div>
+      {#if energy.tariff === undefined}<div class="span2"><Skeleton h={161} shape="widget" /></div>
       {:else if energy.failed.tariff}{@render missing('tariff', m.maison.energyMissing.tariff, 'span2')}
       {:else}<div class="late span2" in:fade={{ duration: dur(T.state) }}><MaintenantCard tariff={energy.tariff ?? null} grid={grid.view} {now} span={2} /></div>{/if}
       <TomorrowWidget grid={grid.view} todayIso={today.iso} forecast={energy.forecast} weatherOn={weather.on} />
-      {#if energy.month === undefined}<Skeleton h={weather.on ? 154 : 110} shape="widget" />
+      {#if energy.month === undefined}<Skeleton h="100%" shape="widget" />
       {:else if month}<YesterdayWidget report={energy.yesterday} curve={energy.curve} {now} />{/if}
     </div>
   {/if}
@@ -531,6 +532,20 @@
   .tiles :global(.span2) {
     grid-column: span 2;
   }
+  /* « Maintenant »'s height at each phone width (French, default text size), so its arrival moves nothing below. */
+  .maison {
+    --sk-now: 202px;
+  }
+  @media (min-width: 340px) {
+    .maison {
+      --sk-now: 179px;
+    }
+  }
+  @media (min-width: 430px) {
+    .maison {
+      --sk-now: 160px;
+    }
+  }
   .phone-energy {
     display: grid;
     gap: var(--gap-w);
@@ -732,6 +747,20 @@
     animation-delay: 84ms;
   }
   .energy,
+  /* « Maintenant »'s height at each phone width (French, default text size), so its arrival moves nothing below. */
+  .maison {
+    --sk-now: 202px;
+  }
+  @media (min-width: 340px) {
+    .maison {
+      --sk-now: 179px;
+    }
+  }
+  @media (min-width: 430px) {
+    .maison {
+      --sk-now: 160px;
+    }
+  }
   .phone-energy {
     animation-delay: 112ms;
   }
