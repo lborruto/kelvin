@@ -141,7 +141,8 @@ export const en: Messages = {
     details: 'Details',
     code: 'Code',
     time: 'Time',
-    route: 'Address'
+    route: 'Address',
+    stillWorks: 'Your radiators keep their last setting.'
   },
   prov: {
     source: 'Source',

@@ -146,7 +146,8 @@ export const fr = {
     details: 'Détails',
     code: 'Code',
     time: 'Heure',
-    route: 'Adresse'
+    route: 'Adresse',
+    stillWorks: 'Vos radiateurs gardent leur dernier réglage.'
   },
   // The « data on demand » foundation (direction-2 §1): Fiche, Fig, SourceLine, Freshness, Disclosure, Menu.
   prov: {
