@@ -747,6 +747,20 @@
     animation-delay: 84ms;
   }
   .energy,
+  /* « Maintenant »'s height at each phone width (French, default text size), so its arrival moves nothing below. */
+  .maison {
+    --sk-now: 202px;
+  }
+  @media (min-width: 340px) {
+    .maison {
+      --sk-now: 179px;
+    }
+  }
+  @media (min-width: 430px) {
+    .maison {
+      --sk-now: 160px;
+    }
+  }
   .phone-energy {
     animation-delay: 112ms;
   }
