@@ -214,14 +214,20 @@
         <p class="muted line">{linkyState === 'never' ? m.energyUi.firstSync : m.hero.noData}</p>
       {:else}
         {#if rangeLine}<p class="range num">{rangeLine}</p>{/if}
-        {#if monthEnd && phone}<p class="month-end num">{monthEnd}<span class="est">{' '}{m.fiche.est}</span></p>{/if}
-        {#if (change || adjusted) && prev}
-          <!-- Two short lines that can disagree (more energy, but a colder month): each says what it compares. -->
-          <dl class="cmp">
-            {#if change}<div><dt>{m.hero.observed}</dt><dd class="num">{change}</dd></div>{/if}
-            {#if adjusted}<div><dt>{m.hero.adjusted}</dt><dd class="num">{adjusted}</dd></div>{/if}
+        <!-- On a phone its line is held in every view and period, so going from the running month to a day or an older
+             month doesn't pull the board up. -->
+        {#if monthEnd && phone}<p class="month-end num">{monthEnd}<span class="est">{' '}{m.fiche.est}</span></p>
+        {:else if phone}<p class="month-end" aria-hidden="true">&nbsp;</p>{/if}
+        {#if report.linky}
+          <!-- Two short lines that can disagree (more energy, but a colder month): each says what it compares. Their room
+               is held (two rows with a weather place, the baseline's line) so a period without a comparison moves
+               nothing below. -->
+          <dl class="cmp" class:hold={weather.on}>
+            {#if change && prev}<div><dt>{m.hero.observed}</dt><dd class="num">{change}</dd></div>{/if}
+            {#if adjusted && prev}<div><dt>{m.hero.adjusted}</dt><dd class="num">{adjusted}</dd></div>{/if}
           </dl>
-          <p class="muted base">{m.hero.baseline(prevName, prev.pairs)}</p>
+          {#if (change || adjusted) && prev}<p class="muted base">{m.hero.baseline(prevName, prev.pairs)}</p>
+          {:else}<p class="muted base" aria-hidden="true">&nbsp;</p>{/if}
         {/if}
         {#if phone}
           {#if eurParts || (report.linky && parts) || outdoorLine || (kind === 'rad' && p.radiators?.eur != null)}
@@ -332,9 +338,15 @@
   /* « Consommation observée » / « À météo comparable »: label left, change right, one short line each. */
   .cmp {
     display: grid;
+    align-content: start;
     gap: 2px;
+    min-height: calc(13px * 1.45);
     margin: 10px 0 0;
     font-size: 13px;
+    line-height: 1.45;
+  }
+  .cmp.hold {
+    min-height: calc(2 * 13px * 1.45 + 2px);
   }
   .cmp div {
     display: flex;
@@ -349,8 +361,18 @@
     font-weight: 600;
   }
   .base {
+    min-height: 1.45em;
     margin: 2px 0 10px;
     font-size: 12px;
+    line-height: 1.45;
+  }
+  /* A narrow phone (320 px) wraps the baseline: its two lines are held. */
+  /* Below 640 px the baseline (« par rapport à la semaine précédente, sur 7 jours ») can wrap: hold two lines so a
+     view whose report has no comparison (Année) doesn't pull the board up when it lands. */
+  @container board (max-width: 639px) {
+    .base {
+      min-height: 2.9em;
+    }
   }
   .hero :global(.hero-more) {
     margin-top: 2px;
