@@ -50,6 +50,8 @@ export class EnergieData {
   /** Days with a complete curve, kept from the last answer so stepping still works after a failure. */
   available = $state<string[]>([]);
   room = $state<string | null>(null);
+  /** How long the report on screen took to arrive (ms): a slow answer arrives without motion. */
+  took = $state(0);
   /** The view and period whose report failed while another stayed on screen: « Réessayer » asks for it again. */
   failed = $state<{ view: View; period: Span } | null>(null);
   private seq = 0;
@@ -199,6 +201,7 @@ export class EnergieData {
     const v = this.view;
     const p = this.period!;
     const mine = ++this.seq;
+    const started = this.now();
     // The previous report stays on screen, dimmed (aria-busy), until the new one arrives.
     this.loading = true;
     this.error = null;
@@ -208,6 +211,7 @@ export class EnergieData {
       const mainReq = v === 'day' ? chartReq : api.energyReport(p.from, p.to, v, p);
       const [chart, main] = await Promise.all([chartReq, mainReq]);
       if (mine !== this.seq) return;
+      this.took = this.now() - started;
       this.data = { view: v, period: p, chart, main };
       this.failed = null;
       this.loading = false;

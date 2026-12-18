@@ -237,6 +237,20 @@ depends on.
   (`GET /api/auth/servers`). A stored password Cozytouch refuses stops every Overkiz call
   (`auth_rejected`); the pump tries it again only through `Gateway.retry_credentials` (after
   `AUTH_RETRY_FIRST_S`, then every `AUTH_RETRY_EVERY_S`), never poll after poll: an account can lock.
+  A session that ended on a screen that held it lands on `/login?expired=1` (`loginHref(…, expired)`); on a shared
+  display (`#lib/stores/devicePrefs` `wallMode`) the login shows no server, account or simulator details until
+  « Se reconnecter ». Per-device choices (language, détails techniques, the wall display's `wallMode`, `keepAwake`,
+  `wallNight`, `wallRoomOrder`) live in localStorage only and sit in Réglages › « Cet appareil »; nothing keeps a session alive.
+- **« Écran maison » (wall display, `dashboard/WallView`, DESIGN « Écran maison »):** opt-in per device, never
+  chosen by width or user agent; it replaces Maison's tableau on `/` only and always shows « Quitter l’écran
+  maison ». Its rooms keep this device's order (`#lib/wall` `wallOrder`), never re-sorted by state. Writes need
+  current data: on the wall view −/+ are inert while `house.live` is false (reconnecting, waking from sleep until the
+  fresh snapshot), never queued. No aura or other loop runs on it, so it draws nothing at rest (`e2e/wall.spec.ts`
+  checks with rooms heating). It shows no energy, €, history, account, address or place name, and a session that
+  ends there lands on the neutral `/login?expired=1`. The wake lock (`#lib/wakeLock.svelte`, `keepAwake`, off by
+  default) is feature-detected, taken only while visible and wanted, taken again on return, released on exit and at
+  night (`wallNight`), and its state is said as it is. A new version applies there only after `WALL_IDLE_MS` without
+  a touch and with no sheet or dialog open (`#lib/appUpdate`).
 - **Secrets:** the Cozytouch password and the MED API secret (V2 `client_secret`, stored as
   `token`) live only in env vars or `$KELVIN_DATA/account.json` (0600): never in logs, API
   responses, the DB or git. The secret is write-only; the PDL is never logged.
@@ -346,9 +360,10 @@ depends on.
   (`dur()` returns 0 under reduced motion — pass it to every Svelte transition); what moves and why is DESIGN « Motion »:
   only the heat aura loops, selection marks slide (`thumb`), figures roll (`Tick`), data marks arrive once and within
   520 ms (e2e waits for no finite animation), nothing eases while a pointer drags; an e2e reading the DOM right after
-  a change polls, since a leaving node stays for its 150 ms fade (Énergie's old board as an inert `aria-hidden` copy
-  after a view switch, the old period label, Programme's old day header, a skeleton handing over; a `Tick` figure is
-  one text node at rest, its rolling cells `aria-hidden`); Maison's arrival plays once per app session. A sheet's
+  a change polls, since a leaving node stays for its 150 ms fade (the old period label, Programme's old day header, a skeleton handing over; a `Tick` figure is
+  one text node at rest, its rolling cells `aria-hidden`); Énergie's board describes one resolved report (a view
+  switch replaces the old board in the same frame, never under a copy; a slow answer arrives without motion; the
+  report still shown while the next loads is named by a pill, DESIGN « Énergie » States); Maison's arrival plays once per app session. A sheet's
   content stays mounted while it leaves, so a value waiting in it is flushed on close (`flushDrafts`), never on
   unmount. Press feedback is styling only: buttons, chips, tiles and segments scale to 0.97 (`--t-press` in,
   `--t-state` back), grouped-list rows tint instead; −/+ show it on touch down (`pressable`) but still step on the
@@ -358,9 +373,11 @@ depends on.
   control shows the shared dashed→solid edge; controls that can hold focus are paused with
   `aria-disabled` and a guarded handler, never native `disabled`; every route shows skeletons
   before data, never placeholder values; no horizontal scroll from 320 px and CLS < 0.05
-  (e2e checks both). What the server pushes after a screen's first frame never moves it: Maison draws a new or
-  resolved alert on the owner's tap (toast « Afficher », « Mettre à jour »), and its summary chips are one line
-  where a chip that may answer late goes last (DESIGN « Maison »). Buttons use the global `.btn-*` classes. Svelte 5 transitions on an element
+  (e2e checks both). What the server pushes after a screen's first frame never moves it: Maison's alert summary is
+  one line that always exists, whose words follow the server in place (rows on demand in a card over the page), its
+  energy parts hold their place with skeletons, and its summary chips are one line where a chip that may answer late
+  holds a skeleton or goes last (DESIGN « Maison »). Maison draws its rooms as soon as the house is in: nothing else
+  (alerts, tariff, bill) is waited for, and only a missing house shows the whole-page error. Buttons use the global `.btn-*` classes. Svelte 5 transitions on an element
   that a parent mounts inside its own `{#if}` (ChartInspector) need `|global`, or they never play.
   `--tempo-*` tokens are used only by `TempoDot` (DESIGN « Tempo day chip »); `--hc` / `--hp` (Tariff
   blues, HC always hatched) only through `SERIES` / `Swatch` / `seriesBackground` on Énergie, the tariff and the
@@ -372,7 +389,9 @@ depends on.
   `prefers-color-scheme` path); « Maison » is the dashboard at `/` and « Réglages » is `/home` (URLs unchanged);
   orange (`--heat`) only for heating, comfort blocks and a running chauffe temporaire; Tempo colours only when
   the price row in force is Tempo; −/+ is the primary setpoint control and in Programme always changes Confort (during
-  Éco: « Pris en compte à la prochaine plage Confort »; `#lib/setpoint` `primarySetpoint`); setpoint controls send once,
+  Éco: « Confort à 21,0 °C dès 17:30 »; `#lib/setpoint` `primarySetpoint`); a room's control says where its command
+  stands in place (`#lib/send` `commandStage`: « Envoi dans un instant », « En attente du radiateur », « Consigne
+  confirmée »), never a toast per tap; setpoint controls send once,
   1,5 s after the last tap or release, dashed until then, and flush on close (`#lib/send`); a −/+ step comes on the
   release, never on the touch (a scroll starting on −/+, `pointercancel`, changes nothing). Maison is `lib/components/dashboard/` (words in `#lib/dashboard`, energy
   answers in `#lib/stores/dashboardEnergy`). The room sheet (`lib/components/room/`) is a shell overlay in the root
@@ -384,7 +403,9 @@ depends on.
   whose click opens the room sheet over the current page (never a trip to Maison); they are not drawn on Maison
   (its tiles are the rooms). While a sheet is open its row is current (`aria-current="true"`) and the page's own
   nav item stays current underneath; the phone tab bar has no rooms list (tiles on Maison open the sheet). The house actions (Partir…, Tout éteindre, Tout remettre en
-  programme) live on Maison (and « Partir… » in the sidebar), never on Réglages. **Kit:** screens are built from
+  programme) live on Maison (and « Partir… » in the sidebar on the other routes), never on Réglages; Maison has one
+  absence entry (« Partir… », then the « En ce moment » card while one runs), and both house commands confirm with
+  the rooms they change. **Kit:** screens are built from
   the kit in DESIGN « Kit components » (Stepper, RoomTile, IconTile, SummaryChip, Widget, Sheet, GroupedList /
   ListRow (every grouped list; rows richer than a ListRow stay the caller's `.li`), Notice, Segmented `track` | `chips`, DayBar, MiniBars / MiniSpark, TariffBand, Skeleton); a screen that
   needs more extends a kit component additively (optional props, defaults keep the old behaviour) and never forks

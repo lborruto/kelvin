@@ -13,6 +13,7 @@
   import Menu, { type MenuItem } from '../Menu.svelte';
   import PendingEdge from '../PendingEdge.svelte';
   import RadiatorDevices from './RadiatorDevices.svelte';
+  import { qualify } from './qualify';
 
   interface Props {
     room: SetupRoom;
@@ -41,6 +42,8 @@
   const uid = $props.id();
   let name = $derived(roomName(room));
   let twins = $derived(sameNamed(radiators));
+  // Facts and, among identical twins, an ordinal: each row and its « ⋯ » say which radiator it is.
+  let qualifiers = $derived(qualify(radiators, live));
 </script>
 
 <section class="panel room" aria-labelledby="{uid}-name" in:rise out:fade={{ duration: dur(T.exit) }}>
@@ -62,7 +65,7 @@
   {#if radiators.length}
     <ul class="radiators">
       {#each radiators as r (r.id)}
-        <RadiatorDevices radiator={r} live={live[r.id] ?? null} {now} items={radiatorItems?.(r) ?? []} {deviceActions}
+        <RadiatorDevices radiator={r} live={live[r.id] ?? null} {now} qualifier={qualifiers[r.id]} items={radiatorItems?.(r) ?? []} {deviceActions}
           pending={radiatorPending?.(r.id)}>{@render radiatorActions?.(r)}</RadiatorDevices>
       {/each}
     </ul>

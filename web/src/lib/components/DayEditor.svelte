@@ -186,7 +186,7 @@
   {#if locked}
     {#if locked === 'midnight'}<p class="locked-times num">{slotTimes(segs).join(' · ')}</p>{/if}
     <p class="lock"><Icon name="lock" size={16} />{lockText(locked)}</p>
-    <Notice title={m.program.lockedKeepTitle} role={null}>{m.program.lockedKeepBody}</Notice>
+    <Notice title={m.program.lockedKeepTitle} role={null}>{m.program.lockedKeepBody[locked]}</Notice>
   {:else}
     {#if compact}<p class="note hint">{m.program.dragHint(slotStep)}</p>{/if}
     {#if segs.length}

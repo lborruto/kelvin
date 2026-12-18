@@ -16,10 +16,10 @@ describe('RoomBlock', () => {
     expect(screen.getByText('1 radiateur')).toBeInTheDocument();
     expect(screen.getByText(/^HEKLA P · 1\s500\sW · En ligne$/)).toBeInTheDocument();
     expect(screen.getAllByRole('listitem')).toHaveLength(1); // the radiator; its devices one menu item away
-    await fireEvent.click(screen.getByRole('button', { name: 'Actions pour Radiateur (HEKLA P)' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Actions pour Radiateur (HEKLA P · 1\u202f500\u00a0W)' }));
     await fireEvent.click(screen.getByRole('menuitem', { name: 'Voir les appareils (6)' }));
     expect(screen.getAllByRole('listitem')).toHaveLength(7);
-    await fireEvent.click(screen.getByRole('button', { name: 'Actions pour Radiateur (HEKLA P)' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Actions pour Radiateur (HEKLA P · 1\u202f500\u00a0W)' }));
     expect(screen.getByRole('menuitem', { name: 'Masquer les appareils' })).toBeInTheDocument();
   });
 
@@ -51,6 +51,18 @@ describe('RoomBlock', () => {
     expect(onrename).toHaveBeenCalledWith(s.radiators[0]);
   });
 
+  it('identical twins: each row and each « ⋯ » carries a stable ordinal, so the right one is renamed', async () => {
+    const s = setupFixture();
+    const twin = { ...s.radiators[0], id: 'r2', devices: s.radiators[0].devices.map((d) => ({ ...d, id: d.id.replace('r1', 'r2') })) };
+    render(RoomBlock, { room: s.rooms[1], radiators: [twin, s.radiators[0]], now: 0 });
+    expect(screen.getByText(/^n°\s1$/)).toBeInTheDocument();
+    expect(screen.getByText(/^n°\s2$/)).toBeInTheDocument();
+    const one = screen.getByRole('button', { name: 'Actions pour Radiateur (HEKLA P · 1\u202f500\u00a0W · n°\u00a01)' });
+    const two = screen.getByRole('button', { name: 'Actions pour Radiateur (HEKLA P · 1\u202f500\u00a0W · n°\u00a02)' });
+    // r1 sorts first whatever the list order: its row is the second one here.
+    expect(one.compareDocumentPosition(two) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+  });
+
   it('an offline radiator says since when, from the house', () => {
     const s = setupFixture();
     const since = Date.UTC(2026, 9, 15, 12, 32) / 1000;
@@ -66,7 +78,7 @@ describe('RoomBlock', () => {
     const s = setupFixture();
     render(RoomBlock, { room: s.rooms[1], radiators: s.radiators, now: 0 });
     expect(screen.getByText(/^HEKLA P · 1,500\sW · Online$/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Actions for Radiateur (HEKLA P)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Actions for Radiateur (HEKLA P · 1,500\u00a0W)' })).toBeInTheDocument();
   });
 
   it('an empty room says so', () => {

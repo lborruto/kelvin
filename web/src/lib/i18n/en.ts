@@ -80,7 +80,11 @@ export const en: Messages = {
     missedWhileOffline: 'Setting not received (offline when sent)',
     partial: (label: string, n: number, k: number) =>
       `${label} — confirmed for ${int(n)} ${plural(n, { one: 'radiator', other: 'radiators' })}, ${int(k)} offline (setting not received).`,
-    cannotRetry: 'Can’t retry from here: try the action again.'
+    cannotRetry: 'Can’t retry from here: try the action again.',
+    unsent: 'Sending in a moment',
+    awaitRadiator: (n: number) => (n > 1 ? 'Waiting for the radiators' : 'Waiting for the radiator'),
+    setpointConfirmed: 'Setpoint confirmed',
+    answered: (k: number, n: number) => `${int(k)} of ${int(n)} ${plural(n, { one: 'radiator', other: 'radiators' })} answered`
   },
   banner: {
     offline: (time: string | null) => (time ? `Offline · data from ${time}` : 'Offline'),
@@ -90,7 +94,10 @@ export const en: Messages = {
     passwordChanged: 'Cozytouch refuses the password: sign in again',
     unreachable: 'Can’t reach Cozytouch',
     unreachableAt: (time: string) => `Can’t reach Cozytouch — data from ${time}`,
-    signInAgain: 'Sign in again'
+    signInAgain: 'Sign in again',
+    scopePaused: 'All rooms: last known readings · controls paused',
+    scopeStale: 'All rooms: last known readings',
+    scopeEmpty: 'No data saved on this device yet'
   },
   mode: { off: 'Off', manual: 'Manual', program: 'Schedule', other: 'Other', mixed: 'Mixed' },
   modeSwitch: {
@@ -125,7 +132,16 @@ export const en: Messages = {
     allOff: 'Turn everything off',
     allProgram: 'Put everything back on schedule',
     confirmTitle: 'Turn everything off?',
-    confirmBody: 'Every room switches off. To turn them back on: Home › Put everything back on schedule.'
+    confirmBody: 'Every room switches off. To turn them back on: Home › Home actions › Put everything back on schedule.',
+    confirmOffRooms: (rooms: string[]) =>
+      `${list(rooms)} ${rooms.length > 1 ? 'switch' : 'switches'} off. To turn them back on: Home › Home actions › Put everything back on schedule.`,
+    confirmOffNone: 'Every room is already off.',
+    confirmProgramTitle: 'Put everything back on schedule?',
+    confirmProgramRooms: (rooms: string[]) => `${list(rooms)} ${rooms.length > 1 ? 'go' : 'goes'} back to ${rooms.length > 1 ? 'their' : 'its'} schedule.`,
+    confirmProgramNone: 'Every room already follows its schedule.',
+    confirmOffline: (names: string[]) =>
+      names.length === 1 ? `${names[0]} is offline: it may not receive it.` : `${list(names)} are offline: they may not receive it.`,
+    confirmProgram: 'Back on schedule'
   },
   page: {
     title: (name: string) => `${name} · Kelvin`,
@@ -138,7 +154,8 @@ export const en: Messages = {
     details: 'Details',
     code: 'Code',
     time: 'Time',
-    route: 'Address'
+    route: 'Address',
+    stillWorks: 'Your radiators keep their last setting.'
   },
   prov: {
     source: 'Source',
@@ -217,6 +234,8 @@ export const en: Messages = {
     presenceDetected: 'Presence detected',
     heatingNow: 'Heating',
     target: (t: string) => `target ${t}`,
+    comfortFrom: (temp: string, time: string | null, tomorrow = false) =>
+      time ? `Comfort at ${temp} from ${tomorrow ? 'tomorrow ' : ''}${time}` : `Comfort at ${temp} from the next period`,
     title: 'Room',
     windowOpen: 'Window open',
     windowNotice: 'Window open, reported by the radiator: the room is losing its heat.',
@@ -331,7 +350,7 @@ export const en: Messages = {
     notRunning: (mode: string) => `The room is in ${mode} mode: this schedule applies in Schedule mode.`,
     ecoRest: 'Outside comfort periods, the room is on eco.',
     howTo: 'How to edit',
-    howToBody: `Choose a day. Tap its bar to add a period (3 at most), drag it to move it, pull its edges to adjust it, or type the times. Keyboard: arrows ±15${NB}min, Delete removes the period. Nothing is sent until you press Send.`,
+    howToBody: `Choose a day. Tap its bar to add a period (3 at most), drag it to move it, pull its edges to adjust it, or type the times. Keyboard: arrows ±15${NB}min, Delete removes the period. On a touch screen, tap a day or a period, then set its times alongside: scrolling changes nothing. Nothing is sent until you press Send.`,
     week: 'Week',
     todayTag: 'today',
     edited: 'edited',
@@ -369,7 +388,10 @@ export const en: Messages = {
     lockedTag: 'locked',
     lockedShort: { midnight: 'ends at midnight', unrecognised: 'not recognised' },
     lockedKeepTitle: 'This day stays as the radiator has it.',
-    lockedKeepBody: 'Kelvin sends it back unchanged with every send. No copy lands on this day.',
+    lockedKeepBody: {
+      midnight: 'A period on this day runs until midnight, a time Kelvin cannot write. Its current times are sent back unchanged with every send, and no copy lands on this day. To edit it here, make that period end before midnight in the Cozytouch app.',
+      unrecognised: 'The radiator describes this day in a way Kelvin cannot read (more than 3 periods, for example). Its current times are sent back unchanged with every send, and no copy lands on this day. To edit it, use the Cozytouch app: with 3 periods at most it becomes editable here again.'
+    },
     lockedNotOffered: (days: string, n: number) => (n > 1 ? `${days} are locked: they are not offered.` : `${days} is locked: it is not offered.`),
     sendStopped: 'Send stopped',
     howToPhone: 'Choose a day, then tap a comfort period to change its times and its days. Nothing is sent until you press Send.',
@@ -384,12 +406,20 @@ export const en: Messages = {
     endLater: 'End later',
     appliesTo: 'Applies to',
     noRoomOn: (day: string) => `${day}: no room for this period (3 at most, no overlap).`,
-    removeOnDays: (n: number) => `Remove this period on ${int(n)} days`,
     removed: (n: number) => (n > 1 ? `Period removed on ${int(n)} days.` : 'Period removed.'),
     restore: 'Restore',
     removeShort: 'Remove',
     offStep: (n: number) => `These times aren’t on the ${int(n)}-minute step: adjust them first.`,
-    done: 'Done'
+    done: 'Done',
+    scope: (days: string, n: number) => `${days} · ${int(n)} ${plural(n, { one: 'day', other: 'days' })}`,
+    scopeOne: (day: string) => `${day} only`,
+    dayRange: (from: string, to: string) => `${from} to ${to}`,
+    onlyDay: (day: string) => `${day} only`,
+    allDays: (n: number) => `All ${int(n)} days`,
+    removeOn: (n: number) => `Remove on ${int(n)} days`,
+    draftDays: (n: number) => `Draft · ${int(n)} ${plural(n, { one: 'day', other: 'days' })} changed`,
+    draftNote: 'Kept as a draft: nothing is sent until you press Send.',
+    draftKept: (n: number) => `Draft · ${int(n)} ${plural(n, { one: 'day', other: 'days' })} changed. Nothing is sent until you press Send.`
   },
   roomChart: {
     slider: (chart: string) => `${chart}: read moment by moment`,
@@ -583,8 +613,11 @@ export const en: Messages = {
   },
   hero: {
     estimate: 'estimate',
-    compare: (change: string, prev: string, n: number) =>
-      `${change} consumption compared with ${prev}, over ${int(n)} comparable ${plural(n, { one: 'day', other: 'days' })}`,
+    observed: 'Observed consumption',
+    adjusted: 'Weather-adjusted',
+    baseline: (prev: string, n: number) => `compared with ${prev}, over ${int(n)} comparable ${plural(n, { one: 'day', other: 'days' })}`,
+    monthEnd: (value: string) => `Expected by month end: ${value}`,
+    details: 'Details',
     missing: (n: number) => `Partial data: ${int(n)} ${plural(n, { one: 'day', other: 'days' })} missing.`,
     notCounted: 'The energy of those days isn’t counted in the cost.',
     split: (n: number) =>
@@ -600,10 +633,15 @@ export const en: Messages = {
     group: 'Period shown', prev: 'Previous period', next: 'Next period',
     latest: { day: 'Latest day', week: 'Latest week', month: 'Latest month', year: 'Latest year' }
   },
-  bars: { empty: 'No data yet.', period: 'Period', bars: (label: string) => `Chart bars: ${label}` },
+  bars: { empty: 'No data yet.', period: 'Period', bars: (label: string) => `Chart bars: ${label}`,
+    measuredTo: (d: string) => `to ${d}`,
+    ahead: 'to come',
+    weatherAhead: 'weather forecast',
+    measuredSpoken: (d: string) => `Measured to ${d}, the following days are still to come`
+  },
   outdoorLine: {
     legend: 'Outdoor temperature',
-    forecast: 'forecast',
+    forecast: 'weather forecast',
     unitTemp: '°C',
     unitWh: 'Wh',
     tick: (t: string) => `${t}°`,
@@ -839,7 +877,11 @@ export const en: Messages = {
     drillCurve: (d: string) => `Show the curve of ${d}`,
     curveShown: (d: string) => `Load curve, ${d}`,
     retry: 'Retry',
-    failedPeriod: (period: string, error: string) => `${period}: ${error}`,
+    failTitle: (period: string) => `${period}: couldn’t load`,
+    failKept: (shown: string) => `Still on screen: ${shown}.`,
+    failNone: 'Radiators, Home and Schedule are not affected.',
+    stale: (shown: string) => `Showing ${shown} · loading…`,
+    sectionKept: 'The period’s other figures are still shown.',
     settings: 'Open Linky',
     renew: 'Paste the API secret',
     statusFailed: 'Linky status unavailable.',
@@ -942,16 +984,12 @@ export const en: Messages = {
     tempLabel: 'Away temperature',
     frost: 'frost protection from 7°C',
     during: 'while away',
-    consequence: (n: number, temp: string, t: string) =>
-      n === 1
-        ? `The room will go to ${temp} until ${t}, then back to its settings.`
-        : `The ${int(n)} rooms will go to ${temp} until ${t}, then back to their settings.`,
-    consequenceOpen: (n: number, temp: string) =>
-      n === 1
-        ? `The room will go to ${temp} until you’re back, then back to its settings.`
-        : `The ${int(n)} rooms will go to ${temp} until you’re back, then back to their settings.`,
-    offline: (names: string[], n: number) =>
-      n === 1 ? `${names[0]} is offline: it may not get the setting.` : `${list(names)} are offline: they may not get the setting.`,
+    scope: (n: number) => (n === 0 ? 'No room is answering right now' : `Setting requested for ${int(n)} ${plural(n, { one: 'room', other: 'rooms' })}`),
+    scopeOffline: (names: string[]) => `${list(names)} offline`,
+    scopePartial: (name: string, k: number, n: number) => `${name}: ${int(k)} of ${int(n)} ${plural(n, { one: 'radiator', other: 'radiators' })} offline`,
+    scopeOff: (names: string[], n: number) => (n === 1 ? `${names[0]} stays off` : `${list(names)} stay off`),
+    outcome: (temp: string, t: string) => `At ${temp} until ${t}, then each room goes back to its setting.`,
+    outcomeOpen: (temp: string) => `At ${temp} until you’re back, with no end date, then each room goes back to its setting.`,
     noRoom: 'No radiator takes a temperature: going away would change nothing.',
     allOff: 'Every room is off: going away would change nothing.',
     go: 'Go away',
@@ -993,7 +1031,10 @@ export const en: Messages = {
     cardMcp: (n: number) => `${int(n)} ${plural(n, { one: 'MCP token', other: 'MCP tokens' })}`,
     darkOnly: 'Kelvin uses a dark theme.',
     unavailable: 'Unavailable right now',
-    display: 'Display',
+    display: 'This device',
+    displayNote: 'These settings apply to this screen only.',
+    routineAlerts: (n: number) => `${int(n)} ${plural(n, { one: 'alert', other: 'alerts' })} on Home`,
+    routineSee: 'Nothing to set here',
     tariffLoadFailed: 'Couldn’t load the tariff.',
     linkyLoadFailed: 'Couldn’t load the Linky status.',
     logoutFailed: 'Couldn’t sign out. Try again.'
@@ -1098,6 +1139,7 @@ export const en: Messages = {
     fixNote: (date: string) => `Corrects past costs since ${date}.`,
     historyMeta: (n: number) => `${int(n)} ${plural(n, { one: 'row', other: 'rows' })}`,
     draft: 'draft',
+    draftRestored: 'Your unsaved changes are back.',
     sinceDate: (date: string) => `Since ${date}`,
     prefill: (kva: string, slots: string) => `Prefilled from your Enedis contract (${kva}${NB}kVA, off-peak ${slots}). Add your prices including tax.`,
     option: 'Tariff option',
@@ -1200,9 +1242,16 @@ export const en: Messages = {
     change: 'Change',
     serverFixed: 'To change server, start from a fresh install (see the README).',
     show: 'Show password',
-    firstClaim: 'First sign-in: this account becomes the home’s account.',
     forgot: 'Forgot your password? Change it in the Cozytouch app.',
-    forgotServer: (name: string) => `Forgot your password? Change it in the ${name} app.`
+    forgotServer: (name: string) => `Forgot your password? Change it in the ${name} app.`,
+    claimTitle: 'First setup',
+    claimBody: (server: string) => `This account and the ${server} server become the home’s. Changing them later takes a fresh install.`,
+    help: 'Help',
+    wrongAccountHelp: 'Use the account that set Kelvin up: its email is in Settings › Account on a device already signed in.',
+    expired: 'Your session has ended. Sign in again to carry on.',
+    sharedTitle: 'Screen signed out',
+    sharedBody: 'This screen’s session has ended. Someone in the household can sign it back in.',
+    sharedAction: 'Sign in again'
   },
   devices: {
     // Rooms and devices (UX batch 10)
@@ -1220,6 +1269,8 @@ export const en: Messages = {
     hideDevices: 'Hide devices',
     devicesOf: (name: string) => `Devices of ${name}`,
     sameName: 'Two radiators share a name: rename them to tell them apart.',
+    ordinal: (n: number) => `No.${NB}${int(n)}`,
+    renameField: (name: string) => `New name for ${name}`,
     bridgeName: 'Radio bridge (io-homecontrol)',
     wifiName: 'Box Wi-Fi',
     notReported: '— not reported by the box',
@@ -1262,7 +1313,6 @@ export const en: Messages = {
     create: 'Create',
     rename: 'Rename',
     roomField: 'Room name',
-    radiatorField: 'Radiator name',
     save: 'Save',
     deleteRoom: 'Delete room',
     deleteTitle: (name: string) => `Delete ${name}?`,
@@ -1641,7 +1691,6 @@ export const en: Messages = {
     energyLink: 'Energy',
     offNote: 'The room isn’t heating.',
     offNoteShort: 'Not heating',
-    waitShort: (time: string | null) => (time ? `Comfort at ${time}` : 'Comfort from the next period'),
     nextAt: (level: string, time: string) => `${level} → ${time}`,
     arrowAt: (time: string) => `→ ${time}`,
     arrowLevel: (level: string, time: string) => `→ ${level} ${time}`,
@@ -1660,25 +1709,54 @@ export const en: Messages = {
     awayEvery: 'every room',
     awayEveryBut: (names: string[]) => `every room · ${list(names)} offline`,
     awayRestoring: 'Restoring…',
-    awayEnd: 'End',
+    awayEnd: 'End away mode',
+    awayExtend: 'Extend…',
     boostLine: (rooms: string, temp: string, t: string) => `${rooms} · ${temp} until ${t}`,
     boostThen: 'then back to the previous setting',
     boostStop: 'Stop',
     boostStopLabel: (rooms: string) => `Stop the boost: ${rooms}`,
     wholeHome: 'The whole home',
-    awayEndLabel: 'End away mode',
     alerts: (n: number) => `Alerts · ${int(n)}`,
     dismissAll: 'Dismiss all',
-    alertsUpdate: 'Update',
-    alertsUpdateLabel: 'Update the alerts',
-    alertsNew: (n: number) => `${int(n)} new ${plural(n, { one: 'alert', other: 'alerts' })}`,
-    alertsShow: 'Show',
+    alertsCount: (n: number) => `${int(n)} ${plural(n, { one: 'alert', other: 'alerts' })}`,
+    alertsMore: (n: number) => `+${int(n)}`,
+    alertsLead: (n: number) => `${int(n)} ${plural(n, { one: 'alert', other: 'alerts' })}: `,
+    alertsOthers: (n: number) => `, and ${int(n)} ${plural(n, { one: 'other', other: 'others' })}`,
+    alertsDetails: 'Alert details',
+    alertsNewSay: (n: number, top: string) =>
+      n > 1 ? `${int(n)} new alerts: ${top}, and ${int(n - 1)} ${plural(n - 1, { one: 'other', other: 'others' })}` : `New alert: ${top}`,
+    alertsError: 'Alerts unavailable',
+    statusOk: (t: string | null) => (t ? `No alerts · reading at ${t}` : 'No alerts'),
+    statusRefreshing: (t: string | null) => (t ? `Refreshing… · reading from ${t}` : 'Refreshing…'),
+    statusOffline: (t: string | null) => (t ? `Offline · reading from ${t}` : 'Offline'),
+    statusCozytouch: (t: string | null) => (t ? `Cozytouch unreachable · reading from ${t}` : 'Cozytouch unreachable'),
+    alertShort: {
+      unreachable: (where: string) => `${where} offline`,
+      ecowatt: (level: number, when: string) => `EcoWatt ${level >= 3 ? 'red' : 'orange'} ${when}`,
+      today: 'today',
+      tomorrow: 'tomorrow',
+      on: (day: string) => `on ${day}`,
+      tempoRed: 'Tempo red tomorrow',
+      priceChange: (day: string) => `New prices on ${day}`,
+      consentExpiring: 'Linky access to renew',
+      consentExpired: 'Linky access expired',
+      commandFailed: 'A command failed',
+      linkyStalled: 'Linky readings late',
+      hcChanged: 'Off-peak hours changed',
+      awayOpenLong: (days: number) => `Away for ${int(days)} days`
+    },
+    energyMissing: {
+      month: 'This month’s bill unavailable',
+      tariff: 'Tariff unavailable'
+    },
+    energyMissingHint: 'The rooms stay controllable.',
+    houseMenu: 'Home actions',
     billTitle: (month: string, day: number) => `${month}, to the ${ordinal(day)}`,
     billSub: 'standing charge included',
     billEnd: (eur: string) => `≈${NB}${eur} by month end`,
-    billDays: (n: number, of: number) => `${int(n)} / ${int(of)} days`,
+    billDays: (n: number, of: number) => `Linky: ${int(n)} / ${int(of)} days`,
     billPrev: (month: string, eur: string) => `${month}: ${eur}`,
-    billProgress: (n: number, of: number) => `Day ${int(n)} of ${int(of)} of the month`,
+    billProgress: (n: number, of: number) => `Linky: ${int(n)} ${plural(n, { one: 'day', other: 'days' })} measured out of ${int(of)}`,
     billEnergy: 'Energy',
     billSubscription: 'Standing charge',
     billKwh: 'Consumption',
@@ -1696,8 +1774,7 @@ export const en: Messages = {
     todayProgram: 'Today’s schedule',
     progLastKnown: 'last known',
     dayBar: (name: string, slots: string) => `${name}: comfort ${slots}`,
-    dayBarEmpty: (name: string) => `${name}: no comfort period today`,
-    more: 'More actions for the home'
+    dayBarEmpty: (name: string) => `${name}: no comfort period today`
   },
   roomSheet: {
     setpoint: (level: string) => `Setpoint ${level}`,
@@ -1714,7 +1791,8 @@ export const en: Messages = {
     readSetpoint: 'Setpoint read',
     measured: 'Measured temperature',
     thenLevel: (level: string, temp: string) => `then ${level} ${temp}`,
-    waitComfort: (time: string | null) => (time ? `Applies from the next comfort period (${time})` : 'Applies from the next comfort period'),
+    boostUntil: (time: string) => `Boost until ${time}`,
+    boostPlan: (name: string, duration: string, time: string, tomorrow: boolean) => `${name} · ${duration}, until ${tomorrow ? 'tomorrow ' : ''}${time}`,
     heatNow: 'Heat now…',
     inRoom: 'in the room',
     inRoomTop: 'In the room',
@@ -1993,5 +2071,35 @@ export const en: Messages = {
       no_normals: 'seasonal normals not available yet',
       weather_missing: 'weather missing for a day of the month'
     } as Record<string, string>
+  },
+  // « Écran maison » (TABLET.md): the wall display on Maison and its choices in Réglages › Cet appareil.
+  wall: {
+    label: 'Wall display',
+    hint: 'Home in large type, room by room, for a tablet on a stand or on the wall. On this device only.',
+    exit: 'Leave the wall display',
+    links: 'Other screens',
+    fresh: 'Up to date',
+    old: (t: string) => `Last reading at ${t}`,
+    checking: (t: string) => `Reading from ${t} · checking…`,
+    checkingNone: 'Checking…',
+    lost: (t: string) => `Offline · reading from ${t}`,
+    lostNone: 'Offline',
+    held: 'Controls wait for current data',
+    outside: (v: string) => `Outside ${v}`,
+    offlineNote: 'No control until it answers',
+    keepAwake: 'Keep screen on',
+    keepAwakeHint: 'On the wall display, while it is shown.',
+    keepAwakeOff: 'Off: the tablet goes to sleep as usual.',
+    awake: {
+      active: 'Screen kept on',
+      released: 'May sleep: the browser took the screen back',
+      insecure: 'Not available here: the browser only allows it over https',
+      unsupported: 'Not available in this browser',
+      denied: 'Refused by the browser'
+    } as Record<string, string>,
+    night: 'Dim at night (22:00 – 07:00)',
+    nightHint: 'The wall display dims and may go to sleep; a first touch wakes it without changing anything.',
+    nightOn: 'Night: screen dimmed',
+    wake: 'Touch to wake'
   }
 };

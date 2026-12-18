@@ -26,6 +26,7 @@ const settings: SettingsView = { tariff: hchp, prefill: null };
 const field = (label: string) => screen.getByLabelText(label) as HTMLInputElement;
 
 beforeEach(() => {
+  sessionStorage.clear(); // the editor keeps its draft per tab
   vi.clearAllMocks();
   vi.mocked(api.putTariffDoc).mockResolvedValue(settings as never);
 });
@@ -67,6 +68,33 @@ describe('TariffForm editor (Maison › Tarif)', () => {
     a.unmount();
     render(TariffForm, { settings, onsaved: vi.fn() });
     expect(screen.queryByRole('button', { name: 'Annuler' })).toBeNull();
+  });
+  it('keeps an unsaved draft through a remount (navigation, rotation), drops it on « Annuler » and on save', async () => {
+    const first = render(TariffForm, { settings, onsaved: vi.fn(), oncancel: vi.fn() });
+    await fireEvent.input(field('Prix heures creuses (€/kWh)'), { target: { value: '0,1999' } });
+    first.unmount();
+    const again = render(TariffForm, { settings, onsaved: vi.fn(), oncancel: vi.fn() });
+    expect(field('Prix heures creuses (€/kWh)').value).toBe('0,1999');
+    expect(screen.getByText('Votre saisie non enregistrée est reprise.')).toBeInTheDocument();
+    // A correction is another draft: it starts from the tariff.
+    again.unmount();
+    const fix = render(TariffForm, { settings, onsaved: vi.fn(), mode: 'fix', oncancel: vi.fn() });
+    expect(field('Prix heures creuses (€/kWh)').value).toBe('0,2068');
+    fix.unmount();
+    const third = render(TariffForm, { settings, onsaved: vi.fn(), oncancel: vi.fn() });
+    await fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+    third.unmount();
+    render(TariffForm, { settings, onsaved: vi.fn() });
+    expect(field('Prix heures creuses (€/kWh)').value).toBe('0,2068');
+    expect(sessionStorage.length).toBe(0);
+  });
+  it('a draft started from another tariff (saved elsewhere since) is dropped', async () => {
+    const a = render(TariffForm, { settings, onsaved: vi.fn() });
+    await fireEvent.input(field('Prix heures creuses (€/kWh)'), { target: { value: '0,1999' } });
+    a.unmount();
+    const other: SettingsView = { tariff: { ...hchp, kva: 12 }, prefill: null };
+    render(TariffForm, { settings: other, onsaved: vi.fn() });
+    expect(field('Prix heures creuses (€/kWh)').value).toBe('0,2068');
   });
   it('no longer carries the price history (the page holds it in a Disclosure)', () => {
     render(TariffForm, { settings, onsaved: vi.fn() });

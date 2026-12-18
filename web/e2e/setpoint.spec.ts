@@ -50,10 +50,11 @@ test('Programme during Éco: the dial reads Confort, says when it applies, and o
   const sheet = page.getByRole('dialog', { name: 'Salon' });
   const primary = sheet.getByRole('group', { name: 'Consigne Confort' });
   await expect(primary).toBeVisible({ timeout: 20_000 });
-  // The big figure is Confort, labelled in words; the room's reading is a sentence under it.
+  // The big figure is Confort, labelled in words; the room's reading sits by its name (audit 2026-12-18 §2.1), and
+  // the sentence under the dial says the value and when it applies.
   await expect(primary.locator('.top')).toHaveText('Consigne Confort');
-  await expect(primary.locator('.under')).toContainText(/\d+,\d\s°C\s+dans la pièce/);
-  await expect(sheet.getByText(/^Pris en compte à la prochaine plage Confort \((06:15|08:30)\)/)).toBeVisible();
+  await expect(sheet.locator('.hd .idrow')).toHaveText(/^Salon\s*·\s\d+,\d\s°C\s+dans la pièce$/);
+  await expect(sheet.getByText(/^Confort à \d+,\d\s°C dès (demain )?(06:15|08:30)$/)).toBeVisible();
   await expect(sheet.locator('.st')).toContainText('Programme · Éco jusqu’à');
   await expect(sheet.getByRole('group', { name: 'Consigne Éco' })).toHaveCount(0);
   expect(await serious(page)).toEqual([]);
@@ -73,11 +74,14 @@ test('five quick taps on + send one command, 1,5 s after the last, with the fina
   const earlier = await seen(page);
   const plus = primary.getByRole('button', { name: 'Augmenter Consigne Confort' });
   for (let i = 0; i < 5; i++) await plus.click();
-  // Shown at once, dashed (not sent yet), and nothing on the wire while the taps go on.
+  // Shown at once, dashed (not sent yet), said once in words by the status line, and nothing on the wire while the
+  // taps go on; then the wait for the radiators, in the same place.
   await expect(primary.getByRole('status')).toContainText(String(before + 2.5).replace('.', ','));
   await expect(primary).toHaveClass(/pending/);
+  await expect(sheet.locator('.pend')).toHaveText('Envoi dans un instant');
   expect(sent).toEqual([]);
   await expect.poll(() => sent.length).toBe(1);
+  await expect(sheet.locator('.pend')).toHaveText(/En attente des radiateurs|Consigne confirmée/);
   await page.waitForTimeout(500);
   expect(sent).toEqual([{ kind: 'comfort', value: before + 2.5 }]);
   // The simulator's command log holds exactly one new command for these taps, with the final value.
@@ -210,4 +214,86 @@ test('−/+ and the dial share one unsent value: each continues from the figure 
   expect(sent).toEqual([{ kind: 'comfort', value: before + 1.5 }]);
   await put(page, 'comfort', before);
   await expect(figure).toContainText(text(before), { timeout: 20_000 });
+});
+
+// Audit 2026-12-18 §2.1: a Maison tile says, in its state line, where the owner's −/+ stands: the value waiting for
+// the idle send, the wait for the radiators, then « Consigne confirmée » — never a toast per tap. The send is held
+// 1,2 s on the wire so the wait is seen. On a phone, where the tile carries its −/+.
+test.describe('Maison tile on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+  test('a Maison tile says « Envoi dans un instant », then « En attente des radiateurs », then « Consigne confirmée »', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'shared simulator state: one project runs it');
+    await pinYesterdayAt(page, 23, 30);
+    await page.route('**/api/rooms/p-salon/setpoint', async (route) => {
+      await new Promise((r) => setTimeout(r, 1200));
+      await route.continue();
+    });
+    await page.goto('/');
+    const tile = page.locator('article.rt', { hasText: 'Salon' });
+    const ctl = tile.getByRole('group', { name: /Confort/ });
+    await expect(ctl).toBeVisible({ timeout: 20_000 });
+    // Éco: the state line says the value and when it applies; the reading is named.
+    await expect(tile.locator('.sw')).toHaveText(/^(Éco|En chauffe) · Confort à \d+,\d° dès (demain )?\d\d:\d\d$/);
+    await expect(tile.locator('.rc')).toHaveText('dans la pièce');
+    const before = num(await ctl.getByRole('status').textContent());
+    const earlier = await seen(page);
+    await ctl.getByRole('button', { name: /^Augmenter/ }).click();
+    await expect(tile.locator('.sw')).toHaveText('Envoi dans un instant');
+    await expect(tile.locator('.sw')).toHaveText('En attente des radiateurs', { timeout: 3000 });
+    await expect(tile.locator('.sw')).toHaveText('Consigne confirmée', { timeout: 20_000 });
+    await expect.poll(() => logged(page, 'comfort', earlier), { timeout: 20_000 }).toEqual([before + 0.5]);
+    await put(page, 'comfort', before);
+  });
+});
+
+// « 1 radiateur sur 2 a répondu » comes only from the server's exact offline list: here the answer is faked so Salon's
+// second radiator is offline, nothing reaches the simulator.
+test('a partial answer says how many of the room’s radiators answered, exactly', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'one project runs it');
+  await page.route('**/api/rooms/p-salon/setpoint', async (route) => {
+    const body = route.request().postDataJSON();
+    const snap = await (await page.request.get('/api/house')).json();
+    const ids: string[] = snap.house.rooms.find((r: { id: string }) => r.id === 'p-salon').radiator_ids;
+    const pending = { id: 'e2e-partial', label: 'Salon', label_code: 'setpoint', label_params: { name: 'Salon', ...body }, radiator_ids: ids, status: 'confirmed', error: null, created_at: Date.now() / 1000, expected: {}, offline: ids.slice(1) };
+    await route.fulfill({ status: 202, json: { pending } });
+  });
+  await page.goto('/?sheet=p-salon');
+  const sheet = page.getByRole('dialog', { name: 'Salon' });
+  const primary = sheet.locator('.dial');
+  await expect(primary).toBeVisible({ timeout: 20_000 });
+  await primary.getByRole('button', { name: /^Augmenter/ }).click();
+  await expect(sheet.locator('.pend')).toHaveText('1 radiateur sur 2 a répondu', { timeout: 5000 });
+  await expect(sheet.locator('.pend').getByRole('button', { name: 'Réessayer' })).toHaveCount(0);
+});
+
+// Audit 2026-12-18 §2.2, on the smallest phone: « Chauffer maintenant… » is whole at rest; opening the details shows
+// their first heading and chart; closing them comes back to the dial; the boost form keeps the room and says its plan.
+test.describe('room sheet at 320 × 568', () => {
+  test.use({ viewport: { width: 320, height: 568 } });
+  test('the primary action is whole, details reveal their chart, the boost form says its plan', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'one project runs it');
+    await page.goto('/?sheet=p-salon');
+    const sheet = page.getByRole('dialog', { name: 'Salon' });
+    const heat = sheet.getByRole('button', { name: /Chauffer maintenant…$/ });
+    await expect(heat).toBeVisible({ timeout: 20_000 });
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity));
+    const inside = async (sel: string) =>
+      page.evaluate((sel) => {
+        const sc = document.querySelector('dialog[open] .content')!.getBoundingClientRect();
+        const b = document.querySelector(`dialog[open] ${sel}`)!.getBoundingClientRect();
+        return b.top >= sc.top - 1 && b.bottom <= sc.bottom + 1;
+      }, sel);
+    expect(await inside('.prim')).toBe(true);
+    const more = sheet.getByRole('button', { name: 'Programme, températures, radiateurs' });
+    await more.click();
+    await expect.poll(() => inside('.rest h3')).toBe(true);
+    await expect.poll(() => inside('.more-btn')).toBe(true);
+    await more.click();
+    await expect.poll(() => inside('.prim')).toBe(true);
+    await expect(more).toBeFocused();
+    await heat.click();
+    await expect(sheet.locator('.plan')).toHaveText(/^Salon · 2\sh, jusqu’à (demain )?\d\d:\d\d$/);
+    await expect.poll(() => inside('.plan')).toBe(true);
+    await expect(sheet.getByRole('button', { name: 'Lancer' })).toBeVisible();
+  });
 });

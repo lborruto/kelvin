@@ -1,6 +1,6 @@
 <!-- The month so far (Tableau §3 « BillWidget »): « Octobre, jusqu’au 15 », the € with the subscription (kWh
-     without a tariff), the month's end ≈ (the report's projection, « est. »), how far into the month we are and
-     last month's figure. A Fig: the exact parts in its Fiche, Linky and the tariff as its source. Hidden by the
+     without a tariff), the month's end ≈ (the report's projection, « est. »), the days Linky has measured out of the month's (never the
+     calendar's progress: the figure stops at the last measured day, so does the bar) and last month's figure. A Fig: the exact parts in its Fiche, Linky and the tariff as its source. Hidden by the
      caller without Linky. `compact` is the phone's half-width card. -->
 <script lang="ts">
   import type { EnergyReport } from '#lib/api/types.js';
@@ -43,7 +43,9 @@
   // Plan 15 (spec §7.3): the month end « selon la météo » says its method in the Fiche.
   let allRows = $derived(pm?.method === 'weather' ? [...rows, { label: m.maison.billMethod, value: m.weatherCost.projWeather }] : rows);
   let prov = $derived(provenance('linky-day', { day: report.last_day }, now));
-  let pct = $derived(Math.min(100, Math.max(0, (s.day / s.days) * 100)));
+  /** Days measured this month: the same last day as the title, so the bar and the figure cover one period. */
+  let measured = $derived(last ?? 0);
+  let pct = $derived(Math.min(100, Math.max(0, (measured / s.days) * 100)));
 </script>
 
 <Widget {title} aside={compact || !priced ? undefined : m.maison.billSub} {span} pad={compact ? 'sm' : 'md'} class="bill">
@@ -52,9 +54,9 @@
     {#if end && !compact}<a class="end muted" href="{ROUTES.energy}#{ENERGY_ANCHORS.projection}">{m.maison.billEnd(end)} <span class="note">{m.fiche.est}</span></a>{/if}
   </div>
   {#if end && compact}<p class="note end-c">{m.maison.billEnd(end)} {m.fiche.est}</p>{/if}
-  <div class="bar" role="img" aria-label={m.maison.billProgress(s.day, s.days)}><i style:width="{pct}%"></i></div>
+  <div class="bar" role="img" aria-label={m.maison.billProgress(measured, s.days)}><i style:width="{pct}%"></i></div>
   {#if !compact}
-    <p class="foot note"><span>{m.maison.billDays(s.day, s.days)}</span>{#if prevText}<span>{m.maison.billPrev(monthWord(s.prevFrom), prevText)}</span>{/if}</p>
+    <p class="foot note"><span>{m.maison.billDays(measured, s.days)}</span>{#if prevText}<span>{m.maison.billPrev(monthWord(s.prevFrom), prevText)}</span>{/if}</p>
   {/if}
 </Widget>
 

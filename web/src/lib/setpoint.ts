@@ -8,7 +8,7 @@ import type { RoomStatus } from './status';
 
 /** What the tile and sheet −/+ change (owner decision 2026-10-29, replacing Tableau decision 4): Manuel → `manual`;
  * Programme → always **Confort** (`comfort`), whichever level runs now: during an Éco period the new Confort
- * applies from the next comfort slot (`waiting`, the line « Pris en compte à la prochaine plage Confort »), and
+ * applies from the next comfort slot (`waiting`, the line « Confort à 21,0 °C dès 17:30 »), and
  * Éco stays editable in « Températures du programme »; Chauffe temporaire → the boost temperature (sent again
  * with the same end). Arrêt, an open window, offline, read-only, an absence, a restore in progress or a mode
  * Kelvin cannot set → no stepper (`null`). */

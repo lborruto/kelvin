@@ -170,12 +170,18 @@ test('an offline room: a calm notice in its panel, the alert in Home (neutral), 
   await expect(sheet.getByText(/Chambre 2\s:\sradiateur hors ligne/)).toHaveCount(0);
   await expect(sheet.locator('.bad')).toHaveCount(0);
   await expect(sheet.locator('.head .fig')).toHaveCount(0); // no reading for an offline room
+  // Réglages does not list it again (nothing to fix there): one row to Maison, where it is dismissed.
   await page.goto('/home#alerts');
-  const list = page.locator('#alerts');
+  await expect(page.locator('#alerts').getByText(/Chambre 2\s:\sradiateur hors ligne/)).toHaveCount(0);
+  await page.locator('#alerts').getByRole('link', { name: /alertes? sur Maison/ }).click();
+  await expect(page).toHaveURL(/\/$/);
+  // Maison's alert summary line opens its rows over the page.
+  await page.getByRole('button', { name: /^\d+ alertes?\s:/ }).click();
+  const list = page.getByRole('region', { name: 'Détail des alertes' });
   const callout = list.getByText(/Chambre 2\s:\sradiateur hors ligne/);
   await expect(callout).toBeVisible();
   await list.getByRole('button', { name: /^Masquer\s:\sChambre 2/ }).click();
   await expect(callout).toHaveCount(0);
   await page.reload();
-  await expect(page.locator('#alerts').getByText(/Chambre 2\s:\sradiateur hors ligne/)).toHaveCount(0);
+  await expect(page.getByText(/Chambre 2\s:\sradiateur hors ligne/)).toHaveCount(0);
 });

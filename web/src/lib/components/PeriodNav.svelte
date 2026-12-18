@@ -43,10 +43,13 @@
     if (reducedMotion()) return { duration: 0 };
     return { duration: T.enter, easing: easeOut, css: (t, u) => `opacity: ${t}; transform: translateX(${d * u * SHIFT}px)` };
   }
+  /** The leaving label is hidden from assistive technology while it leaves, and only then: a period that comes straight
+   *  back (a failed change returns to the period on screen) reverses this transition on the same node, which must keep
+   *  its name. */
   function labelOut(n: Element, { d }: { d: number }): TransitionConfig {
-    n.setAttribute('aria-hidden', 'true');
-    if (reducedMotion()) return { duration: 0 };
-    return { duration: T.exit, easing: easeOut, css: (t, u) => `opacity: ${t}; transform: translateX(${-d * u * SHIFT}px)` };
+    const hide = (t: number) => (t < 1 ? n.setAttribute('aria-hidden', 'true') : n.removeAttribute('aria-hidden'));
+    if (reducedMotion()) return { duration: 0, tick: hide };
+    return { duration: T.exit, easing: easeOut, tick: hide, css: (t, u) => `opacity: ${t}; transform: translateX(${-d * u * SHIFT}px)` };
   }
   let nextBtn: HTMLButtonElement | undefined = $state();
 

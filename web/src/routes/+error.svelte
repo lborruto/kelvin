@@ -1,7 +1,8 @@
 <!-- 404 and load errors (Tableau §4 « 404 »): centred in main (≤ 420 px), the help glyph in a 56 px s1 disc,
      the h1, one muted sentence, then the ways out: the primary « Aller au tableau Maison » (large), then Énergie
      and Réglages. A load error offers « Réessayer » first and a « Détails » Disclosure (L2: code, time, address;
-     never a stack trace or an id). -->
+     never a stack trace or an id). Its words follow Notice's order (audit 2026-12 §5): what failed (the h1), why
+     (one muted sentence), what still works (the radiators keep their last setting), then how to retry. -->
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
@@ -35,6 +36,7 @@
     <span class="glyph" aria-hidden="true"><Icon name={notFound ? 'help' : 'alert'} size={24} /></span>
     <h1 id="err-title">{notFound ? m.page.notFound : m.page.load}</h1>
     <p class="lead">{notFound ? m.page.notFoundBody : cause}</p>
+    {#if !notFound}<p class="still">{m.page.stillWorks}</p>{/if}
     <div class="actions">
       {#if notFound}
         <a class="btn btn-primary btn-lg btn-block" href={ROUTES.rooms}>{m.page.goRooms}</a>
@@ -84,6 +86,15 @@
   }
   .lead {
     margin: 0 0 16px;
+    color: var(--mu);
+  }
+  /* What still works, between why and the retry: the lead's space moves under it. */
+  .lead:has(+ .still) {
+    margin-bottom: 0;
+  }
+  .still {
+    margin: 0 0 16px;
+    font-size: 13px;
     color: var(--mu);
   }
   .actions {

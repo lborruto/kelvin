@@ -64,8 +64,10 @@ test('an HC/HP home sees EcoWatt and no Tempo colour', async ({ page }) => {
   await page.goto('/energy');
   // Énergie says the grid signals as chips on its context row (GridChips), RTE's time in their Fiche.
   await expect(page.getByRole('list', { name: 'Signaux du réseau électrique' })).toContainText('EcoWatt orange demain');
+  // A grid signal is routine: Réglages points to Maison, which says it.
   await page.goto('/home');
-  await expect(page.getByText(/EcoWatt orange le .*système électrique tendu/)).toBeVisible();
+  await expect(page.locator('#alerts').getByRole('link', { name: /alertes? sur Maison/ })).toBeVisible();
+  await expect(page.getByText(/EcoWatt orange le .*système électrique tendu/)).toHaveCount(0);
   await page.goto('/home/sources');
   await expect(page.getByText(/^(RTE EcoWatt|EcoWatt \(RTE\))$/).first()).toBeVisible();
   await expect(page.getByText(/^Tempo( \(RTE\))?$/)).toHaveCount(0);

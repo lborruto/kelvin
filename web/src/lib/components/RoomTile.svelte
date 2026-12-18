@@ -8,7 +8,12 @@
      « Hors ligne depuis 04:07 », the hint; never red, no temperature). The screen composes the status words
      (`roomStatus`) and the control (`primarySetpoint` + Stepper); the tile only lays them out. The reading rolls
      to its new value (`Tick`), never on first render. Heat lives: while the room heats, the disc carries an aura
-     (a soft glow that breathes and one ring that leaves it), fading in and out with the state; nothing else loops. -->
+     (a soft glow that breathes and one ring that leaves it), fading in and out with the state; nothing else loops.
+     `wall` (« Écran maison », TABLET §2): one box per room in a stable grid, the same places for every state: the
+     name (two lines) with the glyph, the measured reading (48 px) « dans la pièce », the state words (two lines
+     held), the −/+ (or a note), then one line under it (`foot`: « Confort à 21,0 °C dès 06:15 », or the command's
+     tag). Calm at rest: the disc turns heat once (one colour transition) and stays still, with words; no aura loops.
+     Offline keeps its box and place (plug, faint name, « Hors ligne depuis … », no reading, no −/+). -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { fade } from 'svelte/transition';
@@ -33,7 +38,9 @@
     heating?: boolean;
     glyph?: IconName;
     variant?: 'normal' | 'off' | 'absence' | 'readonly' | 'offline';
-    layout?: 'tile' | 'widget';
+    layout?: 'tile' | 'widget' | 'wall';
+    /** Wall layout: the line under the control (the Éco « Confort à … dès … »), held empty so nothing moves. */
+    foot?: string;
     /** Replaces the control (« Ne chauffe pas », « jusqu’à dim. 18:00 »). */
     note?: string;
     /** Offline: the second sentence (« Radiateur hors tension ou hors de portée »). */
@@ -46,17 +53,41 @@
     spark?: Snippet;
     /** A PendingTag (sending, confirmed, failed with Réessayer), above the link. */
     tag?: Snippet;
+    /** What the big reading is, in a small muted word under it (« dans la pièce »): the measured value is never read
+     * as the setting the −/+ changes. */
+    readingCaption?: string;
     class?: string;
   }
   let {
     name, href, ariaLabel, reading, lead = '', tone = 'tx', rest = '', pending = false, heating = false, glyph,
-    variant = 'normal', layout = 'tile', note, hint, chip, control, spark, tag, class: cls = ''
+    variant = 'normal', layout = 'tile', note, hint, chip, control, spark, tag, readingCaption, foot, class: cls = ''
   }: Props = $props();
   let icon = $derived<IconName>(glyph ?? (variant === 'off' ? 'power' : variant === 'absence' ? 'away' : variant === 'offline' ? 'plug-off' : 'flame'));
   let disc = $derived(heating && variant === 'normal' ? 'heat' : variant === 'absence' ? 'cool' : '');
 </script>
 
-{#if variant === 'offline'}
+{#if layout === 'wall'}
+  <article class="rt wall {variant} {cls}" class:heat={disc === 'heat'}>
+    <div class="wtop">
+      <a class="cover n" {href} aria-label={ariaLabel}>{name}</a>
+      <span class="ti {disc}" aria-hidden="true"><Icon name={icon} size={22} /></span>
+    </div>
+    {#if variant === 'offline'}
+      <span class="wt off" aria-hidden="true">{lead}</span>
+      <span class="ws faint" aria-hidden="true">{hint ?? ''}</span>
+    {:else}
+      <span class="wt num" aria-hidden="true"><Tick text={fmtTempShort(reading)} value={reading} />{#if readingCaption}<small class="rc">{readingCaption}</small>{/if}</span>
+      <span class="ws sw" aria-hidden="true">{#key `${lead}|${rest}`}<span class="s" class:pending in:fade={{ duration: dur(T.state) }}
+            out:fade={{ duration: dur(T.state) }}>{#if tone === 'warm'}<Icon name="flame" size={16} />{/if}<span class="lead {tone}">{lead}</span>{#if rest}<span class="sep">{' · '}</span>{rest}{/if}</span>{/key}</span>
+    {/if}
+    {#if chip}<span class="chip solid above">{chip}</span>{/if}
+    <div class="wctl">
+      {#if control && variant === 'normal'}<div class="ctl above">{@render control()}</div>
+      {:else if note}<p class="note-line">{note}</p>{/if}
+    </div>
+    <div class="wfoot">{#if tag}<div class="above">{@render tag()}</div>{:else if foot}<p>{foot}</p>{/if}</div>
+  </article>
+{:else if variant === 'offline'}
   <article class="rt offline {layout} {cls}">
     <span class="ti" aria-hidden="true"><Icon name="plug-off" size={18} /></span>
     <div class="tx">
@@ -66,11 +97,12 @@
     </div>
   </article>
 {:else}
-  <article class="rt {layout} {variant} {cls}">
+  <article class="rt {layout} {variant} {cls}" class:has-ctl={!!control && variant === 'normal'}>
     <div class="top">
       <span class="ti {disc}" aria-hidden="true"><span class="aura"></span><Icon name={icon} size={layout === 'widget' ? 18 : 17} /></span>
       {#if layout === 'widget'}<a class="cover n" {href} aria-label={ariaLabel}>{name}</a>{/if}
-      <span class="t num" class:t-widget={layout === 'widget'} aria-hidden="true"><Tick text={fmtTempShort(reading)} value={reading} /></span>
+      <span class="t num" class:t-widget={layout === 'widget'} aria-hidden="true"><Tick text={fmtTempShort(reading)} value={reading} />{#if readingCaption}<small
+          class="rc">{readingCaption}</small>{/if}</span>
     </div>
     <div class="mid">
       {#if layout === 'tile'}<a class="cover n" {href} aria-label={ariaLabel}>{name}</a>{/if}
@@ -252,6 +284,25 @@
     margin-left: auto;
     font-size: 32px;
   }
+  /* « dans la pièce » under the reading: the measured value named where it stands (right-aligned with it). */
+  .t:has(.rc) {
+    display: grid;
+    justify-items: end;
+  }
+  .rc {
+    margin-top: 3px;
+    color: var(--mu);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  /* A tile with −/+ keeps two lines for its state words: the command's cue (« Envoi dans un instant », « En attente
+     du radiateur », « Consigne confirmée ») takes the state line's place and never moves the control. */
+  .tile.has-ctl .sw {
+    min-height: calc(2 * 1.3 * 12.5px);
+  }
   .widget .n {
     min-width: 0;
     overflow: hidden;
@@ -385,6 +436,112 @@
     white-space: normal;
   }
   .faint {
+    color: var(--fa);
+  }
+  /* The wall display's room: rows at fixed heights, so the reading, the state, the −/+ and the line under it sit in
+     the same place in every room and never move when a state or a command changes. */
+  .rt.wall {
+    display: grid;
+    grid-template-rows: auto auto minmax(calc(2 * 1.35 * 17px), auto) 64px minmax(24px, auto);
+    gap: 10px;
+    min-height: 100%;
+    padding: 20px 22px 18px;
+    border-radius: var(--r-widget);
+    box-sizing: border-box;
+  }
+  .rt.wall .chip {
+    display: none;
+  }
+  .wtop {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    min-width: 0;
+  }
+  .wall .n {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    font-size: 22px;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+  .rt.wall .ti {
+    width: 44px;
+    height: 44px;
+  }
+  /* Calm at rest: the disc's colour changes once (its own transition) and the flame stays still. */
+  .wall .aura {
+    display: none;
+  }
+  .wt {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    font-size: 48px;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    line-height: 1;
+  }
+  .wt .rc {
+    margin: 0;
+    font-size: 15px;
+  }
+  .wt.off {
+    color: var(--fa);
+    font-size: 24px;
+    letter-spacing: 0;
+    line-height: 48px;
+  }
+  .wall .s {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+    font-size: 17px;
+    line-height: 1.35;
+  }
+  .wall .s > :global(svg) {
+    margin-right: 6px;
+    color: var(--heat);
+    vertical-align: -2px;
+  }
+  .wall .ws.faint {
+    font-size: 16px;
+    line-height: 1.35;
+  }
+  .wctl {
+    display: grid;
+    align-items: center;
+    min-width: 0;
+  }
+  .wall .note-line {
+    height: auto;
+    font-size: 16px;
+  }
+  .wfoot {
+    min-width: 0;
+    color: var(--mu);
+    font-size: 15px;
+    line-height: 1.4;
+  }
+  .wfoot p {
+    margin: 0;
+  }
+  .rt.wall.offline {
+    align-items: stretch;
+    gap: 10px;
+    min-height: 100%;
+    padding: 20px 22px 18px;
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .wall.offline .n {
     color: var(--fa);
   }
 </style>

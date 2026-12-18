@@ -138,6 +138,38 @@ describe('Réglages overview', () => {
     expect(screen.getByText('1 alerte')).toBeInTheDocument();
   });
 
+  it('lists only the alerts to fix; routine ones (an offline radiator, EcoWatt) are one row to Maison', async () => {
+    alerts.list = [
+      { id: 1, kind: 'radiator_unreachable', severity: 'warn', params: { room_id: 'x', since: 1 }, first_seen: 0, last_seen: 0, resolved_at: null, dismissed: false },
+      { id: 2, kind: 'ecowatt', severity: 'warn', params: { level: 2, date: '2026-12-19' }, first_seen: 0, last_seen: 0, resolved_at: null, dismissed: false },
+      { id: 3, kind: 'linky_stalled', severity: 'warn', params: { last_day: '2026-10-10', days: 4 }, first_seen: 0, last_seen: 0, resolved_at: null, dismissed: false }
+    ];
+    alerts.summary = { active: 3, highest: 'warn' };
+    render(Page);
+    const section = document.getElementById('alerts')!;
+    expect(within(section).getByRole('heading', { name: m.maison.alerts(1) })).toBeInTheDocument();
+    expect(within(section).queryByText(/EcoWatt/)).toBeNull();
+    const row = within(section).getByRole('link', { name: /2 alertes sur Maison/ });
+    expect(row).toHaveAttribute('href', '/');
+    // « Cet appareil » holds the per-screen choices.
+    expect(screen.getByRole('heading', { name: 'Cet appareil' })).toBeInTheDocument();
+  });
+
+  it('a shared display (wall mode on this device) keeps the account email off the overview', async () => {
+    const { devicePrefs } = await import('#lib/stores/devicePrefs.svelte.js');
+    auth.email = 'someone@example.test';
+    const first = render(Page);
+    expect(await screen.findByText('someone@example.test')).toBeInTheDocument();
+    first.unmount();
+    devicePrefs.set({ wallMode: true });
+    try {
+      render(Page);
+      expect(screen.queryByText('someone@example.test')).toBeNull();
+    } finally {
+      devicePrefs.reset();
+    }
+  });
+
   it('a failing alerts load shows the error with a retry, not an empty list', async () => {
     alerts.reset();
     alerts.error = true;
@@ -271,7 +303,7 @@ describe('Home in English', () => {
     expect(h1).toHaveTextContent('Settings');
     expect(document.title).toBe('Settings · Kelvin');
     expect(screen.queryByRole('radiogroup', { name: 'Theme' })).toBeNull();
-    expect(screen.getByRole('heading', { name: 'Display' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'This device' })).toBeInTheDocument();
     expect(screen.getByText('All good')).toBeInTheDocument();
     expect(localStorage.getItem('kelvin-locale')).toBe('en');
   });

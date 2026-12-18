@@ -167,7 +167,9 @@ describe('Énergie', () => {
     expect(container.querySelector('.hero .range')!.textContent).toBe('du\u00a01/10\u00a0au\u00a012/10 · 412,6\u00a0kWh');
     expect(screen.getByRole('img', { name: 'Heures creuses 158,3\u00a0kWh, heures pleines 254,3\u00a0kWh' })).toBeInTheDocument();
     expect(container.querySelector('.hero .words')).toHaveTextContent('Heures creuses 158,3 kWh Heures pleines 254,3 kWh');
-    expect(screen.getByText('−4 % de consommation par rapport à septembre 2026, sur 12 jours comparables')).toBeInTheDocument();
+    // Two short comparison lines over their one baseline (FRONTEND audit §4).
+    expect(container.querySelector('.hero .cmp')).toHaveTextContent('Consommation observée−4 %');
+    expect(container.querySelector('.hero .base')).toHaveTextContent('par rapport à septembre 2026, sur 12 jours comparables');
     // The Linky source line on the context row, fresh ring and words.
     const line = container.querySelector('.context .source-line')!;
     expect(line).toHaveTextContent('Linky · données jusqu’au 12/10');
@@ -319,7 +321,10 @@ describe('Énergie', () => {
     await screen.findByRole('heading', { level: 2, name: 'Octobre 2026' });
     vi.mocked(api.energyReport).mockRejectedValueOnce(new Error('boom'));
     await fireEvent.click(screen.getByRole('button', { name: 'Période précédente' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Septembre 2026 : Impossible de charger la consommation.');
+    // Maison's notice: what failed, what is still on screen, then « Réessayer ».
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Septembre 2026 : chargement impossible');
+    expect(alert).toHaveTextContent('Toujours à l’écran : Octobre 2026.');
     expect(screen.getByRole('heading', { level: 2, name: 'Octobre 2026' })).toBeInTheDocument();
     expect(container.querySelector('.hero .big')).toHaveTextContent('98,40 €');
     expect(container.querySelector('.panels')).not.toHaveClass('busy');
@@ -707,6 +712,8 @@ describe('Énergie', () => {
     vi.mocked(api.energyReport).mockRejectedValueOnce(new ApiError(422, 'Période invalide.'));
     render(Page);
     expect(await screen.findByRole('alert')).toHaveTextContent('Période invalide.');
+    // Nothing on screen yet: the notice says what still works.
+    expect(screen.getByRole('alert')).toHaveTextContent('Les radiateurs, Maison et le Programme ne sont pas concernés.');
     vi.mocked(api.energyReport).mockRejectedValueOnce(new Error('boom'));
     await fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Impossible de charger la consommation.'));
@@ -1036,7 +1043,8 @@ describe('Energy in English', () => {
     expect(screen.getByRole('button', { name: '€98.40 est. (estimate), details' })).toBeInTheDocument();
     expect(container.querySelector('.hero .range')).toHaveTextContent('1/10 – 12/10 · 412.6 kWh');
     expect(container.querySelector('.hero .words')).toHaveTextContent('Off-peak 158.3 kWh Peak 254.3 kWh');
-    expect(screen.getByText('−4% consumption compared with September 2026, over 12 comparable days')).toBeInTheDocument();
+    expect(container.querySelector('.hero .cmp')).toHaveTextContent('Observed consumption−4%');
+    expect(container.querySelector('.hero .base')).toHaveTextContent('compared with September 2026, over 12 comparable days');
     expect(container.querySelector('.context .source-line')).toHaveTextContent('Linky · data up to 12/10');
     expect(screen.getByRole('img', { name: 'Home consumption by day' })).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Export' }).length).toBeGreaterThan(0);
@@ -1063,7 +1071,9 @@ describe('Energy in English', () => {
     await screen.findByRole('heading', { level: 2, name: 'October 2026' });
     vi.mocked(api.energyReport).mockRejectedValueOnce(new Error('boom'));
     await fireEvent.click(screen.getByRole('button', { name: 'Previous period' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('September 2026: Couldn’t load the consumption.');
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('September 2026: couldn’t load');
+    expect(alert).toHaveTextContent('Still on screen: October 2026.');
   });
   it('a Linky sync error reads its state’s text, the server’s French message only as a fallback', async () => {
     applyLocale('en');

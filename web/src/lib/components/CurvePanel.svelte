@@ -1,6 +1,7 @@
 <script lang="ts">
   import CurveChart from './CurveChart.svelte';
   import Icon from './Icon.svelte';
+  import Notice from './Notice.svelte';
   import type { EnergyDay } from '#lib/api/types.js';
   import { addDays, halfHoursIn, type View } from '#lib/energy.js';
   import { fmtDateLong, fmtKwhExact, fmtPct1, matchParts } from '#lib/format.js';
@@ -101,7 +102,11 @@
 {#snippet body()}
   <div class="body" class:fill style:--chart-h="{chartHeight}px">
     {#if error}
-      <p class="error" role="status">{error} <button type="button" class="btn btn-sm" onclick={onretry}>{m.curvePanel.retry}</button></p>
+      <!-- Only this panel failed (Maison's notice: what failed, what still works, retry); the board stays. -->
+      <Notice title={error} icon="alert">
+        <p>{m.energyPage.sectionKept}</p>
+        <button type="button" class="btn btn-sm retry" onclick={onretry}>{m.curvePanel.retry}</button>
+      </Notice>
     {:else if shown}
       {#if shown.points === 0}
         <p class="muted note">{m.curvePanel.emptyWhy(why ?? m.curvePanel.noLinky)}</p>
@@ -182,15 +187,7 @@
     margin-left: 4px;
     color: var(--mu);
   }
-  .error {
-    color: var(--bad);
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 12px;
-    font-size: 13px;
-  }
-  .error .btn {
-    color: var(--tx);
+  .retry {
+    margin-top: 8px;
   }
 </style>

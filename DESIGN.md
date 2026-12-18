@@ -83,8 +83,9 @@ only accent for actions; colour carries meaning only (heat, away, tariff, errors
    temporaire. Action buttons are ink, never orange.
 3. **Tempo colours only when the price row in force is Tempo.**
 4. **−/+ in Programme always changes Confort** (owner, 2026-10-29; it changed the level running now before): during an
-   Éco period the line under it says when it applies (« Pris en compte à la prochaine plage Confort (17:30) » in the
-   room sheet, « Confort à 17:30 » under a desktop tile); Éco is set in « Températures du programme ».
+   Éco period the line under it says the value and when it applies (« Confort à 21,0 °C dès 17:30 » in the room sheet,
+   « Confort à 21,0° dès 17:30 » on a tile; « dès demain 06:15 » when it is tomorrow); Éco is set in « Températures du
+   programme ».
 5. **Dark only.** No light theme, no « Thème » preference, no `prefers-color-scheme` path. « Détails techniques »
    stays.
 
@@ -202,21 +203,25 @@ Skeleton shimmer 1.4 s × 7, then stops. Reduced motion: nothing travels or scal
   `--heat` glow behind the disc breathing with `kv-ember` (3.6 s) plus one ring; in the room sheet a glow behind the
   Dial's figure with three rings that expand and fade (4.8 s). It fades in and out over `--t-focal`; idle shows none,
   Absence a still cool tint. Opacity and scale only, on an isolated layer; under reduced motion the glow and rings
-  stand still. Nothing else in the app loops.
+  stand still. Nothing else in the app loops. On « Écran maison » even the aura stays off: a tile says heating with
+  its flame and words, and a wall display at rest draws nothing (no animation running, no frame requested).
 - **A selection mark slides** (`thumb` in `#lib/motion`): the Segmented thumb, the sidebar's and tab bar's current
   mark, the CommandSwitch mark, the room modes' thumb (`RoomModes`), Programme's selected day (`DayStrip`). Right at first paint with no travel; never the only sign
   of selection.
 - **A figure that changes in place rolls** (`Tick`): up when it rose, down when it fell; only the digits that
   changed roll (« 19,5° » → « 20,0° »: the comma and ° stay), the whole text when its length or a non-digit changes;
   never on first render. At rest the figure is one text node (what assistive tech and tests read); the rolling cells
-  are an `aria-hidden` copy over it. A value changing faster than 140 ms (a slider drag) is written plain. A label
+  are an `aria-hidden` copy over it. A value changing again before its roll would end (`--t-move` + 20 ms: a slider drag, a held −/+ stepping
+  every 150 ms, quick taps) is written plain, so no roll queues behind another, then settles on the exact final value. A label
   that names a place in a sequence (Énergie's period, Programme's phone day header, a PeriodSheet time) rolls the
   same way in the travel direction.
 - **Data marks arrive once**, when their data first arrives, never on a re-render: bars sweep left to right over
   160 ms and grow 360 ms (`kv-grow`), lines draw (`kv-draw`), meters and the tariff band fill (`kv-fill`), marks fade
   in last; 520 ms in all. Lists that arrive as lists use `stagger` (capped). A period or room change crosses the old
   marks out (150 ms) under the new ones; after ‹ › the new set arrives by its slide from that side alone, never also
-  growing. Maison's arrival plays once per app session: a later visit finds the screen in place.
+  growing. Maison's arrival (« Home arrival ») plays once per app session and reveals the rooms first, the energy
+  column after; a live update (a room back online, a new alert, a late energy part) never replays it: a later visit
+  finds the screen in place.
 - **A skeleton hands over by a cross-fade** where it stood (out of the flow, 150 ms; nothing moves): Énergie's board,
   Programme, Maison; the first-paint shell fades out over the app's own skeletons.
 - **Floating cards** (Menu, Fiche) grow from the corner nearest their trigger (`pop`) and leave by a fade; rows
@@ -264,11 +269,16 @@ Skeleton shimmer 1.4 s × 7, then stops. Reduced motion: nothing travels or scal
 - **Banner** (`Banner.svelte`, logic unchanged): a 44 px strip atop main. Neutral (s2, muted glyph): browser
   offline at once, « Reconnexion à Kelvin… » after 60 s; bad (dark red ground, light-red text, bad hairline) after
   3 min with « Réessayer », Cozytouch unreachable, password changed. While reconnecting, command controls and house
-  actions are inert (`aria-disabled`). It publishes its height as `--banner-h` on `<html>` (0 while closed): what
-  sticks under it (the Réglages bar) and the scroll padding read it.
+  actions are inert (`aria-disabled`). Under the message a muted 12.5 px line says whom it concerns, so stale readings
+  never read like one unreachable room (whose own tile says « Hors ligne »): « Toutes les pièces : derniers relevés
+  connus · commandes en pause » while Kelvin is out of reach with a cache, « Toutes les pièces : derniers relevés
+  connus » when Cozytouch is, « Aucune donnée enregistrée sur cet appareil pour l’instant » on a cold start; while the
+  house is stale `<html data-stale="house">` is set for what draws readings. It publishes its height as `--banner-h`
+  on `<html>` (0 while closed): what sticks under it (the Réglages bar) and the scroll padding read it.
 - **404 / error** (`+error.svelte`): centred ≤ 420 px; a 56 px s1 disc with the help (or alert) glyph; h1 26/700;
-  one muted line; the large primary « Aller au tableau Maison », then « Énergie » and « Réglages » (a load error:
-  « Réessayer » first, then « Aller au tableau Maison », and the « Détails » Disclosure).
+  one muted line; the large primary « Aller au tableau Maison », then « Énergie » and « Réglages » (a load error, in
+  Notice's order: what failed, why, what still works « Vos radiateurs gardent leur dernier réglage. » in 13 px muted,
+  then « Réessayer » first, « Aller au tableau Maison », and the « Détails » Disclosure).
 - **First paint** (`#kv-shell` in `app.html`): the ground and ghosts shaped by the route (`data-shape`: Maison's
   title bar, chips and two-column tiles; any other page a title and blocks; the login the ground alone), the tab bar
   ghost on a phone or the sidebar ghost on desktop (a rail between 1024 and 1279 px); never a word or a value. The
@@ -302,7 +312,8 @@ reads the value on screen (a note that follows the draft, the room sheet's capti
 disc is `aria-disabled` (35 %). `disabled` = inert: the pill dims to 40 %. `block` stretches it (tiles; a `sm`
 block lets its value column shrink so a 320 px phone tile never overflows). `lg` takes two snippets, `below` (a
 caption under the figure, outside the live `output`) and `between` (the figure and its caption on top, a slider
-between the two discs); no screen uses them since the Dial.
+between the two discs); no screen uses them since the Dial. `size="xl"` (« Écran maison »): 54 px discs, 21 px
+value, `block`, for a tablet read from across the room.
 
 ### What −/+ changes (`#lib/setpoint`)
 `primarySetpoint(status, rads, override, expected, inFlight?)` → `{ kind, value, min, max, pending, endsAt?, waiting? } | null`:
@@ -320,7 +331,13 @@ the compact stepper) or `layout="widget"` (desktop column: 40 px disc, name, 32 
 `MiniSpark`). The body is one link to the room sheet (stretched); the control and tags sit above it and act in
 place. The disc is heat only while heating. Variants (a control renders only for `normal`): `off` (no stepper; a note), `absence` (cool glyph, no
 stepper), `readonly` (a chip, no control), `offline` (transparent, hairline, plug, faint, « Hors ligne depuis … ·
-hint », full width, never red, no temperature). `pending` dashes the status line; the reading rolls with `Tick` when it changes and new state words cross-fade over the old (`--t-state`); `heating` gives the disc its aura (« Motion »), which fades out over `--t-focal` when the room stops. Pressing the tile's own link scales the tile to 0.97 (never a press on −/+ or a tag).
+hint », full width, never red, no temperature). `readingCaption` names the big figure under it (« dans la pièce »,
+11 px muted), so the measured value never reads as the setting; with a control the status line holds two lines, so a
+cue that comes or goes never moves the −/+. `pending` dashes the status line; the reading rolls with `Tick` when it changes and new state words cross-fade over the old (`--t-state`); `heating` gives the disc its aura (« Motion »), which fades out over `--t-focal` when the room stops. Pressing the tile's own link scales the tile to 0.97 (never a press on −/+ or a tag).
+`layout="wall"` (« Écran maison »): 22 px name over two lines beside a 44 px glyph disc (no aura), a 48 px reading
+with « dans la pièce », a two-line state (a flame and words while heating), a fixed 64 px control row and a foot
+(`foot`: Éco now, the next Confort under the control); the rows are fixed, so every tile of a row keeps its reading
+and its −/+ at the same height. Offline: the last reading in faint 24 px and the hint, no control, same place.
 
 ### IconTile, SummaryChip, Widget
 - **IconTile** (`.tl`): s1, radius 20, ≥ 68 px, a 40 px disc (heat with `tone="heat"`), a 15/600 title over a
@@ -328,7 +345,9 @@ hint », full width, never red, no temperature). `pending` dashes the status lin
   plain; `inert`.
 - **SummaryChip** (`.cat`): a 46 px s1 pill, a 30 px s2 disc, label 14/600 over value 12.5 muted (label and value
   are separate strings); `tone="cool"` for a running absence; `skeleton` keeps its size; `fiche` (Plan 14) makes the
-  pill a `Fig` that opens a Fiche (« Dehors 4,2 °C, détails »). A row of them: `.chip-row`
+  pill a `Fig` that opens a Fiche (« Dehors 4,2 °C, détails »). Values and actions look apart: a plain chip (a
+  read-only summary) is quiet, a hairline with a bare muted glyph and no surface; a link (`href`) keeps the s1 pill and
+  ends in a 13 px faint chevron; a button or Fiche keeps the s1 pill. A row of them: `.chip-row`
   (wraps on desktop, scrolls inside the page on a phone, edge to edge); Maison's row is one line at every width
   (« Maison » › Summary chips).
 - **Widget** (`.w`): s1, radius 22, 16 × 18; a heading label (12.5/600 muted; `strong` for list widgets) with an
@@ -402,7 +421,7 @@ modal dialog it was opened from (the room sheet, over whichever page), never beh
   (`tag="li"` inside a `ul`), and the caller's own `.li` where the row is richer (a `dt`/`dd` facts row, a slot
   editor row, a BridgeRow, a panel), styled by the caller. A pressed ListRow tints `--s2` edge to edge (the
   group's corners on its first and last row), after `--t-touch-delay` on touch; nothing scales. `.grp` alone is also the plain s1 group surface for
-  content that is not a list (the room sheet's chart box and boost form, Affichage, Today's programme on a phone).
+  content that is not a list (the room sheet's chart box and boost form, Cet appareil, Today's programme on a phone).
 - **Notice** (`.notice`): neutral (s2 60 %, hairline, muted glyph) or bad (tint and edge); 14/600 title, 13 px
   muted body; `role="status"` by default.
 - **Segmented:** s2 track radius 10, 32 px segments radius 8, the checked one s3 + shadow + 600 (arrows select:
@@ -424,16 +443,26 @@ was extended (optional props) rather than copied.
 The fixed tableau. `Tableau.svelte` draws it; a tile opens the room sheet over it (`/?sheet=<id>`), so the
 tableau stays mounted (links keep scroll and focus: `data-sveltekit-noscroll`, `-keepfocus`).
 - **Header:** h1 « Maison » (`.t-page`) and « vendredi 16 octobre · 18:42 » (`fmtWeekdayDate`, Paris). Desktop:
-  `HouseActions maison` (40 px pills in the mockup's order: Partir…, Tout éteindre, Tout remettre en programme;
-  « Tout éteindre » absent while everything is off). Phone: one row, the title then `HouseActions menu` (« Partir… »
-  as a labelled s2 pill with the away glyph; while an absence runs it reads « Absence » in cool on a cool tint, its
-  end in the name, and opens it; then ⋯, an action sheet with the two house commands), the date under them; a
-  command's PendingTag takes a row of its own under the date only while one is on its way.
+  `HouseActions maison`: « Partir… » (40 px pill), then « Actions maison », a labelled ghost Menu (house glyph) holding
+  the rarer house commands, Tout éteindre (absent while everything is off) and Tout remettre en programme. Phone: one
+  row, the title then `HouseActions menu` (« Partir… » as a labelled s2 pill with the away glyph, then ⋯ « Actions
+  maison », an action sheet with the two house commands), the date under them; a command's PendingTag takes a row of
+  its own under the date only while one is on its way. **One absence entry on Maison** (FRONTEND §1.3): « Partir… »
+  in the header while none runs; while one runs the header and the sidebar have none, and the « En ce moment » card
+  is the entry (« Prolonger… » opens the sheet, « Terminer l’absence » is the explicit return). The sidebar keeps
+  « Partir… » on every other route. **Both house commands confirm** in the one dialog, naming the rooms they change
+  (`houseScope`: the rooms whose radiators answer, take the command and are not already there; the offline ones on
+  their own line): « Tout éteindre ? » (danger button) and « Tout remettre en programme ? » (« Salon et Chambre 1
+  reprennent leur programme. », primary « Remettre en programme »; « Toutes les pièces suivent déjà leur programme. »
+  when none would change). « Tout est éteint »'s own « Tout remettre en programme » (the obvious way back) sends at once.
 - **Summary chips** (`.chip-row`, a group « Résumés »): Climat (range of the rooms that answer · « n en chauffe »
-  or « tout éteint »; the range only on the phone), the month's € (kWh without a tariff; absent without Linky),
-  Réseau (the next signal: EcoWatt orange/red today or tomorrow, else tomorrow's Tempo colour when Tempo is in
-  force, else « Rien à signaler »), Absence (« Partir… » opens the sheet; while one runs, « jusqu’à dim. 18:00 »
-  in cool). **Vacances** (school holidays) comes after Dehors, last of all, only while a holiday runs and at least
+  or « tout éteint »; the range only on the phone; a read-only value, so the quiet `plain` chip: a hairline, no
+  surface), the month's € (kWh without a tariff; absent without Linky; a skeleton pill holds its place until the
+  report answers), Réseau (the next signal: EcoWatt orange/red today or tomorrow, else tomorrow's Tempo colour when
+  Tempo is in force, else « Rien à signaler »). Links end in a small faint chevron. No Absence chip (one absence
+  entry, see Header). Where the row hides more past an edge (`data-more-end` / `-start`, kept by a scroll and
+  resize observer), that edge fades over 44 px with a 24 px s2 chevron disc at the screen's edge: a cut chip reads
+  as « more this way », the row still scrolls and nothing else moves. **Vacances** (school holidays) comes after Dehors, last of all, only while a holiday runs and at least
   one radiator follows its holiday programme: « Vacances · programme vacances jusqu’au 3 janv. », a link to Programme,
   glyph `school`, never orange (a programme is not heating); it comes and goes with the SSE `holidays` event, and
   from the end of the one-line row it moves no other chip. **Dehors** (Plan 14) **last of the standing chips**, only with a weather place: the current hour's outdoor °C,
@@ -445,26 +474,31 @@ tableau stays mounted (links keep scroll and focus: `data-sveltekit-noscroll`, `
   moves no other chip (`e2e/cls.spec.ts` « the weather reading arrives after the first frame »).
   The row is **one line of 46 px chips at every width** (scrolling inside the page when they overflow;
   4 px above and below hold the focus ring), so a chip's value or presence can never change the page's height.
-  **A new chip** either joins `ready` (its answer is awaited with the house, the alerts and the energy, and the
-  row draws in one frame) or, when its source may answer after the first frame, goes **last** in the row, so its
-  arrival moves no other chip (at 320 px it lands off screen).
-- **Notices** (stacked, 14 px apart): `AlertsWidget` (« Alertes · n », « Masquer tout », a glyph per kind, the
-  words and link from `alertText`, × per row; an offline radiator is never red), `AllOffBanner` (« Tout est
-  éteint », the offline rooms named calmly, primary « Tout remettre en programme »; no time: Kelvin does not know
-  when the house went off). **The alert rows never move the page:** the widget draws the alerts of the first
-  frame; one the server raises or resolves afterwards (an EcoWatt or Tempo signal published, a radiator going
-  offline) is announced (an info toast « 1 nouvelle alerte » with « Afficher »; « Mettre à jour » takes the place of
-  « Masquer tout » on the head line while the server's list differs) and drawn when the owner taps either, dismisses
-  a row or taps « Réessayer », and while the tab is hidden (CI 2026-10-17: an EcoWatt alert raised 1 s after the
-  first frame pushed the rooms 80 px down at 320 px, CLS 0.052; `e2e/cls.spec.ts` « an alert arrives after the
-  first frame »). On a phone (`compact`) the widget is folded to one card, « Alertes · 2 › » over a one-line muted
-  peek of every alert's words, so the rooms stay in the first screen; a tap anywhere on the card unfolds the rows
-  (a grid-row disclosure, `aria-expanded`). It starts unfolded when an alert must be fixed (its head then in bad),
-  never for calm ones; « Masquer tout » shows only unfolded; pressing the folded card scales it to 0.97. A row or
-  notice the owner's tap adds or removes fades, then closes its row (`collapse`), and arrives the other way round.
+  **A new chip** either holds its place with a skeleton pill until its answer (the month), or, when its source may
+  answer after the first frame, goes **last** in the row, so its arrival moves no other chip (at 320 px it lands off
+  screen).
+- **Alert summary** (`AlertSummary`, FRONTEND §1.2 / TABLET §4): first in the notice stack, **one line that always
+  exists** (s1, radius 16, ≥ 44 px, 14 px text on one line; it grows only with the text size), so what the server
+  raises or resolves changes its words in place and never moves a room. With alerts: the glyph, the most urgent alert
+  in a few words (`alertShort`: « Chambre 2 hors ligne », « EcoWatt orange demain », « Tempo rouge demain »), « · +n »
+  for the others, a chevron; bad only for what must be fixed (`mustFix`), never for an offline radiator. Order
+  (`byPriority`): must fix, offline radiator, warning, the rest; newest first. Its name says it all (« 2 alertes :
+  Chambre 2 hors ligne, et 1 autre »). A tap (`aria-expanded`) opens the rows (`AlertsWidget`: « Alertes · n »,
+  « Masquer tout », full words, links, ×) in a `--pop` card **over** the page under the line (fade `--t-state` /
+  `--t-exit`, scrolling past 60 vh), so opening it moves nothing either; Escape (focus back to the line), a tap
+  outside or the last alert leaving closes it. While the list loads: « 2 alertes » and a skeleton line; a failed
+  load: « Alertes indisponibles » + « Réessayer ». With none: how current the house is, calm (hairline, muted):
+  « Aucune alerte · relevé à 18:53 » (Cozytouch's last answer, `house.readingAt`), « Actualisation… · relevé de
+  18:08 » while a stream back from sleep waits for its snapshot (`house.verifying`), « Hors connexion · relevé de
+  18:08 », « Cozytouch injoignable · relevé de … ». A new alert is said once to screen readers through the announcer
+  (« Nouvelle alerte : Chambre 2 hors ligne »), never again, never for a resolution; the first frame's list is the
+  baseline. No toast. A wall view reuses the line as it is.
+- **Notices** (stacked, 14 px apart, under the summary): `AllOffBanner` (« Tout est éteint », the offline rooms named
+  calmly, primary « Tout remettre en programme »; no time: Kelvin does not know when the house went off). A notice
+  the owner's tap adds or removes fades, then closes its row (`collapse`), and arrives the other way round.
   `NowWidget` (« En ce moment », moved here from
   Réglages): each running override is its own s1 card (radius 22), rising in and fading out: the absence
-  (« Absence · 12,0 °C jusqu’à dim. 18:00 », the rooms, « Terminer ») cool-tinted with a cool edge and a cool-tinted
+  (« Absence · 12,0 °C jusqu’à dim. 18:00 », the rooms, a hairline « Prolonger… » and « Terminer l’absence ») cool-tinted with a cool edge and a cool-tinted
   disc; each chauffe temporaire with its rooms and end, a heat glyph, « Arrêter ». On a narrow phone the button
   wraps to the next line, at its end.
 - **Desktop board:** room columns (2 × 254, rows of two; Cozytouch order), « Énergie et réseau » (the rest, ≥ 320:
@@ -477,8 +511,10 @@ tableau stays mounted (links keep scroll and focus: `data-sveltekit-noscroll`, `
   section named by the room): `MaisonRoom` (RoomTile `widget` with its name, −/+ and today's MiniSpark), then one
   IconTile row « Chauffe temporaire » (« Lancer… » opens the sheet with the form unfolded, `?boost=1`; its end in heat
   while one runs; the room's only « Chauffer maintenant… » on the board) and, only for a room of two or more
-  radiators, « Radiateurs » (« 2 en chauffe · baie 19,7° · entrée 19,5° », heat disc while one heats). The room
-  columns of a row end level (a column's last tile takes the height left). No Programme or Fenêtre tile (the state
+  radiators, « Radiateurs » (« 2 en chauffe · baie 19,7° · entrée 19,5° », heat disc while one heats). A column is a
+  three-row subgrid of the room grid: the two rooms of a row share rows, so their widgets (names, readings, −/+) and
+  their « Chauffe temporaire » tiles sit level, every tile at its natural height, any surplus under the shorter
+  column (never stretching a shortcut). No Programme or Fenêtre tile (the state
   line and « Programme d’aujourd’hui » say the next change; an open window is the room's state). A tile a room cannot
   use is absent.
 - **Phone:** chips scrolling edge to edge, the notices, « Pièces » + « 1 en chauffe · 1 hors ligne », RoomTiles in
@@ -488,13 +524,19 @@ tableau stays mounted (links keep scroll and focus: `data-sveltekit-noscroll`, `
   jusqu’à 23:30 »; phone « En chauffe · → 23:00 » / « Confort → 23:30 »; absence cool with its temperature and
   « jusqu’à … » as the note; Arrêt « La pièce ne chauffe pas. » (phone « Ne chauffe pas »); a boost warm with its
   end. The −/+ is `primarySetpoint` (decision 4), « 20,0° » on the phone tile, « 20,0 °C » in the widget; during Éco
-  the phone tile says it in its state line, « Éco · Confort à 06:15 » (« En chauffe · Confort à 06:15 »), with no
-  line under the control; the widget keeps a muted line under it, « Confort à 17:30 » (no link: « Chauffe temporaire » is the tile for that). A
+  the phone tile says it in its state line, « Éco · Confort à 21,0° dès 06:15 » (« En chauffe · Confort à … »), with no
+  line under the control; the widget keeps a muted line under it, « Confort à 21,0 °C dès 17:30 » (no link: « Chauffe
+  temporaire » is the tile for that). **Command cue** (audit 2026-12-18): while the owner edits, the state line (the
+  widget's too) becomes where the command stands, from `#lib/send` `commandStage`: « Envoi dans un instant » during
+  the 1,5 s wait, « En attente du radiateur » (« des radiateurs ») until the answer, « Consigne confirmée » (never
+  « il fait chaud »), then the tile's own words again. A failure, a partial answer or offline stays the PendingTag
+  with its Réessayer/dismiss. No toast or announcement per tap: the app announcer says each stage once. A
   phone tile clamps its name and its state line to two lines each (never an ellipsis on one), and its control sits
   at the tile's foot, so the −/+ of a row stay level.
 - **BillWidget:** « Octobre, jusqu’au 15 » (the last Linky day), « abonnement inclus », the € (a Fig: energy,
   subscription, total, kWh), « ≈ 194,80 € fin du mois est. » (the report's projection, a link to Énergie `#projection`), a 10 px ink bar for the days
-  gone, « 16 / 31 jours » and last month. **Demain:** tomorrow's EcoWatt (« EcoWatt orange », « 18:00–20:00 ·
+  Linky has measured this month (the title's last day, never today's date: the figure and the bar cover one period),
+  « Linky : 15 / 31 jours » and last month. **Demain:** tomorrow's EcoWatt (« EcoWatt orange », « 18:00–20:00 ·
   réseau tendu »; « pas encore publié ») and, only under Tempo, « Tempo Blanc ».  With a weather place (Plan 15) a first line « ⛅ 2,0 °C → ~6,28 € de
   chauffage » (the `weather` glyph; a Fig whose Fiche gives min · max, the forecast model and its assumed error, kWh
   and € with their 8-in-10 ranges, the « projection » Provenance and the Open-Meteo link); « 22,0 °C, pas de chauffage
@@ -508,12 +550,43 @@ tableau stays mounted (links keep scroll and focus: `data-sveltekit-noscroll`, `
 - **Programme d’aujourd’hui:** one `DayBar` per room with a programme (the `--in` well, comfort blocks in heat,
   the hours inside a wide block on desktop, the ink now marker; dimmed « en pause » outside Programme or during an
   absence; an offline room's last known day, faint, « dernier connu »), « → Éco 23:00 » beside it.
-- **Loading:** the skeleton of this layout (chips, columns, energy column, programme) until the house, the alerts
-  (when there are some) and the energy answers are in; then everything in one frame, the skeleton fading out under
-  it. If the house has not loaded (the stream failed, or 10 s), a Notice « Kelvin ne répond pas » (« Impossible de
-  charger la maison. Réessayez dans un instant. », « Réessayer » reloads) replaces the skeleton at its height
-  (`maison.loadFailed`, `loadFailedHint`). Maison's arrival plays once per app session; a later visit finds the
-  screen in place.
+- **Loading** (FRONTEND §1.1): the skeleton of this layout (chips, columns, energy column, programme) until the
+  **house** is in; then the chips, the alert summary and the rooms with their −/+, the skeleton fading out under them.
+  Each energy part keeps its own skeleton at its final shape until it answers (`dashboardEnergy`: tariff → Maintenant,
+  month → the bill, its chip and Hier), then fades in over it (`--t-state`); a part that failed with nothing to show
+  says so in its place (a Notice « Facture du mois indisponible » / « Tarif indisponible », « Les pièces restent
+  pilotables. », « Réessayer » asking that part alone); a failed refresh keeps the figures. Only a missing house
+  gives the whole-page Notice « Kelvin ne répond pas » (« Impossible de charger la maison. Réessayez dans un
+  instant. », « Réessayer » reloads), at the skeleton's height, when the stream failed or after 10 s
+  (`maison.loadFailed`, `loadFailedHint`). While Maison is open the energy parts refresh on their own once 30 min old
+  (`dashboardEnergy.watch`: every 5 min and on return to the tab), in place, never reloading the house. Maison's
+  arrival plays once per app session (rooms first, the energy column 112 ms later); once it has played (`settled`,
+  after `--t-focal`) nothing that mounts later rises again (a room back online, a notice, a late energy part, which
+  only fades in); a later visit finds the screen in place.
+
+### Écran maison (wall display, `dashboard/WallView`, TABLET.md)
+An optional per-device view of Maison for a tablet on a wall: Réglages › Cet appareil › « Écran maison »
+(`devicePrefs.wallMode`, off by default, never chosen by width). It replaces Maison's tableau on `/` only, and the
+shell steps aside there (no sidebar, no tab bar; safe-area padding); every other page keeps its shell.
+- **Header:** « Maison », the time (15 s tick), the freshness line (`wallFresh`: « À jour », « Dernier relevé à
+  HH:MM » once older than the Cozytouch cadence, « Relevé de HH:MM · vérification… » while a reconnect checks,
+  « Hors connexion · relevé de HH:MM »; with « Commandes en attente de données à jour » while writes wait), the
+  outside temperature, « Actions maison ». The AlertSummary under it.
+- **Rooms:** `RoomTile layout="wall"` in a grid that never shrinks a tile under 280 px: 2 columns, 1 under 576 px,
+  3 in landscape from 872 px with more than four rooms; the page scrolls rather than shrinking. The order is this
+  device's (`devicePrefs.wallRoomOrder`, seeded with Cozytouch's, new rooms appended), so a room never moves when
+  it goes offline or starts heating. Touching a name or reading opens the room sheet; on a tablet
+  (`WALL_PANEL_QUERY`, ≥ 700 × 600) it is a bounded centred panel (`variant="modal"`, ≤ 820 px tall) whose two
+  columns stack under 760 px, in both orientations, so a rotation keeps the same panel and the same draft.
+- **Writes only on current data:** −/+ are inert (`aria-disabled`) while the stream is not open (`house.live`), on
+  a wake from sleep until the fresh snapshot lands, and offline; nothing is queued behind the owner's back.
+- **Footer:** Programme · Énergie, the keep-screen-on state, « Quitter l’écran maison ». No energy, cost, history,
+  account, address or place name is drawn on this view.
+- **Garder l’écran allumé** (`keepAwake`, `#lib/wakeLock.svelte`): the Screen Wake Lock, taken while the view is
+  visible, taken again on return, released on exit; the footer says the honest state (« Écran maintenu allumé »,
+  « Veille possible… », not on HTTP, not supported, refused). **Atténuer la nuit** (`wallNight`, 22:00 – 07:00):
+  after a minute without a touch the view dims to 35 % and the wake lock is let go; the first touch only wakes it.
+- **Updates:** a new version applies by itself after 60 s without a touch and with no sheet or dialog open.
 
 ### Room sheet (`?sheet=<id>` over any page, `lib/components/room/`)
 `RoomSheet` is a `Sheet` (`tone="modal"`, 920 px, ≤ 820 px tall; phone: full height from 56 px), a **shell overlay**
@@ -526,17 +599,21 @@ without the parameter), leaves the page exactly as it was and gives focus back t
 Opening and closing it is not a page change: no cross-fade, no focus jump to the h1. Its data (history, energy,
 the outdoor lane, the radiators) is its own, whether Maison is mounted or not. `/rooms/[id]` (older links)
 redirects to `/?sheet=[id]`. `RoomPanel` is its content:
-- **Head** (both layouts): the name (22/700) over one status sentence (« Programme · Éco jusqu’à 06:15 », « puis Éco
+- **Head** (both layouts): the name (22/700) with the room's reading beside it, « Salon · 20,8 °C dans la pièce »
+  (a Fig; wraps under a long name; absent at Arrêt, offline, read-only), over one status sentence (« Programme · Éco jusqu’à 06:15 », « puis Éco
   17,0 °C » after a comfort period; dashed until the radiators confirm), then a muted sub-line when there is one (the
   live power with « Détails techniques », presence, radiators offline, mixed modes) and the PendingTag; × on the
-  right. No ⋯ menu: its links close the details.
+  right. No ⋯ menu: its links close the details. The status tag also carries the setpoint's own draft (`local`):
+  « Envoi dans un instant » while the value waits, « En attente des radiateurs », « Consigne confirmée », or
+  « 1 radiateur sur 2 a répondu » from the server's exact offline list. The setpoint dial does not announce its own
+  value (`announce={false}`): the command's stages are said once by the app announcer.
 - **Dial** (`Dial.svelte`, the one focal object, 300 px desktop; on a phone up to 380 px: the width less 50 px, at
   least 340, and capped by the height left so the head, the dial, the sentence, the modes and the primary button
   stand above the fold): a 270° arc open at the
   bottom on a 10–26 °C scale, the s2 track, the target filled from the start in ink and a raised knob at it. The
   **target is the big figure** (« Consigne Confort » above it; « Consigne », « Chauffe temporaire »); the room's
   reading is a small dot just inside the arc (never heat, never on the fill; it fades out when it would sit under the
-  knob) and a sentence under the figure, « En chauffe · 20,8 °C dans la pièce » (the reading a Fig). While the room heats a heat glow lives inside the dial (the aura, « Motion »);
+  knob); under the figure only « En chauffe » while it heats (the reading is in the head). While the room heats a heat glow lives inside the dial (the aura, « Motion »);
   during a running boost and while the boost form is open the arc is heat (handed over in `--t-move`); an absence is a still cool tint. A drag starts only near the knob (within
   30 px along the arc) and follows the finger, its knob pulsing once per 0,5 °C crossed, snapping on release; a tap elsewhere on the ring steps 0,5 °C towards
   it on release (never a jump), the bottom gap does nothing, a cancelled touch restores what was shown
@@ -545,7 +622,7 @@ redirects to `/?sheet=[id]`. `RoomPanel` is its content:
   19,6 °C dans la pièce »). Arc and −/+ share one `SendDraft` (one send 1,5 s after the last touch, dashed until
   reported, flushed on close).
 - **One sentence** under the dial (two lines held, so a sentence that comes or goes never moves the modes): during
-  Éco « Pris en compte à la prochaine plage Confort (06:15) », at Arrêt « Pas de consigne à l’arrêt », offline the
+  Éco « Confort à 21,0 °C dès 06:15 » (the value on the dial and the real next Confort start), at Arrêt « Pas de consigne à l’arrêt », offline the
   last known mode, a room only partly in Manuel « S’applique à 1 radiateur sur 2 », while the boost form is open or a
   boost runs « Puis retour… » (what follows it); else nothing.
 - **Modes** (`RoomModes`): one segmented switch Arrêt | Programme | Manuel (a mode the room cannot take is absent)
@@ -557,7 +634,9 @@ redirects to `/?sheet=[id]`. `RoomPanel` is its content:
   control**: « Chauffer à » above the figure, the arc in heat, the knob and −/+ edit the boost temperature through a
   separate `SendDraft` (never the setpoint's draft; nothing is sent on close, Lancer sends what the dial shows). The
   form itself is « pendant » with the duration Segmented (1 h · 2 h · 4 h · 8 h), Annuler and Lancer, in the space of the button and the
-  details row; Annuler folds it back to the button. A running boost is its card instead, one line: « Chauffe encore
+  details row; Annuler folds it back to the button. Above Annuler and Lancer the plan keeps the room in view:
+  « Salon · 2 h, jusqu’à 21:45 » (Lancer is described by it). A running boost puts « Chauffe jusqu’à 21:45 » above the
+  dial's figure, the arc in heat. A running boost is its card instead, one line: « Chauffe encore
   1 h 20 » (`roomSheet.boostLeftShort`) and Arrêter. Button, form and card cross-fade in one grid cell (the leaving
   one fades out over 150 ms under the next, which rises 6 px); no height animates.
   **Known limit:** during a running boost « Puis retour… » can say « au mode manuel » for a room that was in
@@ -580,8 +659,12 @@ redirects to `/?sheet=[id]`. `RoomPanel` is its content:
 - **Phone:** the folded view fills the sheet: the head and the notices on top, the dial and its sentence centred in
   the space left, then the modes, the primary button and « Programme, températures, radiateurs » (`aria-expanded`)
   at the bottom, in the thumb zone. What changes above them (a sentence, « Envoi… ») is absorbed around the dial, so
-  they never move; the primary zone grows downwards. The details unfold after the fold (unfolded at once with
-  `?boost=1`) and close with a 150 ms fade. The sheet's head is its `dragZone`.
+  they never move; the primary zone grows downwards. The dial's size is measured from what is drawn above it (`--chrome-h`:
+  the head and the notices) and a reserve below (`--rest-h`); under 640 px of height the gaps shrink first (`--g` 14 →
+  8 px) and the dial may go down to 168 px (`--fit-min`), so at 320 × 568 « Chauffer maintenant… » is whole at rest.
+  The details unfold after the fold (unfolded at once with `?boost=1`) and close with a 150 ms fade; opening them
+  scrolls just enough to show their first heading and chart with the row still in view (smooth, immediate under
+  reduced motion), closing them brings the folded view back. The sheet's head is its `dragZone`.
 - **States:** Arrêt (no target: the room's reading is the one figure, muted, « Dans la pièce » above it, no knob,
   no −/+; « Pas de consigne à l’arrêt »; leaving Arrêt is the mode switch); window open (the bad notice; the kept
   setpoint muted with « Confort · en pause » above it, no −/+; never a heat colour); an absence or a restore (the
@@ -613,11 +696,15 @@ top to bottom, a period edited in a sheet. Nothing is sent before « Envoyer ».
   line with its dot. Locked days: a faint 45° hatch, a lock and « non reconnu » / « fin à minuit » (a midnight day keeps its
   periods at heat 45 %); no drag ever reaches them. Pending: dashed muted outlines. Each day's header is a button named as a
   sentence (periods, comfort total, today, edited, lock reason); beside the editor it is `aria-pressed`, a roving tab stop, and
-  arrows/Home/End move and select. Desktop drag (pointer only; the header and the editor are the keyboard path): a block moves,
+  arrows/Home/End move and select. Desktop drag (a mouse only; the header and the editor are the keyboard path): a block moves,
   its top or bottom edge resizes, in the room's programme step through `#lib/program` (30 min on Sauter; one step before
   midnight at the latest, 23:30, never over a neighbour), with
   an ink time bubble (« fin 23:30 »); a drag on an empty area of a day under 3 periods draws out a 1 h period; any drag selects
-  the day in the editor. A block not in the week as last sent (or saved, `base`) wears the dashed signature. On a phone
+  the day in the editor. On a touch screen or with a pen nothing drags (a tablet at 1024 px and wider): blocks, edges and
+  empty areas are `touch-action: pan-y`, a press that travels more than 10 px or that the browser takes for a scroll changes
+  nothing, and a tap selects the day (and the block) on release; the day editor beside it edits without dragging. Selecting
+  a locked day puts its plain explanation in the editor (below). A block not in the week as last sent (or saved, `base`)
+  wears the dashed signature. On a phone
   the WeekCalendar (compact) is drawn only for an offline room: read-only (no buttons, sentences as hidden text) beside a
   neutral Notice (plug-off); an offline room on desktop is the same, with no editor.
 - **Phone week** (`DayStrip` + `DayAgenda`, a room that answers): `DayStrip` is seven day buttons in a row, each its letter
@@ -633,16 +720,23 @@ top to bottom, a period edited in a sheet. Nothing is sent before « Envoyer ».
   a period not yet sent is dashed; a send on its way dashes every card and makes them inert. Then « Ajouter une plage »
   (« 3 plages au maximum » when full), « **Confort 8 h 30** · éco le reste du temps » and « Copier vers… ». A locked day
   is its hatched DayBar with ticks, its times (a midnight day), its reason (`data-lock`) and the neutral Notice « Ce jour
-  reste tel que le radiateur l’a. »; no period to open, no add, no copy.
-- **PeriodSheet** (a Confort card tapped; a Sheet « Plage Confort », 420 px dialog / bottom sheet): « Début » and « Fin »,
-  each − [time field] + moving by the room's step (a time off the step moves onto it; the time rolls), the step note, a preview DayBar of
-  the day with ticks, « S’applique à » (day chips, at first every unlocked day holding the same times ticked; ticking a
-  day gives it the period, unticking one the sheet gave it takes it back, unticking a day that had it leaves that day as
-  it is; locked days absent with their sentence), a status line saying why a change was refused (`periodEdit.ts`: no
-  room on a day, overlap, off the step). Footer: « Supprimer » (danger, on every ticked day; then a toast « Plage
-  supprimée sur 3 jours. » with « Rétablir » while nothing else changed, focus on « Ajouter une plage ») and the primary
-  « OK », over « Rien n’est envoyé avant « Envoyer ». ». Every change goes into the draft at once (closing loses
-  nothing); « Annuler » in the send bar undoes them all.
+  reste tel que le radiateur l’a. » whose body says what the lock means, that its current times are sent back unchanged,
+  and the next step (`lockedKeepBody[lock]`: end the period before midnight, or keep 3 periods at most, in the Cozytouch
+  app); no period to open, no add, no copy.
+- **PeriodSheet** (a Confort card tapped; a Sheet « Plage Confort », 420 px dialog / bottom sheet): the scope first, above
+  the times: « S’applique à » (13 px muted) over « Lun. à ven. · 5 jours » (16/600; three days or more in a row as a range,
+  other days listed: « Lun., mer. et ven. · 3 jours »; one day « Lundi seulement »), with one .btn-sm that narrows it to the
+  day opened (« Lundi seul ») and then widens it back (« Les 5 jours »), then the day chips (at first every unlocked day
+  holding the same times ticked; ticking a day gives it the period, unticking one the sheet gave it takes it back,
+  unticking a day that had it puts it back to the times it held when the sheet opened, so « Lundi seul » after an
+  adjustment changes Monday alone; locked days absent with their sentence). Then « Début » and « Fin », each − [time
+  field] + moving by the room's step (a time off the step moves onto it; the time rolls), the step note, a preview DayBar
+  of the day with ticks, and a status line saying why a change was refused (`periodEdit.ts`: no room on a day, overlap,
+  off the step). Footer: « Supprimer sur 5 jours » (danger, its reach in its words; « Supprimer » for one day; it wraps to
+  its own line at 320 px; then a toast « Plage supprimée sur 5 jours. » with « Rétablir » while nothing else changed,
+  focus on « Ajouter une plage ») and the primary « OK », over « Gardé en brouillon : rien n’est envoyé avant « Envoyer ».
+  ». Every change goes into the draft at once (closing loses nothing and announces « Brouillon · 5 jours modifiés. Rien
+  n’est envoyé avant « Envoyer ». »); « Annuler » in the send bar undoes them all.
 - **DayEditor** (desktop only: s1 widget beside the agenda, `1fr | clamp(340px, 32 %, 410px)`, sticky): round s2 « ‹ › » around the
   day (h2 20/700), then a reserved 13 px line « Chambre 1 · aujourd’hui · ● modifié ». The editable DayBar (40 px;
   --in well, field edge, 10 px; heat 80 % blocks with times in heat ink; the block being adjusted keeps two 5 × 18 ink handles
@@ -651,12 +745,12 @@ top to bottom, a period edited in a sheet. Nothing is sent before « Envoyer ».
   600 text, no clock glyph); a row added rises 6 px and fades in, one removed fades out of the flow, and the rows and
   what follows them FLIP to their new places (`--t-move`); a block added takes the selection. « + Ajouter une plage » and « Copier vers… » (.btn-sm), « 3 plages au maximum · pas de
   30 min » (the room's step). Then « **Confort 8 h 30** · éco le reste du temps ». A locked day: the hatched bar, the lock
-  line with its reason, and a neutral Notice « Ce jour reste tel que le radiateur l’a. » (Kelvin sends it back
-  unchanged; no copy lands on it). Its `compact` mode (a phone day page) is no longer used by any screen.
+  line with its reason, and a neutral Notice « Ce jour reste tel que le radiateur l’a. » saying in plain words what the
+  lock means, that its current times are sent back unchanged (no copy lands on it) and how to make it editable. Its `compact` mode (a phone day page) is no longer used by any screen.
 - **CopySheet** (« Copier mardi vers… », ChoiceSheet: 400 px dialog / bottom sheet): shortcut chips, then the days as 40 px
   chips in 4 columns (picked: ink with ✓; the source day dashed, not a choice; locked days absent with « Dimanche est
   verrouillé : il n’est pas proposé. »), the large primary « Copier sur N jours » and « Rien n’est envoyé avant « Envoyer ». ».
-- **SendBar:** an s2 card (16 px, hairline): « 1 jour modifié » (14/600; « Envoi arrêté » after a 409, « Envoi en cours… »
+- **SendBar:** an s2 card (16 px, hairline): « Brouillon · 1 jour modifié » (14/600; the edits are a draft until Envoyer; « Envoi arrêté » after a 409, « Envoi en cours… »
   while sending) over « Aussi pour… », then Annuler (s3) and Envoyer (ink), both .btn-sm. Desktop adds « Rien n’est envoyé
   avant « Envoyer ». Voir les modifications ». The conflict Notice (bad, `role="alert"`, Recharger / Remplacer quand même
   in danger) sits above the bar; on a phone both ride a dock sticky above the tab bar. « Aussi pour… » picks rooms as ink
@@ -693,7 +787,7 @@ top to bottom, a period edited in a sheet. Nothing is sent before « Envoyer ».
 - **Context row:** PeriodNav, then on the same line from 1024 px (wrapping under it on a phone) the Linky **SourceLine** (« ○ Linky · données jusqu’au 14/10 »; dashed while waiting: « première synchronisation en attente », « historique en cours, la suite demain », « Enedis limite les requêtes, nouvel essai à 14:30 »; its Fiche: last daily day, last sync, MyElectricalData calls « 2 sur 30 aujourd’hui », next try, history since) and the **GridChips** (« Aujourd’hui ● Bleu », « Demain ● Rouge » under Tempo; « ⚠ EcoWatt orange demain, 18:00–20:00 », bad text at level 3; every chip a Fig whose Fiche lists the signals with RTE's fetch time and the « publié » nature). Only Linky problems the user must fix (API secret refused, sync error, status unavailable) are a red callout above the Résumé, with « Coller le secret d’API » / « Ouvrir Linky ».
 - **Condensed period bar** (`PeriodBar`): once PeriodNav has scrolled above the screen (IntersectionObserver), a fixed 44 px bar fades in (160 ms, opacity only) at the top of the content column: « ‹ Octobre 2026 · Mois › », s1 at 92 % with a 12 px blur and a hairline. Fixed and never in flow, so it moves nothing; `aria-hidden` always (PeriodNav stays the one control for assistive technology), its buttons out of the tab order, `inert` while hidden; its buttons run PeriodNav's handlers. Sections linked from the Résumé keep a 60 px `scroll-margin-top` clear of it.
 - **Export menu:** a `Menu` (« Exporter » ghost with the download glyph on desktop, the « ⋯ » icon on a phone; the only export entry): « Exporter la période (CSV) », « Exporter la courbe du 12/10 (CSV) » (when the Courbe's day has points), « Exporter par pièce (CSV) » (`aria-disabled` with « Disponible une fois les pièces chargées » until the house is known), and the format as the menu's muted footer (« CSV : « ; » entre les colonnes, virgule décimale, dates ISO. »). The actions are `#lib/export.ts` (`exportActions`); the files are `#lib/csv` (contract in `web/README.md`).
-- **States:** the first load shows the header, the navigator row and the board's skeletons (bars 330 px spanning two columns, the Résumé 330 px, then a row of three at 236 px), then the report, the source line and the chips at once, the skeleton handing over by a 150 ms cross-fade where it stood (CLS < 0.05, `e2e/layout.spec.ts` « Énergie layout matrix », four views × 320–1440 px × fonts normal / blocked / late). A period switch keeps the previous report on screen at 55 % with `aria-busy`; a failed one leaves it there, names the period that failed and offers « Réessayer ». A **view** switch redraws the widgets for the new view (`{#key}`), so a slow report replaces the previous view's content instead of moving it, and cross-fades the board: the old one leaves as an inert, `aria-hidden` copy out of the flow (150 ms) while the new widgets rise 6 px (220 ms); the Résumé stays, so its figure rolls. The Courbe of another day is replaced at once by a skeleton at the chart's height; Température et chauffe keeps the previous room on screen, dimmed, until the new answer. Only Où part l’énergie's rooms, Température et chauffe's room picker and the room export wait for the live house. Linky first sync: the dashed source line and « Première synchronisation : l’historique Linky arrive dans quelques minutes. » in the Résumé. A period before the history: « Pas de données pour septembre 2025 : l’historique commence le 1 novembre 2025. » with a ghost « Aller au 1/11 ». No tariff: the Résumé's figure is the kWh, « Ajoutez votre tarif pour voir les coûts. » with « Renseigner le tarif », and no € anywhere in it.
+- **States:** the first load shows the header, the navigator row and the board's skeletons (bars 330 px spanning two columns, the Résumé 330 px, then a row of three at 236 px), then the report, the source line and the chips at once, the skeleton handing over by a 150 ms cross-fade where it stood (CLS < 0.05, `e2e/layout.spec.ts` « Énergie layout matrix », four views × 320–1440 px × fonts normal / blocked / late). The navigator and the views answer at once; everything on the board (figures, dates, coverage, chart, « Fin de mois ») describes one resolved report, never the period being asked for. A period or view switch keeps the previous report on screen at 55 % with `aria-busy` and, after 180 ms, a pill on the board's top edge (out of the flow) naming it: « Affiché : Décembre 2026 · chargement… ». Only the last choice lands (each request numbered; Mois → Semaine → Jour answered in reverse order shows Jour). A failed one leaves the report there under Maison's notice structure (`Notice`, `role="alert"`): « Septembre 2026 : chargement impossible », « Toujours à l’écran : Octobre 2026. » (with nothing on screen yet: the error, then « Les radiateurs, Maison et le Programme ne sont pas concernés. »), « Réessayer ». A panel that fails on its own (the Courbe, « Météo et coût ») says so in the same notice inside its widget (« Les autres chiffres de la période restent affichés. », « Réessayer »); the rest of the board stays. A **view** switch redraws the widgets for the new view (`{#key}`) in the same frame: the old board is gone at once, never laid over the new one, so old and new words never cross; the new widgets rise 6 px (220 ms) and the Résumé's figures roll (`Tick`) only between two periods of one view. A newer arrival cancels an entrance still running, and a report that took longer than 300 ms (the dimmed board already said « wait ») arrives without motion and without a roll. The Courbe of another day is replaced at once by a skeleton at the chart's height; Température et chauffe keeps the previous room on screen, dimmed, until the new answer. Only Où part l’énergie's rooms, Température et chauffe's room picker and the room export wait for the live house. Linky first sync: the dashed source line and « Première synchronisation : l’historique Linky arrive dans quelques minutes. » in the Résumé. A period before the history: « Pas de données pour septembre 2025 : l’historique commence le 1 novembre 2025. » with a ghost « Aller au 1/11 ». No tariff: the Résumé's figure is the kWh, « Ajoutez votre tarif pour voir les coûts. » with « Renseigner le tarif », and no € anywhere in it.
 - **Navigator:** see PeriodNav. Jour draws the 7 days ending on the day and the day's Courbe; Semaine the ISO week's days; Mois the month's days; Année its months. The Résumé, the panels, the tables and the CSV always describe the selected period; a running period is described up to its last day with data (« du 1/10 au 12/10 »), and its radiators and room figures up to yesterday. Midnight with the page open asks the period again.
 - **Résumé** (`EnergyHero`): the figure in the **Hero** type (40/600, −0.02em, tabular; 32 px below 420 px of panel) is a `Fig` (« 91,00 €, estimation, détails ») whose Fiche is the period's inspection (`inspectBucket`: Maison, HC/HP, radiators, Coût estimé with « dont énergie » / « dont abonnement », prices, per day), every method note, and the Provenance (Linky + « estimé · kWh Linky × votre tarif »; « mesuré » for kWh; the radiators' meters without Linky). € when a tariff priced the period (12 px « est. » after it), else Linky kWh, else radiator kWh. Then the range with the kWh (« du 1/10 au 14/10 · 330,0 kWh »), the **SplitBar** (8 px, `--hc` hatched then `--hp`, 1 px knockout, radius 3, growing over `--t-data`; each part's words under its end with an 8 px swatch, « Heures creuses 55,6 kWh » / « Heures pleines 274,4 kWh », matched to the kWh by `fmtKwhParts`; `role="img"` named by the same words; one series-1 bar without a split), the comparison on comparable days only (« +63 % de consommation par rapport à septembre 2026, sur 14 jours comparables », muted, never coloured). Only notes that change the figure's meaning stay on screen, one muted line each with the ⓘ glyph: missing days and their uncounted energy, prices applied to earlier days, days without a Tempo colour, a partial or absent radiator sum without Linky. The estimated HC/HP split and radiator interpolation live in the Fiche.
 - **Key figures** (beside the answer from 640 px of panel; on a one-column board their own s1 cell after the leading chart, as three tiles abreast (82 px, radius 20: the label, the figure and its words, a chevron top right, press scales 0.97) from 340 px of board, else a hairline-separated list): three fixed slots (52 px as rows), each a link with a chevron (nudges 2 px on hover) to its section, named « Chauffage, 63 % de la maison »: « Mois complet ≈ 190,34 € » (`#projection`, only when the period holds the last day with data), « Chauffage 64 % de la maison » (`#energy-where`), « Heures creuses 17 % · 33 % du temps » (`#offpeak`, not under Base or without a tariff). A figure the period lacks leaves its slot empty, so stepping periods never moves the rows (`ENERGY_ANCHORS` in `#lib/paths`).
@@ -701,7 +795,7 @@ top to bottom, a period edited in a sheet. Nothing is sent before « Envoyer ».
 - **Courbe du …:** the day's CurveChart with the Scrubber. **At rest the readout is the whole day**: its lead cell reads « Journée » and its fields the day bar's own figures (`readDay` in `#lib/inspector.ts`: Énergie and Coût and Radiateurs and Reste from the bar's inspection, so the day reads the same in the readout, the bar and the CSV; Puissance, labelled « Pointe », « pointe 5,53 kW à 06:30 »; Température « moy. 17,2 °C »); Tarif and Prix, with no whole-day value, take the last cells and keep their box unseen. Scrubbing puts the half-hour in the same stacked cells (no reflow; Puissance's label reads « Puissance moyenne »), and a muted 12 px line under the axis says « Survolez, touchez ou utilisez ← → pour lire chaque demi-heure ». In **Mois** it opens in a `Sheet` (see « Nothing twice »); Année has no Courbe; a bar's Enter or « Voir la courbe du … » opens it on that day. Outside Jour, two icon buttons step through the period's complete-curve days (`aria-disabled` at the ends); it opens on the newest complete day of the period. Under it: « Courbe 21,60 kWh · relevé journalier 22,03 kWh (écart 2,0 %) », « HC 8,98 kWh · HP 13,05 kWh, d’après le relevé journalier » (est. when the split is not from the curve), « Courbe incomplète (41/48 demi-heures) », « ≈ » explained when an HC slot edge falls inside a half-hour, and an empty day's reason (« antérieure à l’historique de courbe (depuis le …) », « antérieure au premier jour compté (depuis le …) », « pas encore récupérée (quota) »).
 - **Où part l’énergie** (`EnergyWhere`, `#energy-where`, full width; the section label with the period as right-aligned meta): the heating share (« 64 % de la consommation de la maison vient des radiateurs (6 jours sur 15). », 20/600 figure, a 6 px series-3 meter), then one 12 px muted line « Coût du chauffage ≈ 32,53 € est. · énergie seule · partiel³ » whose amount is a Fig (radiators, rest, cost, days measured; Provenance « Compteurs des radiateurs », estimated when spread between readings). Above 102 %: « — » and « Les radiateurs dépassent le compteur : données incohérentes. » Then the **rooms ranked by kWh** (an unknown sum last, « Sans pièce » always last): from 640 px of panel a row « [›] Salon¹ · share bar (4 px series-3 over the well) · 78,49 kWh est. · 20,82 € · 64,0 % » with right-aligned tabular columns; below, name and % on line 1, the bar, then kWh and €. The kWh is a Fig (HC/HP, € energy only, how it was measured, the partial sentence). Each row's chevron button opens a findable region (`hidden="until-found"`, `beforematch` opens it): HC/HP, Moy. °C, Consigne moy., Heures de chauffe (« — » with its reason), then the room's radiators (name, model, kWh Fig, partial and stats reasons, and « depuis l’installation 2 400 kWh » as a Fig whose Fiche gives the radiator's « Compteur interne 1 / 2 » — the radiator's own registers, never HC/HP; « — » for an absent one), and the heating-hours note. A partial row carries a superscript mark (¹ ², one per distinct sentence, the heating line's coverage after them); the sentences are written once under the list (« ¹ partiel : 2 radiateurs sur 2 enregistrés à partir du 9/10 »), then « est. : énergie répartie entre deux relevés des radiateurs. » and « Pièces selon la répartition actuelle des radiateurs. ». Shares by largest remainder (`fmtShares`), a room's HC/HP and its radiators' rows matched to it (`matchParts`), the rooms' € adding up to the heating cost: `roomEnergy` unchanged. Share bars are `role="img"` named « Salon : 64,0 % de l’énergie des radiateurs ». Rooms carry no colour of their own. With a weather place (Plan 15) one muted line above the list « Par °C plus froid : Salon +0,8 kWh · Chambre 1 +0,5 kWh » (rooms with a valid model, ranked; its 18 px held while « Météo et coût » loads) and, in a room's region, « Par °C plus froid +0,8 kWh/jour (≈ +0,17 €) · 41 jours sur 60 ».
 - **Température et chauffe** (Jour, Semaine; its own full-width widget under the board): one room (Segmented on desktop, a select on phone; the first room with a radiator by default, never following the period; **opening a room row selects it**) on the Courbe's day: its radiators' Wh as light series-3 bars, the temperature as a heat-ramp line, the setpoint as a 1 px muted step line, Wh on the left axis and °C on the right, sharing the Courbe's scrubbed half-hour. A half-hour whose room sum is unknown reads « — (radiateur sans relevé) ».
-- **Weather (Plan 14, with a place only):** the inspector (and so the hidden table) adds « Dehors moy. 6,3 °C » and « DJU (base 18 °C) 11,7 » (« — » with « météo incomplète : 12 jours sur 14 »); the Résumé one muted line « Dehors : moy. 7,9 °C · 312 DJU » (its height held while weather is on); the context row a « Météo · Open-Meteo » SourceLine (its Fiche: model, coverage, the link); Comparaisons « −8 % à météo égale » under the raw change (muted, never coloured) with the model or the reason and the method in Détails; the CSV appends `dehors_moy_c;dju_base18;meteo_jours` (empty without a place); the consumption charts carry the **outdoor line** (EnergyBars, CurveChart below) with « Température extérieure » in their legend. Without a place none of it shows.
+- **Weather (Plan 14, with a place only):** the inspector (and so the hidden table) adds « Dehors moy. 6,3 °C » and « DJU (base 18 °C) 11,7 » (« — » with « météo incomplète : 12 jours sur 14 »); the Résumé one muted line « Dehors : moy. 7,9 °C · 312 DJU » with its details (its height held while weather is on, inside « Détails » on a phone); the context row a « Météo · Open-Meteo » SourceLine (its Fiche: model, coverage, the link); Comparaisons « −8 % à météo égale » under the raw change (muted, never coloured) with the model or the reason and the method in Détails; the CSV appends `dehors_moy_c;dju_base18;meteo_jours` (empty without a place); the consumption charts carry the **outdoor line** (EnergyBars, CurveChart below) with « Température extérieure » in their legend. Without a place none of it shows.
 - **Météo et coût** (Plan 15, `WeatherCostPanel`, `#weather-cost`, full width after « Où part l’énergie » and before
   Analyse in every view, only with Linky and a weather place; `/api/energy/weather` for the selected period). Header
   « Météo et coût » with « sur les 12 derniers mois »; a thin model adds a 12 px muted « estimation » tag and one ⓘ
@@ -729,8 +823,21 @@ top to bottom, a period edited in a sheet. Nothing is sent before « Envoyer ».
   (« pas encore assez de jours mesurés avec la météo : 12 sur 28 », 72 px like the figures), the strip's temperatures
   without €, the measured dots without a line. **Loading:** skeletons at the final heights (strip 64, figures 72, the
   chart + 40, the Détails row). Never orange, never green/red: it is a model, not « heating on », never a saving.
-- **Résumé « à météo égale »** (Plan 15, Mois only): the outdoor line ends « · −8 % à météo égale » when the previous
-  month's comparison has a weather change (v0.2's figure; never coloured; the line's height already held).
+- **Résumé comparisons:** two short lines, label left and change right, « Consommation observée +10 % » and (Mois
+  only, Plan 15, when the previous month's comparison has a weather change) « À météo comparable −13 % », never
+  coloured, then one muted baseline « par rapport à novembre 2026, sur 17 jours comparables ». The outdoor mean and
+  its DJU (« Dehors : moy. 5,4 °C · 215,0 DJU ») sit with the details, never on a comparison line.
+- **Résumé on a phone** (viewport < 640 px): cost and coverage first: the figure (« 170,86 € est. »), the range with
+  its kWh, « Fin de mois prévue ≈ 313,65 € est. » (Mois on the latest month; wider boards show it as the « Mois
+  complet » key figure; its line is held blank in the other views and months, so a view switch never pulls the board
+  up), the two comparison lines; the cost's parts, the off-peak split bar and the outdoor line fold
+  under a « Détails » `Disclosure` (`detail`), so the first chart shows on the first screen at 390 × 844. The notes
+  that change the figure's meaning stay on screen.
+- **Incomplete period** (day bars, Linky): a dashed rule after the last measured day, « jusqu’au 17/12 » left of it and,
+  right of it, « prévision météo » in the outdoor colour when the dashed outdoor line forecasts those days, else « à
+  venir » (`EnergyBars` `measuredTo`; a label that does not fit its side is left out). The days after it stay blank:
+  no bar, no gap tick, never a zero; the chart's `<desc>` says « Mesuré jusqu’au 17/12, les jours suivants sont à
+  venir ».
 - **Analyse:** a section label (`h2`) over summary cards (`h3` widget labels): Comparaisons and Projection two abreast from 640 px of content (Puissance and Heures creuses / pleines sit on the board's second row; under Tempo Heures creuses / pleines joins Analyse, three abreast from 900 px). Each card keeps its headline figure, one sentence and its meter in L0; the rest sits in one `Disclosure` « Détails » (`detail`: open with « Détails techniques »; a muted meta says what is inside).
 - **Puissance** (Jour, Semaine): « Pointe moyenne sur 30 min » 20 px with its half-hour (and day in Semaine), « abonnement 12 kVA », a 6 px meter of the peak against the subscribed power and « 61 % de la puissance souscrite ». Détails (« consommation de fond, minimum de nuit »): « la pointe instantanée peut être plus élevée », « Hypothèse : 1 kVA ≈ 1 kW. », « Consommation de fond » with the night minimum and « 10 % des demi-heures sont sous … », « consommation de fond ≈ … » (with € in Jour, per day in Semaine over N complete days). Complete curve days only; else « — » and why. While the day loads, a skeleton of the L0 lines and the Détails row.
 - **Heures creuses / pleines** (`#offpeak`): « 16,3 % de l’énergie, pour 33,3 % des heures », then two 10 px bars on one 100 % scale (« Énergie » and « Heures », each the off-peak part hatched `--hc` from the left then `--hp`, its share right; the second fills 80 ms after the first; decorative, the sentence and a hidden line say it), then the period's HC and HP kWh with their swatches, matched to the total. Détails (« prix moyen, simulation »): the mean price paid, « Chaque kWh passé d’HP en HC », the 0–50 % slider (step 5) with its result « à consommation identique », its formula and « Calcul sur vos prix et votre consommation, pas une économie garantie. » (under Tempo the six colour rows are the board’s « Jours Tempo » widget instead). Without a tariff: « Renseignez le tarif pour voir la répartition. »
@@ -816,20 +923,25 @@ Freshness + words line). Actions (« Nouvelle pièce ») sit right of the h1 on 
 
 #### Overview (`/home`)
 h1 « Réglages » and its state line (« Tout va bien » | « 2 alertes · Absence jusqu’à dim. 18:00 »). The alerts
-(`#alerts`, Maison's `AlertsWidget`, unfolded) only while there are some. Then the **cards** (`HomeCard`):
+(`#alerts`) only while there are some, and never Maison's list again: the ones to fix (bad, or with a link to a fix:
+prices to add, a consent to renew) in Maison's `AlertsWidget`, unfolded; the routine ones (an offline radiator, a
+grid signal) as one ListRow « 2 alertes sur Maison · Rien à régler ici › » to Maison. Then the **cards** (`HomeCard`):
 3 columns from 960 px of container, 2 from 720, a grouped list below. A card is a 22 px-radius s1 surface,
 min-height 150, padding 18 × 20: a 36 px s2 glyph disc (grid · tag · meter · sync · user), the title 16/600 and a
 chevron; the summary in 14 px ink, detail lines 13 muted, the SourceLine or the tariff band (`TariffBand`, 8 px, no
 ticks) at the bottom. Pièces et appareils (« 3 pièces · 4 radiateurs », « 1 hors ligne », « lecture seule sur ce
 serveur »), Tarif (« HC/HP · 9 kVA · 23,48 €/mois », the prices with 10 px swatches; under Tempo the three TempoDots with their colour names and « Heures creuses Tempo : 22:00–06:00 · le jour va de 06:00 à 06:00 » in place of the band, never the HC/HP blues), Linky (state, « synchro il y a
 12 min », Linky SourceLine), Sources de données (« Tout est à jour », the source names), Compte (email, « Sauter
-Cozytouch · 3 appareils connectés · 1 jeton MCP »: active tokens counted, never a secret). The whole card is the
-title's link, named « Tarif, HC/HP · 9 kVA · 15,00 €/mois ». **Affichage** is a labelled grouped list spanning two columns under the cards (one below 960 px; not a link, not a card): Langue
-(Segmented) and « Afficher les détails techniques » (Toggle), the note « … Kelvin est en thème sombre. »; no Thème.
+Cozytouch · 3 appareils connectés · 1 jeton MCP »: active tokens counted, never a secret; on a shared display,
+`devicePrefs.wallMode`, the server instead of the email). The whole card is the
+title's link, named « Tarif, HC/HP · 9 kVA · 15,00 €/mois ». **Cet appareil** is a labelled grouped list spanning two columns under the cards (one below 960 px; not a link, not a card): Langue
+(Segmented) and « Afficher les détails techniques » (Toggle), the note « Ces réglages ne valent que pour cet écran. … Kelvin est en thème sombre. »; no Thème.
+Every row there is kept on this device only (localStorage); the wall display's switches (« Écran maison », « Garder
+l’écran allumé ») belong here, stored by `#lib/stores/devicePrefs` (`wallMode`, `keepAwake`, `wallRoomOrder`).
 List form (phone): one s1 grouped list of 64 px rows (34 px disc, title 15/600 over one ellipsised summary line,
-chevron), then Affichage as `.grph` + `.grp`. « Kelvin 0.2.0 » (mono 12 muted) closes the page. What happens now
+chevron), then Cet appareil as `.grph` + `.grp`. « Kelvin 0.2.0 » (mono 12 muted) closes the page. What happens now
 (absence, chauffe temporaire) and the house actions live on Maison, not here. Old anchors: `homeAnchor` unchanged;
-`/home#away` goes to `/` and opens the Absence sheet over the Maison tableau. Skeleton: five card shapes and Affichage at their heights.
+`/home#away` goes to `/` and opens the Absence sheet over the Maison tableau. Skeleton: five card shapes and Cet appareil at their heights.
 
 #### Tarif (`/home/tariff`)
 State line « Option Heures creuses / pleines depuis le 1 février 2025 ». Enedis notices above. Desktop: a 400 px
@@ -840,7 +952,12 @@ row per dated price, newest first, « Depuis le 1 février 2025 » over « HC/HP
 mono 12/600 right, then « Heures creuses successives ») and, while editing, the form widget beside it (« Nouveau
 prix » / « Corriger… », « brouillon » aside, edged by `--field`; it spans both rows). Phone: stacked in DOM order,
 the summary, then the editor right under it (scrolled to its top on opening), then the history; the form's buttons
-are pinned (sticky inside the form, s1 with a hairline) above the tab bar while it is on screen. Saving closes the form,
+are pinned (sticky inside the form, s1 with a hairline) above the tab bar while it is on screen; the page's scroll
+padding counts that bar, so a focused field, a refusal (scrolled into view) and « Ajouter une plage » land clear of
+it, and while a finger types in a field the bar stops pinning (it sits at the form's end) so the soft keyboard leaves
+room. What is typed is a per-tab draft (`#lib/tariffDraft`, sessionStorage, bound to the tariff it started from):
+leaving, a rotation or a reload brings the editor back with « Votre saisie non enregistrée est reprise. », and an
+update reload waits for it; saving or « Annuler » drops it. Saving closes the form,
 pulses the changed rows and says « Tarif enregistré. » (ok) for 6 s. **Inline check**: a price field that cannot be
 right (`priceProblem`: not a number, more than 4 decimals, 0, above 5 €/kWh) is flagged when it is left
 (aria-invalid, bad edge, « Indiquez le prix en €/kWh, avec 4 décimales au plus, ex. 0,2780. » under the fields,
@@ -881,7 +998,10 @@ The lead (13.5 muted), « Nouvelle pièce » (header on desktop; on a phone a fu
 opening in place), the SyncLine with ghost « Synchroniser », then one s1 grouped list per room (radius 16): a 52 px header (name 15/600 + « 2 radiateurs »
 faint) with its « ⋯ » (a ghost glyph that fills on hover, focus, press or while its menu is open, as on each radiator row: Renommer la pièce, Supprimer la pièce with its reason), radiator rows of 56 px (rad glyph, or
 plug-off faint when offline; name 14/600 over « Sauter · 1 500 W · En ligne » 12.5 muted; « ⋯ »: Renommer, Déplacer
-vers…, Faire clignoter when capable, Voir les appareils (n)). « BOX ET PONT COZYTOUCH » and « AUTRES APPAREILS » are
+vers…, Faire clignoter when capable, Voir les appareils (n)). A radiator is named where it is acted on with its facts
+(`devices/qualify`): its « ⋯ » « Actions pour Radiateur (HEKLA P · 1 500 W) » (also the phone sheet's title), its
+rename caption « Nouveau nom pour Radiateur (HEKLA P · 1 500 W) », its move dialog; radiators of one room sharing
+name and facts get a stable muted « n° 2 » after the name (counted in id order). « BOX ET PONT COZYTOUCH » and « AUTRES APPAREILS » are
 grouped lists of BridgeRows (glyph box / sync, name 15, state right 14 muted, the row opening the raw device). Menus
 are popovers on desktop and action sheets with « Annuler » on a phone. A name form (`devices/LabelForm`: a new room, a
 rename) puts the caption above the global field and its problem under the field in 13 px bad (`role="alert"`,
@@ -892,11 +1012,13 @@ seule sur ce serveur ». The page renders once the setup and `/auth/me` are know
 One Sheet (460 px `--pop` dialog with « Partir en absence » and ×; phone bottom sheet), mounted in the layout and
 opened from the sidebar « Partir… », Maison, the phone and `/home#away`; focus starts on the chosen chip. Lead 13.5
 muted; « Jusqu’à (heure de Paris) » (13 faint) over day chips (40 px, radius 12, s2; the chosen one ink,
-`aria-pressed`): « Demain 18:00 » (always the default), « Jusqu’à mon retour » (no end date: the consequence reads
-« … jusqu’à votre retour, puis reprendront leur réglage. »), « Date précise… » (a `datetime-local`); the chips fill their rows (a lone chip on a second row stretches); « Température » over a
+`aria-pressed`): « Demain 18:00 » (always the default), « Jusqu’à mon retour » (no end date: the outcome reads
+« … jusqu’à votre retour, sans date de fin, … »), « Date précise… » (a `datetime-local`); the chips fill their rows (a lone chip on a second row stretches); « Température » over a
 block Stepper captioned « pendant l’absence » (7–19, 12,0 °C) and « hors-gel à partir de 7 °C »; the consequence in an
-s1 group (14.5 px, `aria-live`), each offline room on its own line with the plug-off glyph (« Chambre 2 est hors
-ligne : elle ne recevra peut-être pas la consigne. »). Footer: « Partir » (`.btn-lg` primary, away glyph, full width;
+s1 group (`aria-live`): first its scope, muted 13.5 px, « Consigne demandée pour 2 pièces · Chambre 2 hors ligne »
+(the plug-off glyph before the offline rooms; « Salon : 1 radiateur sur 2 hors ligne » for a room only partly
+reachable; « Chambre 1 reste à l’arrêt » for a room already off), then the outcome in 14.5 px, « À 12,0 °C jusqu’à
+sam. 19 déc., 18:00, puis chaque pièce reprend son réglage. » (« jusqu’à votre retour, sans date de fin, … »). Footer: « Partir » (`.btn-lg` primary, away glyph, full width;
 paused with its reason while Kelvin is not connected or another house command is on its way); × and, on a phone, the
 grab bar close the sheet, and « Annuler » appears only while extending (it steps back out of « Prolonger »). Running: « Absence en cours », the state in cool glyph, « Prolonger… » and « Terminer maintenant ». An open-ended
 absence reads « Absence jusqu’à votre retour · 12,0 °C » here, « Absence · 12,0 °C · jusqu’à votre retour » with
@@ -910,7 +1032,15 @@ the list is read; « Changer » only before a home is claimed), Email and Mot de
 captions, the eye as a 34 px s3 disc inside the field (`aria-pressed`, constant name, reset to hidden on every
 submit; only `type` changes, for password managers), « Se connecter » (`.btn-lg` primary), then the error in 13.5 px
 bad with the alert glyph under it, never above, so the button stays where the thumb is between rest, busy and
-refused; the 12 px fine print, then FR | EN. A refused sign-in shakes the form once (`--t-shake`, transform only;
+refused (a `wrong_account` refusal adds where the home's account is written, never which it is); on a first setup an s1
+block edged by `--field` under the button, « Première installation » over « Ce compte et le serveur Sauter Cozytouch
+deviennent ceux de la maison… » (it follows the choice; it arrives with the list, so only the fine print and the
+language switch are below it); the 12 px fine
+print (the forgotten-password route; « Simulateur : … » only when `/auth/me` says simulator; on a claimed home a
+closed « Aide » with the wrong-account answer and changing server = a fresh install), then FR | EN. A session that
+ended reads « Votre session a pris fin… » (`?expired=1`, set by the layout when a held session gets a 401); on a shared
+display (`devicePrefs.wallMode`) an ended session or a refused password shows « Écran déconnecté » and « Se
+reconnecter » first, with no server, account or simulator line until that tap. A refused sign-in shakes the form once (`--t-shake`, transform only;
 none under reduced motion); an invalid field's focus ring is `--bad` (`app.css`). Behaviour and CLS rules unchanged (`login.spec.ts`,
 `brands.spec.ts`).
 
@@ -947,10 +1077,10 @@ A figure with more precision or provenance than it shows is a `<button class="fi
 `PageHeader.svelte`: the h1 (the page-title scale, `--fs-title`: 32 phone / 30 desktop, 700, −0.025em) and right-aligned actions on one 44 px row, then one 13 px muted **state line**, ellipsised (never reflows); a sub-page puts its back link (« ‹ Maison », 44 px) above the h1, first in the DOM. Pièces and Programme keep their own equivalents; Énergie, Maison and its sub-pages adopt it with their redesigns.
 
 ### Preference « Détails techniques »
-Per device, off by default: `localStorage` `kelvin-detail`, applied before first paint as `<html data-detail="on">` by the app.html boot script, read through `#lib/stores/detail.svelte.ts`. When on: every `detail` Disclosure starts open (Énergie's Détails, Qualité des données, the Tarif price history, a device's raw states); the room panel shows the live power « ≈ 1,70 kW » after « En chauffe » as a `Fig` (Fiche « Puissance de chauffe »: each heating radiator « 80 % de 1 500 W », the total, Nature « calculé · taux de chauffe Cozytouch × puissance du radiateur »; `livePower` in `#lib/roomfacts.ts`, none when a heating radiator's power is unknown: never a partial sum), the room card the same words as plain text (the card is a link), and each radiator row its raw signal and last event inline (`detailFacts`). It moves L1/L2 content up one depth: it never changes a format, adds a panel or shifts the page (`e2e/cls.spec.ts` « details on »). The toggle « Afficher les détails techniques » sits in Réglages › Affichage.
+Per device, off by default: `localStorage` `kelvin-detail`, applied before first paint as `<html data-detail="on">` by the app.html boot script, read through `#lib/stores/detail.svelte.ts`. When on: every `detail` Disclosure starts open (Énergie's Détails, Qualité des données, the Tarif price history, a device's raw states); the room panel shows the live power « ≈ 1,70 kW » after « En chauffe » as a `Fig` (Fiche « Puissance de chauffe »: each heating radiator « 80 % de 1 500 W », the total, Nature « calculé · taux de chauffe Cozytouch × puissance du radiateur »; `livePower` in `#lib/roomfacts.ts`, none when a heating radiator's power is unknown: never a partial sum), the room card the same words as plain text (the card is a link), and each radiator row its raw signal and last event inline (`detailFacts`). It moves L1/L2 content up one depth: it never changes a format, adds a panel or shifts the page (`e2e/cls.spec.ts` « details on »). The toggle « Afficher les détails techniques » sits in Réglages › Cet appareil.
 
 ### Error and 404 pages
-`routes/+error.svelte`, centred in main at most 420 px: a 40 px s1 circle with the help glyph (404) or the alert glyph, the h1, one 13 px muted sentence, then the ways out. 404: « Cette page n’existe pas », « L’adresse est peut-être ancienne ou incomplète. », primary « Aller aux pièces », secondary « Énergie », « Maison ». Load error: « Kelvin n’a pas pu afficher cette page », the cause in words (server error, Kelvin unreachable, unexpected), primary « Réessayer » (a full reload), « Aller aux pièces », and a « Détails » Disclosure (code, time, address; never a stack trace or an id). A legacy French path is still sent to its English page first.
+`routes/+error.svelte`, centred in main at most 420 px: a 40 px s1 circle with the help glyph (404) or the alert glyph, the h1, one 13 px muted sentence, then the ways out. 404: « Cette page n’existe pas », « L’adresse est peut-être ancienne ou incomplète. », primary « Aller aux pièces », secondary « Énergie », « Maison ». Load error: « Kelvin n’a pas pu afficher cette page », the cause in words (server error, Kelvin unreachable, unexpected), « Vos radiateurs gardent leur dernier réglage. », primary « Réessayer » (a full reload), « Aller aux pièces », and a « Détails » Disclosure (code, time, address; never a stack trace or an id). A legacy French path is still sent to its English page first.
 
 ### Foundation components: API
 Stable props (`web/src/lib/components/` unless noted); every string comes from the dictionaries.
@@ -1027,7 +1157,7 @@ The UI pairs include Infos / Details, En ligne / Online and Hors ligne / Offline
 Comparison bases are named in both (« sur 12 jours comparables » / “over 12 comparable days”). English never says “HC” or
 “HP”: “Off-peak”, “Peak”. A label that would not fit in English is fixed in the layout, never by
 shortening the French; the layout guards (no sideways scroll from 320 px) run in both languages.
-The language is chosen per device: in Réglages › Affichage › Langue or on Login, a stored choice
+The language is chosen per device: in Réglages › Cet appareil › Langue or on Login, a stored choice
 wins, else the browser's languages; `<html lang>` follows it from the first paint, and a switch
 never reloads. URL paths are English in both languages (`/rooms`, `/schedule`, `/energy`,
 `/home`). The PWA manifest is static and stays French.
@@ -1085,7 +1215,11 @@ The mode switch's look and behaviour for any device command with a few values: a
 How far Kelvin vouches for a device: 11 px / 600, `--mu` text, 1 px `--line` border, radius 6 px, beside the radiator's or device's name. « Devrait fonctionner », « Expérimental », « Lecture seule » (on `--s2`); none for tested hardware. A read-only radiator shows the chip and one muted line saying Kelvin does not drive it, then its facts; no control. A control a radiator cannot take is absent, never shown disabled.
 
 #### PendingTag
-Inline 12 px status after a command: "Envoi…" (muted, with an 8 px dashed spinning dot), "Confirmé" (ok, its check drawing itself in 250 ms), or the error in bad with a ghost "Réessayer" and a 44 px dismiss button. States cross-fade in one cell (160 ms in, 150–200 ms out). A command confirmed while some of its radiators were offline reads "Confirmé · 2 hors ligne" (muted, still dot, dismiss; for the house or a programme send) and, on an offline room (`radiators` prop), "Hors ligne : consigne non reçue" ("Consigne non reçue (hors ligne à l’envoi)" once the room is back online) until dismissed or re-sent (a newer command takes the rooms it reaches out of it); the sender also gets an info toast « Absence à 18 °C — confirmé pour 2 radiateurs, 2 hors ligne (consigne non reçue). ». The tag is visual: screen readers hear the progress from the app announcer (below).
+Inline 12 px status after a command: "Envoi…" (muted, with an 8 px dashed spinning dot), "Confirmé" (ok, its check drawing itself in 250 ms), or the error in bad with a ghost "Réessayer" and a 44 px dismiss button. States cross-fade in one cell (160 ms in, 150–200 ms out). A command confirmed while some of its radiators were offline reads "Confirmé · 2 hors ligne" (muted, still dot, dismiss; for the house or a programme send) and, on an offline room (`radiators` prop), "Hors ligne : consigne non reçue" ("Consigne non reçue (hors ligne à l’envoi)" once the room is back online) until dismissed or re-sent (a newer command takes the rooms it reaches out of it); the sender also gets an info toast « Absence à 18 °C — confirmé pour 2 radiateurs, 2 hors ligne (consigne non reçue). ». For one room's control (`radiators` and `local`, the draft's phase from `#lib/send` `commandStage`) it says the room's
+words: « Envoi dans un instant » (still dashed dot) while a value waits for the idle send, « En attente du radiateur »
+/ « des radiateurs » until the answer, « Consigne confirmée » for a setpoint, and « 1 radiateur sur 2 a répondu »
+(muted, dismiss, no Réessayer) when some of the room's radiators were offline, counted from the server's exact list.
+The tag is visual: screen readers hear the progress from the app announcer (below).
 
 #### RadiatorPanel
 One per radiator in the room sheet's « Radiateurs · n » group, separated by hairlines, as a disclosure: the row (an h4 holding a 52 px button, `aria-expanded`) shows a radiator glyph (heat while it draws power, plug-off when offline), the name (14/600; the model and power when it has no name of its own), a 12 px muted line (power when named, « En ligne » or « Hors ligne depuis 14:32 », never red; with « Détails techniques » also the raw « RSSI n » and « dernier signal il y a 3 min » inline), the reading in ink (« — » muted when offline) and a turning chevron. Open (slide 220 ms): the facts list, the **Infos** section (modèle, puissance, niveau de signal as the raw « RSSI n » with its scale marked unverified, connexion, dernier signal, each « — » when unknown), the level or dryer switch, the mode switch and setpoint when the room has several radiators, the toggles (fenêtre ouverte, présence, veilleuse and its slider), and ghost « Renommer » (pencil) and « Faire clignoter » buttons. An offline radiator's commands are `aria-disabled` (its slider hidden) under « Les commandes reprendront quand il sera rallumé. ».

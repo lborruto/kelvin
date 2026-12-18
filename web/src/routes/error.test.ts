@@ -38,6 +38,7 @@ describe('+error', () => {
     expect(screen.getByRole('link', { name: 'Énergie' })).toHaveAttribute('href', '/energy');
     expect(screen.getByRole('link', { name: 'Réglages' })).toHaveAttribute('href', '/home');
     expect(screen.queryByRole('button', { name: 'Détails' })).toBeNull();
+    expect(screen.queryByText('Vos radiateurs gardent leur dernier réglage.')).toBeNull();
     expect(document.title).toBe('Cette page n’existe pas · Kelvin');
   });
   it('another status is a load error: the cause in words, Réessayer, and the details one disclosure away', async () => {
@@ -50,6 +51,9 @@ describe('+error', () => {
     expect(screen.queryByText('Cette page n’existe pas')).toBeNull();
     expect(screen.getByRole('heading', { level: 1, name: 'Kelvin n’a pas pu afficher cette page' })).toBeInTheDocument();
     expect(screen.getByText('Kelvin a rencontré une erreur. Réessayez dans un instant.')).toBeInTheDocument();
+    // What still works, between why and how to retry (Notice's order).
+    const still = screen.getByText('Vos radiateurs gardent leur dernier réglage.');
+    expect(still.compareDocumentPosition(screen.getByRole('button', { name: 'Réessayer' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(document.title).toBe('Erreur · Kelvin');
     const details = screen.getByRole('button', { name: 'Détails' });
     expect(details).toHaveAttribute('aria-expanded', 'false');

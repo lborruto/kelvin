@@ -7,7 +7,12 @@
 
 <!-- The connection strip atop the main column (direction-2 §6): the browser offline is neutral at once;
      Kelvin's stream lost is silent for 60 s, then neutral, then bad after 3 min with « Réessayer »;
-     Cozytouch unreachable and a refused password stay bad. Every message says how old the data is. -->
+     Cozytouch unreachable and a refused password stay bad. Every message says how old the data is.
+     Audit 2026-12 §5: a second, muted line says the whole house is concerned (« Toutes les pièces : derniers relevés
+     connus », and « commandes en pause » while Kelvin is out of reach, when the −/+ are paused), so stale readings
+     never read like one room that does not answer (that room's own tile says « Hors ligne »); with nothing cached
+     it says there is nothing to show yet. While the house is stale, <html data-stale="house"> lets what shows
+     readings mark them. -->
 <script lang="ts">
   import type { Status } from '#lib/api/types.js';
   import { m } from '#lib/i18n/index.js';
@@ -34,18 +39,37 @@
   let time = $derived(dataAt != null ? stamp(dataAt, now) : null);
   // Any state but open counts once the stream was lost: a retry ('connecting') never resets the stages.
   let lost = $derived(connection !== 'open' && lostAt != null ? now - lostAt : 0);
-  let shown = $derived.by((): { tone: 'neutral' | 'bad'; text: string; icon: 'wifi-off' | 'alert'; retry?: boolean } | null => {
-    if (offline) return { tone: 'neutral', text: m.banner.offline(time), icon: 'wifi-off' };
-    if (lost >= DOWN_MS) return { tone: 'bad', text: m.banner.kelvinDown(Math.floor(lost / 60_000), time), icon: 'alert', retry: true };
+  /** Whom it concerns: the whole house with its controls paused (Kelvin out of reach), the whole house's readings
+   * (Cozytouch out of reach), or nothing cached on this device yet. */
+  type Scope = 'paused' | 'stale' | 'empty';
+  // Kelvin out of reach pauses every −/+ (`house.online`), with or without a cache.
+  let away = $derived<Scope>(dataAt == null ? 'empty' : 'paused');
+  let shown = $derived.by((): { tone: 'neutral' | 'bad'; text: string; icon: 'wifi-off' | 'alert'; retry?: boolean; scope?: Scope } | null => {
+    if (offline) return { tone: 'neutral', text: m.banner.offline(time), icon: 'wifi-off', scope: away };
+    if (lost >= DOWN_MS) return { tone: 'bad', text: m.banner.kelvinDown(Math.floor(lost / 60_000), time), icon: 'alert', retry: true, scope: away };
     // Nothing ever arrived (Kelvin unreachable at load): no quiet minute, the page would only show skeletons.
     if (lost >= QUIET_MS || (connection === 'reconnecting' && dataAt == null))
-      return { tone: 'neutral', text: m.banner.reconnecting(time), icon: 'wifi-off' };
+      return { tone: 'neutral', text: m.banner.reconnecting(time), icon: 'wifi-off', scope: away };
     if (rejected) return { tone: 'bad', text: m.banner.passwordChanged, icon: 'alert' };
     if (connection === 'open' && !status.connected) {
       const text = status.last_ok_at ? m.banner.unreachableAt(stamp(status.last_ok_at * 1000, now)) : m.banner.unreachable;
-      return { tone: 'bad', text, icon: 'alert' };
+      return { tone: 'bad', text, icon: 'alert', scope: 'stale' };
     }
     return null;
+  });
+  const SCOPE: Record<Scope, () => string> = {
+    paused: () => m.banner.scopePaused,
+    stale: () => m.banner.scopeStale,
+    empty: () => m.banner.scopeEmpty
+  };
+  // The house's readings are old: a hook for what draws them (cleared as soon as Kelvin and Cozytouch answer).
+  $effect(() => {
+    const stale = !!shown?.scope && shown.scope !== 'empty';
+    if (typeof document === 'undefined') return;
+    const root = document.documentElement;
+    if (stale) root.dataset.stale = 'house';
+    else delete root.dataset.stale;
+    return () => delete root.dataset.stale;
   });
   // Leaving: the words stay while the strip closes over them (an empty strip closing reads as a glitch).
   type View = NonNullable<typeof shown>;
@@ -93,7 +117,8 @@
   <div class="clip">
     <div class="banner {view?.tone ?? ''}" role="status" inert={shown ? undefined : true}>
       {#if view}
-        <span class="ic"><Icon name={view.icon} size={16} /></span><span>{view.text}</span>
+        <span class="ic"><Icon name={view.icon} size={16} /></span><span class="tx"><span>{view.text}</span>{#if view.scope}<span
+              class="scope">{SCOPE[view.scope]()}</span>{/if}</span>
         {#if rejected && view.tone === 'bad' && !view.retry}<a href="{ROUTES.login}?reauth=1">{m.banner.signInAgain}</a>{/if}
         {#if view.retry}<button type="button" class="btn btn-sm retry" onclick={onretry}>{m.common.retry}</button>{/if}
       {/if}
@@ -151,6 +176,18 @@
   .ic {
     display: grid;
     flex: none;
+  }
+  /* The message, then whom it concerns on a quieter line (wraps under it from 320 px). */
+  .tx {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 10px;
+    min-width: 0;
+  }
+  .scope {
+    font-size: 12.5px;
+    opacity: 0.72;
   }
   a {
     margin-left: auto;

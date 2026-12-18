@@ -8,6 +8,8 @@ English is en-GB: 24 h clock, `13 October 2026`, metric units, €. A new term g
 
 | French (UI) | English | Notes |
 |---|---|---|
+| Écran maison | Wall display | Réglages › Cet appareil: Maison as a wall screen on this device; « Quitter l’écran maison » → “Leave the wall display” |
+| Garder l’écran allumé | Keep screen on | The wall display's Screen Wake Lock option |
 | Pièces / Pièce | Rooms / Room | The sidebar's « PIÈCES » section and the Maison tableau's « Pièces » area (no longer a nav item or a page title since Tableau) |
 | Sans pièce | No room | Énergie, unassigned radiators |
 | Vacances scolaires | School holidays | Réglages › Vacances scolaires (`/home/holidays`), the Maison chip « Vacances » → “Holidays”. A holiday's own name (« Vacances de Noël ») is data from the official calendar: shown as it is in both languages |
@@ -37,6 +39,7 @@ English is en-GB: 24 h clock, `13 October 2026`, metric units, €. A new term g
 | Heures creuses / HC | Off-peak | Never “HC”, even in compact places |
 | Heures pleines / HP | Peak | |
 | Plage (confort, HC) | Period | “Comfort period”, “Off-peak period” |
+| Brouillon (Programme) | Draft | Edits kept on the page until « Envoyer » → “Send”: « Brouillon · 5 jours modifiés » → “Draft · 5 days changed”; the period sheet’s scope « Lun. à ven. · 5 jours » → “Mon to Fri · 5 days”, « Lundi seul » → “Monday only” |
 | Période (Historique d’une pièce) | Time range | The room History selector (24 h / 7 d / 30 d): never “Period”, which is « plage » there |
 | Période (Énergie) | Period | The time Énergie shows (“Previous period”, “Share of the period”); no « plage » appears on that page |
 | Tarif | Tariff | |
@@ -73,7 +76,8 @@ English is en-GB: 24 h clock, `13 October 2026`, metric units, €. A new term g
 | Programme, températures, radiateurs | Schedule, temperatures, radiators | The phone room sheet's row that unfolds the rest |
 | Remettre en programme | Back to the schedule | Room sheet, when the room is off |
 | actuellement 19,6 °C | now 19.6 °C | The room sheet's caption under the setpoint (« Confort · actuellement … ») |
-| Pris en compte à la prochaine plage Confort (17:30) | Applies from the next comfort period (17:30) | Under the −/+ in Programme during an Éco period (−/+ always sets Confort); on a tile « Pris en compte à 17:30 » → “Applies at 17:30”. Its link « Chauffer maintenant… » → “Heat now…” opens Chauffe temporaire |
+| Confort à 21,0 °C dès 17:30 | Comfort at 21.0 °C from 17:30 | Under the −/+ in Programme during an Éco period (−/+ always sets Confort), and in a tile's state line; « dès demain 06:15 » → “from tomorrow 06:15”, « à la prochaine plage » → “from the next period”. « Chauffer maintenant… » → “Heat now…” opens Chauffe temporaire |
+| dans la pièce | in the room | Names the measured reading (tile caption, the sheet's head « Salon · 20,8 °C dans la pièce ») |
 | Pas encore envoyé | Not sent yet | A −/+ or slider value shown dashed while Kelvin waits 1,5 s for the last tap |
 | Actuel 17,6° | Now 17.6° | The room sheet slider's tag on the reading (muted), apart from the target's bubble « 20,5 °C » |
 | Températures · Salon | Temperatures · Salon | Programme's « Modifier les températures » sheet (Confort and Éco) |
@@ -92,6 +96,10 @@ English is en-GB: 24 h clock, `13 October 2026`, metric units, €. A new term g
 | Mot de passe | Password | |
 | Simulateur | Simulator | |
 | Envoi… / Confirmé / Réessayer / Échec de la commande | Sending… / Confirmed / Retry / Command failed | |
+| Envoi dans un instant / En attente du radiateur (des radiateurs) / Consigne confirmée | Sending in a moment / Waiting for the radiator(s) / Setpoint confirmed | A room's command cue: the 1,5 s wait, the send on its way, the radiators' answer |
+| 1 radiateur sur 2 a répondu | 1 of 2 radiators answered | A room's command some of whose radiators were offline (exact counts only) |
+| Consigne demandée pour 3 pièces · Chambre 2 hors ligne | Setting requested for 3 rooms · Chambre 2 offline | The Absence preview's scope; « reste à l’arrêt » → “stays off” for a room already off |
+| Chauffe jusqu’à 21:45 | Boost until 21:45 | Above the dial's figure while a chauffe temporaire runs |
 | Fenêtre ouverte | Window open | |
 | Hors ligne / Hors ligne depuis 14:32 | Offline / Offline since 14:32 | A radiator or room that does not answer (switched off at the mains); replaces « Injoignable » on rooms and radiators. « Cozytouch injoignable » keeps “unreachable” |
 | Radiateur hors tension ou hors de portée | Radiator switched off or out of range | The offline hint |
@@ -153,7 +161,9 @@ English is en-GB: 24 h clock, `13 October 2026`, metric units, €. A new term g
 | Préremplir | Prefill |
 | EcoWatt vert / orange / rouge | EcoWatt green / orange / red |
 | Alertes | Alerts |
-| Nouvelle alerte · Afficher · Mettre à jour (les alertes) | New alert · Show · Update (the alerts) |
+| Nouvelle alerte · Détail des alertes · Alertes indisponibles | New alert · Alert details · Alerts unavailable | Maison's alert summary line (« Chambre 2 hors ligne · +1 » → “Chambre 2 offline · +1”) |
+| Actions maison · Prolonger… · Terminer l’absence | Home actions · Extend… · End away mode | Maison's house menu and absence card |
+| Aucune alerte · relevé à 18:53 · Actualisation… | No alerts · reading at 18:53 · Refreshing… | The summary line with no alert |
 | Budget mensuel | Monthly budget |
 | Rythme | Pace |
 | Degré-jour (DJU) | Degree day (HDD) |
@@ -163,6 +173,9 @@ English is en-GB: 24 h clock, `13 October 2026`, metric units, €. A new term g
 | Ressenti | Feels like | Apparent temperature |
 | Humidité | Humidity | |
 | à météo égale | weather-adjusted | « −8 % à météo égale » → “−8% weather-adjusted” |
+| À météo comparable (Résumé) | Weather-adjusted | The Résumé's second comparison line, under « Consommation observée » → “Observed consumption” |
+| Fin de mois prévue | Expected by month end | The Résumé on a phone: « Fin de mois prévue ≈ 313 € » → “Expected by month end: ≈ €313” |
+| prévision météo / à venir (Énergie bars) | weather forecast / to come | The days after the last measured one (« jusqu’au 17/12 » → “to 17/12”) |
 | DJU (base 18 °C) | HDD (base 18 °C) | Heating degree days; the existing « Degré-jour (DJU) » row stays |
 | Prévu (température) | Expected | « max. prévu 9,8 °C vers 15:00 » → “max expected 9.8 °C around 15:00” |
 | Lieu | Place | Réglages › Météo |

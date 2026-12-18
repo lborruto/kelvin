@@ -12,8 +12,10 @@
     onmove: (roomId: string) => unknown;
     /** Its own trigger button; false when a Menu opens it (`open()`). */
     button?: boolean;
+    /** How the title names it (« Radiateur (HEKLA P · 1 500 W) » among twins); default its shown name. */
+    name?: string;
   }
-  let { radiator, rooms, busy = false, onmove, button = true }: Props = $props();
+  let { radiator, rooms, busy = false, onmove, button = true, name }: Props = $props();
   let dialog = $state<HTMLDialogElement>();
   let choice = $state<string | null>(null);
   // Never the house itself (decision 9), never where it already is.
@@ -45,7 +47,7 @@
 
 {#if button}<button type="button" class="btn btn-sm" aria-disabled={paused} onclick={open}>{m.devices.moveTo}</button>{/if}
 
-<SetupDialog bind:dialog title={m.devices.moveTitle(radiatorName(radiator))} description={m.devices.moveBody}>
+<SetupDialog bind:dialog title={m.devices.moveTitle(name ?? radiatorName(radiator))} description={m.devices.moveBody}>
   <fieldset>
     <legend class="visually-hidden">{m.devices.moveLegend}</legend>
     {#each targets as r, i (r.id)}

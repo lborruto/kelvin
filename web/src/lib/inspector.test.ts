@@ -469,15 +469,15 @@ describe('the outdoor line: « Dehors » in every inspector, readout, table and 
     expect(inspectBucket(b, day).spoken).toBe(`13 octobre, 22,04 kilowattheures, 5,79 euros, dehors 6,3${NB}°C`);
     const later = bucket({ kwh: null, hc_kwh: null, hp_kwh: null, eur: null, energy_eur: null, radiators: null, rest_kwh: null, outdoor: null });
     const ins = inspectBucket(later, { ...day, forecast: 2 });
-    expect(ins.rows.find((r) => r.key === 'outdoor')).toMatchObject({ label: 'Dehors moy.', value: `2,0${NB}°C`, note: 'prévision' });
+    expect(ins.rows.find((r) => r.key === 'outdoor')).toMatchObject({ label: 'Dehors moy.', value: `2,0${NB}°C`, note: 'prévision météo' });
     expect(ins.rows.some((r) => r.key === 'dju')).toBe(false);
-    expect(ins.spoken).toContain(`dehors 2,0${NB}°C (prévision)`);
+    expect(ins.spoken).toContain(`dehors 2,0${NB}°C (prévision météo)`);
     // A measured mean always wins over a forecast; without either there is no row.
     expect(inspectBucket(b, { ...day, forecast: 2 }).rows.find((r) => r.key === 'outdoor')!.value).toBe(`6,3${NB}°C`);
     expect(inspectBucket(later, day).rows.some((r) => r.key === 'outdoor')).toBe(false);
     const table = inspectionTable([{ head: '20/10', ins }]);
     expect(table.columns.map((c) => c.key)).toContain('outdoor');
-    expect(table.rows[0].cells[table.columns.findIndex((c) => c.key === 'outdoor')]).toBe(`2,0${NB}°C (prévision)`);
+    expect(table.rows[0].cells[table.columns.findIndex((c) => c.key === 'outdoor')]).toBe(`2,0${NB}°C (prévision météo)`);
   });
 
   it('a half-hour reads the hour holding it, « — » with its reason for an hour not published; no field without a place', () => {

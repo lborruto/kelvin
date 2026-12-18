@@ -542,7 +542,7 @@ describe('/schedule: links and the phone', () => {
     expect(box('Jeudi')).toBeChecked();
     expect(row('Jeudi')).toHaveAccessibleName(/06:00–08:30/);
     // Delete takes it off every ticked day; « Rétablir » puts it back.
-    await fireEvent.click(within(sheet).getByRole('button', { name: 'Supprimer cette plage sur 3 jours' }));
+    await fireEvent.click(within(sheet).getByRole('button', { name: 'Supprimer sur 3 jours' }));
     expect(sheet).not.toHaveAttribute('open');
     expect(screen.getAllByRole('button', { name: /^Confort ·/ })).toHaveLength(1);
     expect(row('Jeudi')).toHaveAccessibleName(/\(Jeudi, (aujourd’hui, )?Éco toute la journée/);
@@ -552,6 +552,35 @@ describe('/schedule: links and the phone', () => {
     await waitFor(() => expect(screen.getAllByRole('button', { name: /^Confort ·/ })).toHaveLength(2));
     expect(row('Jeudi')).toHaveAccessibleName(/06:00–08:30/);
     expect(api.roomProgram).not.toHaveBeenCalled(); // nothing is sent before « Envoyer »
+  });
+
+  it('on a phone the sheet says its scope first; « Lundi seul » after an adjustment changes Monday alone; closing keeps a draft', async () => {
+    media.desktop.matches = false;
+    const five = { start: '06:00', end: '08:00' };
+    snapshot([salonRoom], [{ ...rad, program: { monday: [five], tuesday: [five], wednesday: [five], thursday: [five], friday: [five] } }]);
+    const say = vi.spyOn(announcer, 'say');
+    render(Page);
+    await fireEvent.click(await screen.findByRole('button', { name: /^[^(]+\(Lundi,/ }));
+    await fireEvent.click(screen.getAllByRole('button', { name: /^Confort ·/ })[0]);
+    const sheet = screen.getByRole('dialog', { name: 'Plage Confort' });
+    expect(sheet.querySelector('[data-scope]')).toHaveTextContent(/^Lun\. à ven\. · 5 jours$/);
+    // Adjusted on the five days, then narrowed: the other four go back to 06:00–08:00.
+    await fireEvent.click(within(sheet).getByRole('button', { name: 'Fin plus tard' }));
+    expect(sendBar()).toHaveTextContent('Brouillon · 5 jours modifiés');
+    await fireEvent.click(within(sheet).getByRole('button', { name: 'Lundi seul' }));
+    expect(sheet.querySelector('[data-scope]')).toHaveTextContent('Lundi seulement');
+    expect(row('Lundi')).toHaveAccessibleName(/06:00–08:30/);
+    for (const d of ['Mardi', 'Mercredi', 'Jeudi', 'Vendredi']) expect(row(d)).toHaveAccessibleName(/06:00–08:00/);
+    expect(sendBar()).toHaveTextContent('Brouillon · 1 jour modifié');
+    // Widened back, the five days take the period's times again, and the delete button says its reach.
+    await fireEvent.click(within(sheet).getByRole('button', { name: 'Les 5 jours' }));
+    expect(row('Vendredi')).toHaveAccessibleName(/06:00–08:30/);
+    expect(within(sheet).getByRole('button', { name: 'Supprimer sur 5 jours' })).toBeInTheDocument();
+    expect(within(sheet).getByText(/^Gardé en brouillon\s: rien n’est envoyé/)).toBeInTheDocument();
+    await fireEvent.click(within(sheet).getByRole('button', { name: 'OK' }));
+    expect(say).toHaveBeenLastCalledWith(expect.stringMatching(/^Brouillon · 5 jours modifiés\. Rien n’est envoyé avant «\sEnvoyer\s»\.$/));
+    expect(screen.getByRole('button', { name: 'Envoyer' })).toBeInTheDocument();
+    expect(api.roomProgram).not.toHaveBeenCalled();
   });
 
   it('on a phone « Aussi pour… » opens from the send bar under the agenda', async () => {
@@ -586,7 +615,7 @@ describe('/schedule in English', () => {
     expect(screen.getByRole('button', { name: 'Edit temperatures' })).toBeInTheDocument();
     await fireEvent.click(screen.getByRole('button', { name: /^[^(]+\(Monday,/ }));
     await fireEvent.click(screen.getByRole('button', { name: 'Add a period on Monday' }));
-    expect(screen.getByText('1 day changed')).toBeInTheDocument();
+    expect(screen.getByText('Draft · 1 day changed')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Undo changes' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument();
     await fireEvent.click(screen.getByRole('button', { name: 'See changes' }));
@@ -599,9 +628,9 @@ describe('/schedule in English', () => {
 it('a Programme draft survives the switch', async () => {
   render(Page);
   await editMonday();
-  expect(screen.getByText('1 jour modifié')).toBeInTheDocument();
+  expect(screen.getByText('Brouillon · 1 jour modifié')).toBeInTheDocument();
   applyLocale('en');
-  expect(await screen.findByText('1 day changed')).toBeInTheDocument();
+  expect(await screen.findByText('Draft · 1 day changed')).toBeInTheDocument();
   expect(screen.getByLabelText('Monday, period 1, start')).toHaveValue('07:00');
 });
 

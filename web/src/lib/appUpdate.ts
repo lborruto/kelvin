@@ -4,11 +4,15 @@
  * when the tab comes back and every hour, not only at page load. And a new version never reloads the page under
  * the owner's finger: it waits (`registerType: 'prompt'`) until the page is hidden, or until the owner taps
  * « Mettre à jour » on the toast that offers it; never while a setpoint waits to be sent, a command is in flight or
- * edits are unsent. */
+ * edits are unsent. On « Écran maison » (a shared display nobody may be in front of) there is no offer: the update
+ * applies by itself once the screen has been idle a minute with no sheet or dialog open, every busy state checked
+ * again at that moment, so it never reloads mid-edit or mid-command (TABLET §4). */
 import { reloadHeld, sending } from './busy';
 import { m } from './i18n';
 import { draftWaiting } from './sendDraft.svelte';
+import { devicePrefs } from './stores/devicePrefs.svelte';
 import { toasts } from './stores/toasts.svelte';
+import { WALL_IDLE_MS } from './wall';
 
 /** A tab that stays open asks once an hour. */
 export const CHECK_EVERY_MS = 3_600_000;
@@ -18,6 +22,8 @@ export const CHECK_MIN_GAP_MS = 60_000;
 export const OFFER_MS = 20_000;
 /** After « Mettre à jour », how often to look whether the page is free. */
 const RETRY_MS = 500;
+/** On the wall display, how often a waiting update looks again whether the screen is idle and free. */
+export const WALL_RETRY_MS = 15_000;
 
 /** Whether to ask the server for a new service worker now (`last`: the previous ask, null before the first). */
 export function shouldCheck(now: number, last: number | null, s: { visible: boolean; online: boolean }): boolean {
@@ -33,16 +39,20 @@ export interface PageState {
   busy: boolean;
   /** The owner tapped « Mettre à jour ». */
   asked: boolean;
+  /** « Écran maison » on this device: no offer, a quiet update when idle. */
+  wall?: boolean;
+  /** The wall display is idle (no touch for a minute) and nothing is open over it. */
+  quiet?: boolean;
 }
 
 /** `apply`: let the new version take control; `reload`: load it; `offer`: say it is there; `none`: wait. */
 export function nextStep(stage: UpdateStage, s: PageState): 'none' | 'offer' | 'apply' | 'reload' {
   if (stage === 'none') return 'none';
-  if (s.hidden || s.asked) {
+  if (s.hidden || s.asked || (s.wall && s.quiet)) {
     if (s.busy) return 'none';
     return stage === 'waiting' ? 'apply' : 'reload';
   }
-  return 'offer';
+  return s.wall ? 'none' : 'offer';
 }
 
 export interface UpdaterIO {
@@ -53,6 +63,10 @@ export interface UpdaterIO {
   offer: () => void;
   hidden: () => boolean;
   busy: () => boolean;
+  /** « Écran maison » on this device. */
+  wall?: () => boolean;
+  /** The wall display is idle and nothing is open over it. */
+  quiet?: () => boolean;
 }
 
 export class AppUpdater {
@@ -99,7 +113,14 @@ export class AppUpdater {
   #step(): void {
     clearTimeout(this.#retry);
     this.#retry = undefined;
-    const step = nextStep(this.#stage, { hidden: this.#io.hidden(), busy: this.#io.busy(), asked: this.#asked });
+    const wall = this.#io.wall?.() ?? false;
+    const step = nextStep(this.#stage, {
+      hidden: this.#io.hidden(),
+      busy: this.#io.busy(),
+      asked: this.#asked,
+      wall,
+      quiet: wall && (this.#io.quiet?.() ?? false)
+    });
     if (step === 'offer') {
       if (this.#offered) return;
       this.#offered = true;
@@ -114,6 +135,9 @@ export class AppUpdater {
     } else if (this.#stage !== 'none' && this.#asked) {
       // Asked while busy: as soon as the send is over. (A hidden page is looked at again when it hides anew.)
       this.#retry = setTimeout(() => this.#step(), RETRY_MS);
+    } else if (this.#stage !== 'none' && wall) {
+      // The wall display: look again later whether it is idle and free (one timer, replaced at each step).
+      this.#retry = setTimeout(() => this.#step(), WALL_RETRY_MS);
     }
   }
 }
@@ -142,8 +166,14 @@ export function startAppUpdates(registerSW: RegisterSW): () => void {
     reload: () => location.reload(),
     offer: () => toasts.push(() => m.appUpdate.ready, 'info', OFFER_MS, { label: () => m.appUpdate.apply, run: () => up.ask() }),
     hidden: () => document.visibilityState === 'hidden',
-    busy: () => draftWaiting() || sending() || reloadHeld()
+    busy: () => draftWaiting() || sending() || reloadHeld(),
+    wall: () => devicePrefs.wallMode,
+    quiet: () => Date.now() - touchedAt >= WALL_IDLE_MS && !document.querySelector('dialog[open], [popover]:popover-open') && !location.search.includes('sheet=')
   });
+  // The last touch, click or key anywhere: the wall display is idle a minute after it.
+  let touchedAt = Date.now();
+  const touched = () => (touchedAt = Date.now());
+  for (const t of ['pointerdown', 'keydown'] as const) document.addEventListener(t, touched, { capture: true, passive: true });
   const update = registerSW({
     immediate: true,
     onNeedRefresh: () => up.needRefresh(),
@@ -162,6 +192,7 @@ export function startAppUpdates(registerSW: RegisterSW): () => void {
   const timer = setInterval(check, CHECK_EVERY_MS);
   return () => {
     document.removeEventListener('visibilitychange', seen);
+    for (const t of ['pointerdown', 'keydown'] as const) document.removeEventListener(t, touched, { capture: true });
     clearInterval(timer);
     up.stop();
   };

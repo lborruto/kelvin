@@ -47,6 +47,28 @@ describe('PendingTag', () => {
     expect(container).toHaveTextContent('Consigne non reçue (hors ligne à l’envoi)');
     house.radiators = {};
   });
+  it('a room’s tag speaks the room’s words: a value waiting, the radiator awaited, a setpoint confirmed', () => {
+    const one = render(PendingTag, { radiators: ['a'], local: 'unsent', onretry: vi.fn(), ondismiss: vi.fn() });
+    expect(one.container).toHaveTextContent('Envoi dans un instant');
+    one.unmount();
+    const sent = render(PendingTag, { radiators: ['a'], local: 'sent', onretry: vi.fn(), ondismiss: vi.fn() });
+    expect(sent.container).toHaveTextContent('En attente du radiateur');
+    sent.unmount();
+    const two = render(PendingTag, { pending: { ...base, radiator_ids: ['a', 'b'], status: 'sending' }, radiators: ['a', 'b'], onretry: vi.fn(), ondismiss: vi.fn() });
+    expect(two.container).toHaveTextContent('En attente des radiateurs');
+    two.unmount();
+    render(PendingTag, { pending: { ...base, status: 'confirmed', label_code: 'setpoint' }, radiators: ['a'], onretry: vi.fn(), ondismiss: vi.fn() });
+    expect(screen.getByText('Consigne confirmée')).toBeInTheDocument();
+  });
+  it('a room with some radiators offline: the exact count that answered, dismissable, no Réessayer', async () => {
+    const ondismiss = vi.fn();
+    const p = { ...base, radiator_ids: ['a', 'b'], status: 'confirmed' as const, offline: ['b'] };
+    const { container } = render(PendingTag, { pending: p, radiators: ['a', 'b'], onretry: vi.fn(), ondismiss });
+    expect(container).toHaveTextContent('1 radiateur sur 2 a répondu');
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Ignorer' }));
+    expect(ondismiss).toHaveBeenCalledWith('p1');
+  });
   it('shows confirmed', () => {
     render(PendingTag, { pending: { ...base, status: 'confirmed' }, onretry: vi.fn(), ondismiss: vi.fn() });
     expect(screen.getByText('Confirmé')).toBeInTheDocument();
@@ -55,6 +77,11 @@ describe('PendingTag', () => {
 
 forEachLocale((l) => {
   const en = l === 'en';
+  it('a room’s cues read in the active language', () => {
+    const p = { ...base, radiator_ids: ['a', 'b', 'c'], status: 'confirmed' as const, offline: ['c'] };
+    render(PendingTag, { pending: p, radiators: ['a', 'b', 'c'], onretry: vi.fn(), ondismiss: vi.fn() });
+    expect(screen.getByText(en ? '2 of 3 radiators answered' : '2 radiateurs sur 3 ont répondu')).toBeInTheDocument();
+  });
   it('sending and a coded failure read in the active language', () => {
     render(PendingTag, { pending: { ...base, status: 'pending' }, onretry: vi.fn(), ondismiss: vi.fn() });
     expect(screen.getByText(en ? 'Sending…' : 'Envoi…')).toBeInTheDocument();

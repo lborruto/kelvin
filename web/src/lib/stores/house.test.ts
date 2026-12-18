@@ -36,6 +36,23 @@ describe('HouseStore', () => {
     expect(s.heatingCount).toBe(1);
   });
 
+  it('tells the live stream from the last device reading (TABLET §4)', () => {
+    const s = new HouseStore();
+    expect(s.live).toBe(false);
+    expect(s.verifying).toBe(false);
+    s.applySnapshot(snap());
+    expect(s.live).toBe(true);
+    expect(s.readingAt).toBe(1000);
+    // Back from sleep: the stream reopens; the house on screen is the last one, waiting for its snapshot.
+    s.connection = 'connecting';
+    expect(s.live).toBe(false);
+    expect(s.verifying).toBe(true);
+    expect(s.online).toBe(true);
+    s.applySnapshot({ ...snap(), status: { connected: true, last_ok_at: 5, last_error: null } });
+    expect(s.verifying).toBe(false);
+    expect(s.readingAt).toBe(5000);
+  });
+
   it('merges expected values of active pendings in order', () => {
     const s = new HouseStore();
     s.applySnapshot(snap());

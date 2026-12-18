@@ -15,6 +15,7 @@
   import { goToSection } from '#lib/sections.js';
   import { today } from '#lib/today.svelte.js';
   import { weather } from '#lib/stores/weather.svelte.js';
+  import Disclosure from './Disclosure.svelte';
   import Fig from './Fig.svelte';
   import Icon from './Icon.svelte';
   import SplitBar from './SplitBar.svelte';
@@ -37,8 +38,12 @@
     ongofirst?: () => void;
     /** A key figure's section is revealed (opened) before the page goes to it. */
     onreveal?: (id: string) => void;
+    /** Changes when the next report must not roll its figures (another view, or an answer that was already slow): the
+     *  figures are drawn anew instead, so an old figure never crosses the new one. */
+    rollKey?: number;
   }
-  let { report, view, last, latest = false, linkyState = null, syncAt = null, first = null, ongofirst, onreveal }: Props = $props();
+  const PHONE = '(max-width: 639px)';
+  let { report, view, last, latest = false, linkyState = null, syncAt = null, first = null, ongofirst, onreveal, rollKey = 0 }: Props = $props();
 
   let p = $derived(report.period);
   // € when a tariff priced the period, else Linky kWh, else (no Linky) radiator kWh.
@@ -75,14 +80,33 @@
   // Plan 15 (spec §7.2): in Mois, the change against the previous month at equal weather (v0.2's comparison) closes
   // the same line, never coloured.
   let adjusted = $derived(view === 'month' ? fmtChangeShare(prev?.weather?.change) : null);
+  // The outdoor mean and its degree days are the evidence behind « À météo comparable »: they sit with the other
+  // details (the cost's parts, the off-peak split), never on the comparison's own line.
   let outdoorLine = $derived(
     p.outdoor
       ? p.outdoor.mean_c != null
-        ? m.weather.heroLine(fmtTemp(p.outdoor.mean_c), p.outdoor.dju != null ? fmtDju(p.outdoor.dju) : null) +
-          (adjusted ? ` · ${m.weather.atEqualWeather(adjusted)}` : '')
+        ? m.weather.heroLine(fmtTemp(p.outdoor.mean_c), p.outdoor.dju != null ? fmtDju(p.outdoor.dju) : null)
         : m.weather.heroNone
       : null
   );
+  /** Mois on the latest month: the month’s end as the projection gives it, right under the figure and its days (a phone:
+   *  wider boards show it as the « Mois complet » key figure beside the answer). */
+  let monthEnd = $derived.by(() => {
+    const pm = report.projection?.month;
+    if (view !== 'month' || !latest || !pm || pm.key !== p.from.slice(0, 7)) return null;
+    const v = kind === 'eur' ? (pm.eur != null ? fmtEurHero(pm.eur) : null) : pm.kwh != null ? fmtKwhHero(pm.kwh) : null;
+    return v ? m.hero.monthEnd(m.projection.approx(v)) : null;
+  });
+  /** A phone: the cost's parts, the split and the weather evidence fold under « Détails », so the first chart shows
+   *  sooner (FRONTEND audit §4). Wider boards keep them on screen. */
+  let phone = $state(typeof matchMedia === 'function' && matchMedia(PHONE).matches);
+  $effect(() => {
+    if (typeof matchMedia !== 'function') return;
+    const mq = matchMedia(PHONE);
+    const on = () => (phone = mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  });
   // A period that ends before the first day with data (reached by a drill or a view switch).
   let beforeHistory = $derived(noData && !!first && p.to <= first);
 
@@ -159,6 +183,21 @@
   });
 </script>
 
+{#snippet more()}
+  {#if eurParts}<p class="parts num">{eurParts}</p>{/if}
+  {#if kind === 'rad' && p.radiators?.eur != null}
+    <!-- Without Linky: the radiators' € from your tariff, energy only (no bill, no subscription). -->
+    <p class="parts num">{m.projection.approx(fmtEurExact(p.radiators.eur))}<span class="tag">{' '}{m.fiche.est}</span>{' · '}{m.energyUi.energyOnly}</p>
+  {/if}
+  {#if report.linky && parts}
+    <SplitBar share={hcShare}
+      hc={split ? parts.parts[0] : null} hp={split ? parts.parts[1] : null} />
+  {/if}
+  <!-- With a weather place the line's height is held (no shift when a period without figures steps in). -->
+  {#if outdoorLine}<p class="muted outdoor num">{outdoorLine}</p>
+  {:else if weather.on && !phone}<p class="muted outdoor" aria-hidden="true">&nbsp;</p>{/if}
+{/snippet}
+
 <section class="panel hero" aria-labelledby="period-label">
  <div class="grid" class:keyed>
   <div class="answer">
@@ -168,26 +207,35 @@
     {:else}
       <div class="figline">
         <Fig value={figure} label={figLabel} {title} rows={ins.rows} empty={ins.empty} {notes} provenance={prov} class="hero-fig">
-          <span class="big num"><Tick text={figure} value={amount} /></span>{#if kind === 'eur'}<span class="tag" aria-hidden="true">{m.fiche.est}</span>{/if}
+          <span class="big num">{#key rollKey}<Tick text={figure} value={amount} />{/key}</span>{#if kind === 'eur'}<span class="tag" aria-hidden="true">{m.fiche.est}</span>{/if}
         </Fig>
       </div>
       {#if noData}
         <p class="muted line">{linkyState === 'never' ? m.energyUi.firstSync : m.hero.noData}</p>
       {:else}
         {#if rangeLine}<p class="range num">{rangeLine}</p>{/if}
-        {#if eurParts}<p class="parts num">{eurParts}</p>{/if}
-        {#if kind === 'rad' && p.radiators?.eur != null}
-          <!-- Without Linky: the radiators' € from your tariff, energy only (no bill, no subscription). -->
-          <p class="parts num">{m.projection.approx(fmtEurExact(p.radiators.eur))}<span class="tag">{' '}{m.fiche.est}</span>{' · '}{m.energyUi.energyOnly}</p>
+        <!-- On a phone its line is held in every view and period, so going from the running month to a day or an older
+             month doesn't pull the board up. -->
+        {#if monthEnd && phone}<p class="month-end num">{monthEnd}<span class="est">{' '}{m.fiche.est}</span></p>
+        {:else if phone}<p class="month-end" aria-hidden="true">&nbsp;</p>{/if}
+        {#if report.linky}
+          <!-- Two short lines that can disagree (more energy, but a colder month): each says what it compares. Their room
+               is held (two rows with a weather place, the baseline's line) so a period without a comparison moves
+               nothing below. -->
+          <dl class="cmp" class:hold={weather.on}>
+            {#if change && prev}<div><dt>{m.hero.observed}</dt><dd class="num">{change}</dd></div>{/if}
+            {#if adjusted && prev}<div><dt>{m.hero.adjusted}</dt><dd class="num">{adjusted}</dd></div>{/if}
+          </dl>
+          {#if (change || adjusted) && prev}<p class="muted base">{m.hero.baseline(prevName, prev.pairs)}</p>
+          {:else}<p class="muted base" aria-hidden="true">&nbsp;</p>{/if}
         {/if}
-        {#if report.linky && parts}
-          <SplitBar share={hcShare}
-            hc={split ? parts.parts[0] : null} hp={split ? parts.parts[1] : null} />
+        {#if phone}
+          {#if eurParts || (report.linky && parts) || outdoorLine || (kind === 'rad' && p.radiators?.eur != null)}
+            <Disclosure title={m.hero.details} detail class="hero-more">{@render more()}</Disclosure>
+          {/if}
+        {:else}
+          {@render more()}
         {/if}
-        {#if change && prev}<p class="muted delta">{m.hero.compare(change, prevName, prev.pairs)}</p>{/if}
-        <!-- With a weather place the line's height is held (no shift when a period without figures steps in). -->
-        {#if outdoorLine}<p class="muted outdoor num">{outdoorLine}</p>
-        {:else if weather.on}<p class="muted outdoor" aria-hidden="true">&nbsp;</p>{/if}
         {#each meaning as n (n)}<p class="muted note"><Icon name="info" size={14} /><span>{n}</span></p>{/each}
         {#if report.linky && !report.tariff}
           <p class="muted note tariff">{m.energyUi.noTariff} <a class="link" href="{ROUTES.tariff}">{m.energyUi.noTariffCta}</a></p>
@@ -204,7 +252,7 @@
         <li>
           <a href="#{k.id}" onclick={(e) => goToSection(e, k.id, onreveal)} aria-label={m.energyUi.keyName(k.label, k.sub ? `${k.value} ${k.sub}` : k.value)}>
             <span class="klabel">{k.label}</span>
-            <span class="kval"><span class="num v"><Tick text={k.value} /></span>{#if k.sub}<span class="ksub">{k.sub}</span>{/if}</span>
+            <span class="kval"><span class="num v">{#key rollKey}<Tick text={k.value} />{/key}</span>{#if k.sub}<span class="ksub">{k.sub}</span>{/if}</span>
             <span class="chev" aria-hidden="true"><Icon name="chevron" size={16} /></span>
           </a>
         </li>
@@ -274,10 +322,60 @@
     font-size: 13px;
     line-height: 1.45;
   }
-  .line,
-  .delta {
+  .line {
     margin: 10px 0 0;
     font-size: 13px;
+  }
+  .month-end {
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: var(--tx);
+  }
+  .month-end .est {
+    font-size: 12px;
+    color: var(--mu);
+  }
+  /* « Consommation observée » / « À météo comparable »: label left, change right, one short line each. */
+  .cmp {
+    display: grid;
+    align-content: start;
+    gap: 2px;
+    min-height: calc(13px * 1.45);
+    margin: 10px 0 0;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .cmp.hold {
+    min-height: calc(2 * 13px * 1.45 + 2px);
+  }
+  .cmp div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .cmp dt {
+    color: var(--mu);
+  }
+  .cmp dd {
+    margin: 0;
+    font-weight: 600;
+  }
+  .base {
+    min-height: 1.45em;
+    margin: 2px 0 10px;
+    font-size: 12px;
+    line-height: 1.45;
+  }
+  /* A narrow phone (320 px) wraps the baseline: its two lines are held. */
+  /* Below 640 px the baseline (« par rapport à la semaine précédente, sur 7 jours ») can wrap: hold two lines so a
+     view whose report has no comparison (Année) doesn't pull the board up when it lands. */
+  @container board (max-width: 639px) {
+    .base {
+      min-height: 2.9em;
+    }
+  }
+  .hero :global(.hero-more) {
+    margin-top: 2px;
   }
   .note {
     display: flex;

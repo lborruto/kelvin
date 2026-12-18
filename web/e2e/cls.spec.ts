@@ -38,6 +38,25 @@ test.describe('CLS matrix', () => {
   }
 });
 
+// « Écran maison » (TABLET.md): the wall display and its room panel draw without moving, at every width and at the
+// tablets' own aspect ratios.
+test.describe('CLS · Écran maison', () => {
+  test.skip(({ isMobile }) => isMobile, 'explicit widths');
+  test.use({ serviceWorkers: 'block' });
+  for (const route of ['/', '/?sheet=p-salon']) {
+    test(`wall ${route} · CLS < 0.05 from 320 px and on tablets`, async ({ page }) => {
+      test.setTimeout(150_000);
+      await page.addInitScript(() => localStorage.setItem('kelvin-device', JSON.stringify({ wallMode: true })));
+      const sizes: [number, number][] = [...CLS_WIDTHS.map((w): [number, number] => [w, 900]), [768, 1024], [820, 1180], [1180, 820], [1280, 800]];
+      for (const [width, height] of sizes) {
+        await page.setViewportSize({ width, height });
+        const cls = await measureCls(page, route, { fonts: 'blocked' });
+        expect(cls, `wall ${route} at ${width} × ${height}`).toBeLessThan(0.05);
+      }
+    });
+  }
+});
+
 // « Détails techniques » on (direction-2 §1.3): the preference is applied before first paint, so the
 // opened disclosures, the live power and the radiator rows' inline facts never shift the page.
 test.describe('CLS with technical details on', () => {
@@ -58,8 +77,8 @@ test.describe('CLS with technical details on', () => {
 
 // An alert the server raises just after Maison's first frame (CI, 2026-10-17: the simulator raised its EcoWatt alert
 // one evaluation after the offline radiator's, 1 s apart; the page had drawn one row, the second pushed the rooms
-// and « Énergie » 80 px down at 320 px: CLS 0.0517). Maison keeps the rows it drew; a new one is announced (toast,
-// « Mettre à jour » in the widget) and drawn on the owner's tap, so nothing moves under their finger.
+// and « Énergie » 80 px down at 320 px: CLS 0.0517). Maison's alert summary is one line that always exists: a new
+// alert changes its words and count in place (FRONTEND §1.2), so nothing moves under the owner's finger.
 test.describe('CLS when an alert arrives after the first frame', () => {
   test.skip(({ isMobile }) => isMobile, 'explicit widths');
   test.use({ serviceWorkers: 'block' });
@@ -92,12 +111,11 @@ test.describe('CLS when an alert arrives after the first frame', () => {
         }
       });
       expect(cls, `/ at ${width} px, an alert after the first frame`).toBeLessThan(0.005);
-      // The late path ran: the new alert is announced, not drawn, until the owner asks for it.
-      const late = page.getByText(/^Jour Tempo Rouge demain/);
-      await expect(page.getByText('1 nouvelle alerte')).toBeVisible();
-      await expect(late).toHaveCount(0);
-      await page.getByRole('button', { name: 'Afficher', exact: true }).click();
-      await expect(late).toBeVisible();
+      // The late path ran: the summary counts it at once, its full words one tap away (over the page).
+      const line = page.getByRole('button', { name: /^\d+ alertes/ });
+      await expect(line).toHaveAccessibleName(/et 2 autres$/);
+      await line.click();
+      await expect(page.getByRole('region', { name: 'Détail des alertes' }).getByText(/^Jour Tempo Rouge demain/)).toBeVisible();
     });
   }
 });
@@ -105,7 +123,7 @@ test.describe('CLS when an alert arrives after the first frame', () => {
 // « Dehors » (Plan 14) arriving after the first frame: the snapshot had no weather (a place saved meanwhile, from
 // another device), then the SSE `weather` event brings the chip with its reading. The chip is last in the row, so
 // its arrival moves no other chip; the row is one line, so it never changes the page's height. (Right after Climat,
-// it pushed the month, Réseau and Absence sideways.)
+// it pushed the month and Réseau sideways.)
 test.describe('CLS when the weather reading arrives after the first frame', () => {
   test.skip(({ isMobile }) => isMobile, 'explicit widths');
   test.use({ serviceWorkers: 'block' });
@@ -192,9 +210,9 @@ test.describe('CLS when a holiday programme starts after the first frame', () =>
   }
 });
 
-// « Jusqu’à mon retour » (no end date) running: Maison's « Absence » chip, « En ce moment » row and the sidebar or
-// header button say « jusqu’à votre retour » from the first frame, and the Absence sheet opened from the chip shows
-// it without moving once open. (A cold load of /home#away is the next describe.)
+// « Jusqu’à mon retour » (no end date) running: Maison's « En ce moment » card (its one absence entry) says
+// « jusqu’à votre retour » from the first frame, and the Absence sheet opened from its « Prolonger… » shows it without
+// moving once open. (A cold load of /home#away is the next describe.)
 test.describe('CLS with an open-ended absence running', () => {
   test.skip(({ isMobile }) => isMobile, 'explicit widths');
   test.use({ serviceWorkers: 'block' });
@@ -210,8 +228,8 @@ test.describe('CLS with an open-ended absence running', () => {
         await page.setViewportSize({ width, height: 900 });
         const cls = await measureCls(page, '/', { fonts: 'blocked' });
         expect(cls, `/ at ${width} px, open-ended absence`).toBeLessThan(0.05);
-        const chip = page.getByRole('group', { name: 'Résumés' }).getByRole('button', { name: /jusqu’à votre retour/ });
-        await expect(chip).toBeVisible();
+        await expect(page.getByText(/^Absence · 12,0\s°C · jusqu’à votre retour$/)).toBeVisible();
+        const chip = page.getByRole('button', { name: 'Prolonger…' });
         // The sheet, opened by a tap: nothing in it moves once it is open (shifts after the tap's 500 ms).
         await chip.click();
         const sheet = page.getByRole('dialog', { name: 'Absence en cours' });

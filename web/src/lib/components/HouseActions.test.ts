@@ -16,8 +16,13 @@ const pending = (status: string, error: string | null = null) => ({
   expected: { a: { mode: 'off' }, b: { mode: 'off' } }
 });
 
+/** « Tout remettre en programme » asks first (TABLET §3): confirm in the dialog. */
+const confirmProgram = () => fireEvent.click(screen.getByRole('button', { name: 'Remettre en programme', hidden: true }));
+
 beforeEach(() => {
   vi.clearAllMocks();
+  house.rooms = [];
+  house.radiators = {};
   house.pending = {};
   house.houseCommandId = null;
   house.connection = 'open';
@@ -33,7 +38,7 @@ it('names the confirmation dialog by its question and says what happens', () => 
   expect(document.getElementById(id)).toHaveTextContent('Tout éteindre ?');
   expect(document.getElementById(id)!.tagName).toBe('H2');
   expect(document.getElementById(dialog.getAttribute('aria-describedby')!)).toHaveTextContent(
-    'Toutes les pièces passent à l’arrêt. Pour les rallumer : Maison › Tout remettre en programme.'
+    'Toutes les pièces passent à l’arrêt. Pour les rallumer : Maison › Actions maison › Tout remettre en programme.'
   );
 });
 
@@ -100,6 +105,7 @@ it('a failed house command shows its error where it was taken', async () => {
   vi.mocked(api.houseProgram).mockResolvedValue({ pending: { ...pending('pending'), label: 'Tout remettre en programme' } } as never);
   render(HouseActions, { program: true });
   await fireEvent.click(screen.getByRole('button', { name: 'Tout remettre en programme' }));
+  await confirmProgram();
   await screen.findByText('Envoi…');
   expect(screen.getByRole('button', { name: 'Tout remettre en programme' })).toHaveAttribute('aria-disabled', 'true');
   house.applyPending({ ...pending('failed', 'Le radiateur n’a pas confirmé la commande.'), label: 'Tout remettre en programme' } as never);
@@ -113,7 +119,8 @@ it('a double tap during the round trip sends one house command', async () => {
   render(HouseActions, { program: true });
   const button = screen.getByRole('button', { name: 'Tout remettre en programme' });
   await fireEvent.click(button);
-  await fireEvent.click(button);
+  await confirmProgram();
+  await confirmProgram();
   resolve({ pending: { ...pending('pending'), label: 'Tout remettre en programme' } });
   await screen.findByText('Envoi…');
   expect(api.houseProgram).toHaveBeenCalledTimes(1);
@@ -125,10 +132,13 @@ it('keeps keyboard focus on « Tout remettre en programme » while its command r
   const button = screen.getByRole('button', { name: 'Tout remettre en programme' });
   button.focus();
   await fireEvent.click(button);
+  await confirmProgram();
+  button.focus();
   await screen.findByText('Envoi…');
   expect(button).toHaveAttribute('aria-disabled', 'true');
   expect(document.activeElement).toBe(button);
   await fireEvent.click(button);
+  expect(document.querySelector('dialog')!.open).toBe(false);
   expect(api.houseProgram).toHaveBeenCalledTimes(1);
 });
 
@@ -141,7 +151,7 @@ it('in English: the actions, the dialog and the away link', () => {
   const dialog = document.querySelector('dialog')!;
   expect(document.getElementById(dialog.getAttribute('aria-labelledby')!)).toHaveTextContent('Turn everything off?');
   expect(document.getElementById(dialog.getAttribute('aria-describedby')!)).toHaveTextContent(
-    'Every room switches off. To turn them back on: Home › Put everything back on schedule.'
+    'Every room switches off. To turn them back on: Home › Home actions › Put everything back on schedule.'
   );
 });
 
@@ -154,22 +164,51 @@ it('the icon form (phone Rooms header) keeps the names as labels and still asks 
   expect(document.querySelector('dialog')!.open).toBe(true);
 });
 
-it('Maison (desktop): Partir…, Tout éteindre, Tout remettre en programme, in that order; no Tout éteindre while all is off', async () => {
-  const { unmount } = render(HouseActions, { maison: true, awayText: 'Partir…' });
+it('Maison (desktop): Partir…, then the rarer commands in one labelled « Actions maison » menu', () => {
+  render(HouseActions, { maison: true, awayText: 'Partir…' });
   expect(screen.getAllByRole('button').filter((b) => !b.closest('dialog')).map((b) => b.textContent?.trim())).toEqual([
-    'Partir…', 'Tout éteindre', 'Tout remettre en programme'
+    'Partir…', 'Actions maison'
   ]);
-  await fireEvent.click(screen.getByRole('button', { name: 'Tout remettre en programme' }));
-  expect(api.houseProgram).toHaveBeenCalled();
-  unmount();
-  render(HouseActions, { maison: true, allOff: true });
-  expect(screen.queryByRole('button', { name: 'Tout éteindre' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Actions maison' })).toHaveAttribute('aria-haspopup', 'menu');
 });
 
-it('Maison (phone): the away icon and a « ⋯ » menu holding the two house commands', async () => {
+it('while an absence runs, Maison has no « Partir… »: its card holds the return', () => {
+  house.overrides = [{ id: 'o1', kind: 'away', room_id: null, radiator_ids: ['a'], temperature: 12, ends_at: null, restoring: false }];
+  render(HouseActions, { maison: true });
+  expect(screen.queryByRole('button', { name: /Partir|Absence/ })).toBeNull();
+  house.overrides = [];
+});
+
+it('« Tout remettre en programme » names the rooms it changes before sending', async () => {
+  const caps = { modes: ['program', 'manual', 'off'], levels: [] };
+  house.rooms = [
+    { id: 's', name: 'Salon', radiator_ids: ['a'] },
+    { id: 'c', name: 'Chambre 1', radiator_ids: ['b'] },
+    { id: 'd', name: 'Chambre 2', radiator_ids: ['c'] }
+  ] as never;
+  house.radiators = {
+    a: { id: 'a', mode: 'manual', reachable: true, capabilities: caps },
+    b: { id: 'b', mode: 'program', reachable: true, capabilities: caps },
+    c: { id: 'c', mode: 'manual', reachable: false, capabilities: caps }
+  } as never;
+  vi.mocked(api.houseProgram).mockResolvedValue({ pending: { ...pending('pending'), label: 'Tout remettre en programme' } } as never);
+  render(HouseActions, { program: true });
+  await fireEvent.click(screen.getByRole('button', { name: 'Tout remettre en programme' }));
+  const dialog = document.querySelector('dialog')!;
+  expect(dialog.open).toBe(true);
+  expect(api.houseProgram).not.toHaveBeenCalled();
+  expect(document.getElementById(dialog.getAttribute('aria-labelledby')!)).toHaveTextContent('Tout remettre en programme ?');
+  expect(document.getElementById(dialog.getAttribute('aria-describedby')!)).toHaveTextContent(
+    'Salon reprend son programme. Chambre 2 est hors ligne : elle ne le recevra peut-être pas.'
+  );
+  await confirmProgram();
+  expect(api.houseProgram).toHaveBeenCalledTimes(1);
+});
+
+it('Maison (phone): « Partir… » and a « ⋯ » menu holding the two house commands', async () => {
   render(HouseActions, { menu: true });
   expect(screen.getByRole('button', { name: 'Partir…' })).toBeInTheDocument();
-  const more = screen.getByRole('button', { name: 'Plus d’actions pour la maison' });
+  const more = screen.getByRole('button', { name: 'Actions maison' });
   expect(more).toHaveAttribute('aria-haspopup', 'menu');
   expect(screen.queryByRole('button', { name: 'Tout éteindre' })).toBeNull();
 });

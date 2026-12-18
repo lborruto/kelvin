@@ -84,7 +84,14 @@ export const fr = {
     missedWhileOffline: 'Consigne non reçue (hors ligne à l’envoi)',
     partial: (label: string, n: number, k: number) =>
       `${label} — confirmé pour ${int(n)} ${plural(n, { one: 'radiateur', other: 'radiateurs' })}, ${int(k)} hors ligne (consigne non reçue).`,
-    cannotRetry: `Impossible de réessayer ici${NB}: refaites l’action.`
+    cannotRetry: `Impossible de réessayer ici${NB}: refaites l’action.`,
+    // A room's command, one cue per stage (audit 2026-12-18 §2.1): a value waiting for the idle send, the answer awaited,
+    // a setpoint confirmed (never « warm »), an exact partial count.
+    unsent: 'Envoi dans un instant',
+    awaitRadiator: (n: number): string => (n > 1 ? 'En attente des radiateurs' : 'En attente du radiateur'),
+    setpointConfirmed: 'Consigne confirmée',
+    answered: (k: number, n: number) =>
+      `${int(k)} ${plural(k, { one: 'radiateur', other: 'radiateurs' })} sur ${int(n)} ${plural(k, { one: 'a', other: 'ont' })} répondu`
   },
   banner: {
     offline: (time: string | null) => (time ? `Hors connexion · données de ${time}` : 'Hors connexion'),
@@ -94,7 +101,10 @@ export const fr = {
     passwordChanged: `Cozytouch refuse le mot de passe${NB}: reconnectez-vous`,
     unreachable: 'Cozytouch injoignable',
     unreachableAt: (time: string) => `Cozytouch injoignable — données de ${time}`,
-    signInAgain: 'Se reconnecter'
+    signInAgain: 'Se reconnecter',
+    scopePaused: `Toutes les pièces${NB}: derniers relevés connus · commandes en pause`,
+    scopeStale: `Toutes les pièces${NB}: derniers relevés connus`,
+    scopeEmpty: 'Aucune donnée enregistrée sur cet appareil pour l’instant'
   },
   mode: { off: 'Arrêt', manual: 'Manuel', program: 'Programme', other: 'Autre', mixed: 'Mixte' },
   modeSwitch: {
@@ -130,7 +140,19 @@ export const fr = {
     allOff: 'Tout éteindre',
     allProgram: 'Tout remettre en programme',
     confirmTitle: `Tout éteindre${NB}?`,
-    confirmBody: `Toutes les pièces passent à l’arrêt. Pour les rallumer${NB}: Maison › Tout remettre en programme.`
+    confirmBody: `Toutes les pièces passent à l’arrêt. Pour les rallumer${NB}: Maison › Actions maison › Tout remettre en programme.`,
+    // The two house commands confirm with the rooms they change (TABLET §3: a shared screen previews the scope).
+    confirmOffRooms: (rooms: string[]) =>
+      `${list(rooms)} ${rooms.length > 1 ? 'passent' : 'passe'} à l’arrêt. Pour les rallumer${NB}: Maison › Actions maison › Tout remettre en programme.`,
+    confirmOffNone: 'Toutes les pièces sont déjà à l’arrêt.',
+    confirmProgramTitle: `Tout remettre en programme${NB}?`,
+    confirmProgramRooms: (rooms: string[]) => `${list(rooms)} ${rooms.length > 1 ? 'reprennent leur' : 'reprend son'} programme.`,
+    confirmProgramNone: 'Toutes les pièces suivent déjà leur programme.',
+    confirmOffline: (names: string[]) =>
+      names.length === 1
+        ? `${names[0]} est hors ligne${NB}: elle ne le recevra peut-être pas.`
+        : `${list(names)} sont hors ligne${NB}: elles ne le recevront peut-être pas.`,
+    confirmProgram: 'Remettre en programme'
   },
   page: {
     title: (name: string) => `${name} · Kelvin`,
@@ -143,7 +165,8 @@ export const fr = {
     details: 'Détails',
     code: 'Code',
     time: 'Heure',
-    route: 'Adresse'
+    route: 'Adresse',
+    stillWorks: 'Vos radiateurs gardent leur dernier réglage.'
   },
   // The « data on demand » foundation (direction-2 §1): Fiche, Fig, SourceLine, Freshness, Disclosure, Menu.
   prov: {
@@ -226,6 +249,9 @@ export const fr = {
     presenceDetected: 'Présence détectée',
     heatingNow: 'En chauffe',
     target: (t: string) => `consigne ${t}`,
+    // Programme during Éco: −/+ sets Confort, said with the value and when it applies (audit 2026-12-18 §2.1).
+    comfortFrom: (temp: string, time: string | null, tomorrow = false) =>
+      time ? `Confort à ${temp} dès ${tomorrow ? 'demain ' : ''}${time}` : `Confort à ${temp} à la prochaine plage`,
     title: 'Pièce',
     windowOpen: 'Fenêtre ouverte',
     windowNotice: `Fenêtre ouverte, signalée par le radiateur${NB}: la pièce perd sa chaleur.`,
@@ -343,7 +369,7 @@ export const fr = {
     notRunning: (mode: string) => `La pièce est en mode ${mode}${NB}: ce programme s’applique en mode Programme.`,
     ecoRest: 'Hors des plages Confort, la pièce est en Éco.',
     howTo: `Comment modifier${NB}?`,
-    howToBody: `Choisissez un jour. Touchez sa barre pour ajouter une plage (3 au plus), glissez-la pour la déplacer, tirez ses bords pour l’ajuster, ou saisissez les heures. Clavier${NB}: flèches ±${NB}15${NB}min, Suppr retire la plage. Rien n’est envoyé avant «${NB}Envoyer${NB}».`,
+    howToBody: `Choisissez un jour. Touchez sa barre pour ajouter une plage (3 au plus), glissez-la pour la déplacer, tirez ses bords pour l’ajuster, ou saisissez les heures. Clavier${NB}: flèches ±${NB}15${NB}min, Suppr retire la plage. Sur un écran tactile, touchez un jour ou une plage puis réglez ses heures à côté${NB}: faire défiler ne change rien. Rien n’est envoyé avant «${NB}Envoyer${NB}».`,
     week: 'Semaine',
     todayTag: 'aujourd’hui',
     edited: 'modifié',
@@ -381,7 +407,10 @@ export const fr = {
     lockedTag: 'verrouillé',
     lockedShort: { midnight: 'fin à minuit', unrecognised: 'non reconnu' },
     lockedKeepTitle: 'Ce jour reste tel que le radiateur l’a.',
-    lockedKeepBody: 'Kelvin le renvoie à l’identique à chaque envoi. Aucune copie n’arrive sur ce jour.',
+    lockedKeepBody: {
+      midnight: `Une plage de ce jour va jusqu’à minuit, une heure que Kelvin ne sait pas écrire. Ses horaires actuels sont renvoyés à l’identique à chaque envoi et aucune copie n’arrive sur ce jour. Pour le modifier ici, faites finir cette plage avant minuit dans l’app Cozytouch.`,
+      unrecognised: `Le radiateur décrit ce jour d’une façon que Kelvin ne sait pas lire (plus de 3 plages, par exemple). Ses horaires actuels sont renvoyés à l’identique à chaque envoi et aucune copie n’arrive sur ce jour. Pour le modifier, utilisez l’app Cozytouch${NB}: avec 3 plages au plus, il redevient modifiable ici.`
+    },
     lockedNotOffered: (days: string, n: number) =>
       n > 1 ? `${days} sont verrouillés${NB}: ils ne sont pas proposés.` : `${days} est verrouillé${NB}: il n’est pas proposé.`,
     sendStopped: 'Envoi arrêté',
@@ -397,12 +426,21 @@ export const fr = {
     endLater: 'Fin plus tard',
     appliesTo: 'S’applique à',
     noRoomOn: (day: string) => `${day}${NB}: pas de place pour cette plage (3 au plus, sans chevauchement).`,
-    removeOnDays: (n: number) => `Supprimer cette plage sur ${int(n)} jours`,
     removed: (n: number) => (n > 1 ? `Plage supprimée sur ${int(n)} jours.` : 'Plage supprimée.'),
     restore: 'Rétablir',
     removeShort: 'Supprimer',
     offStep: (n: number) => `Ces heures ne sont pas sur le pas de ${int(n)}${NB}min${NB}: ajustez-les d’abord.`,
-    done: 'OK'
+    done: 'OK',
+    scope: (days: string, n: number) => `${days} · ${int(n)} ${plural(n, { one: 'jour', other: 'jours' })}`,
+    scopeOne: (day: string) => `${day} seulement`,
+    dayRange: (from: string, to: string) => `${from} à ${to}`,
+    onlyDay: (day: string) => `${day} seul`,
+    allDays: (n: number) => `Les ${int(n)} jours`,
+    removeOn: (n: number) => `Supprimer sur ${int(n)} jours`,
+    draftDays: (n: number) => `Brouillon · ${int(n)} ${plural(n, { one: 'jour modifié', other: 'jours modifiés' })}`,
+    draftNote: `Gardé en brouillon${NB}: rien n’est envoyé avant «${NB}Envoyer${NB}».`,
+    draftKept: (n: number) =>
+      `Brouillon · ${int(n)} ${plural(n, { one: 'jour modifié', other: 'jours modifiés' })}. Rien n’est envoyé avant «${NB}Envoyer${NB}».`
   },
   roomChart: {
     slider: (chart: string) => `${chart}${NB}: lire moment par moment`,
@@ -605,8 +643,13 @@ export const fr = {
   },
   hero: {
     estimate: 'estimation',
-    compare: (change: string, prev: string, n: number) =>
-      `${change} de consommation par rapport à ${prev}, sur ${int(n)} ${plural(n, { one: 'jour comparable', other: 'jours comparables' })}`,
+    // Two short lines (the observed change, then the change at comparable weather) over their one baseline.
+    observed: 'Consommation observée',
+    adjusted: 'À météo comparable',
+    baseline: (prev: string, n: number) =>
+      `par rapport à ${prev}, sur ${int(n)} ${plural(n, { one: 'jour comparable', other: 'jours comparables' })}`,
+    monthEnd: (value: string) => `Fin de mois prévue ${value}`,
+    details: 'Détails',
     missing: (n: number) => `Données partielles${NB}: ${int(n)} ${plural(n, { one: 'jour manquant', other: 'jours manquants' })}.`,
     notCounted: 'L’énergie de ces jours n’est pas comptée dans le coût.',
     split: (n: number) =>
@@ -625,11 +668,17 @@ export const fr = {
     // never « Cette semaine ».
     latest: { day: 'Dernier jour', week: 'Dernière semaine', month: 'Dernier mois', year: 'Dernière année' }
   },
-  bars: { empty: 'Pas encore de données.', period: 'Période', bars: (label: string) => `Barres du graphique${NB}: ${label}` },
+  bars: { empty: 'Pas encore de données.', period: 'Période', bars: (label: string) => `Barres du graphique${NB}: ${label}`,
+    // An incomplete period: the last measured day is marked, the days after it are empty (never zero).
+    measuredTo: (d: string) => `jusqu’au ${d}`,
+    ahead: 'à venir',
+    weatherAhead: 'prévision météo',
+    measuredSpoken: (d: string) => `Mesuré jusqu’au ${d}, les jours suivants sont à venir`
+  },
   outdoorLine: {
     // The outdoor-temperature line over Énergie's consumption charts (its own °C axis on the right).
     legend: 'Température extérieure',
-    forecast: 'prévision',
+    forecast: 'prévision météo',
     unitTemp: '°C',
     unitWh: 'Wh',
     tick: (t: string) => `${t}°`,
@@ -876,7 +925,14 @@ export const fr = {
     drillCurve: (d: string) => `Voir la courbe du ${d}`,
     curveShown: (d: string) => `Courbe du ${d}`,
     retry: 'Réessayer',
-    failedPeriod: (period: string, error: string) => `${period}${NB}: ${error}`,
+    // The failed section's notice: what failed, what still works, then « Réessayer ».
+    failTitle: (period: string) => `${period}${NB}: chargement impossible`,
+    failKept: (shown: string) => `Toujours à l’écran${NB}: ${shown}.`,
+    failNone: 'Les radiateurs, Maison et le Programme ne sont pas concernés.',
+    // A period on its way while the previous one stays on screen, dimmed.
+    stale: (shown: string) => `Affiché${NB}: ${shown} · chargement…`,
+    // One panel failed (the Courbe, « Météo et coût »): what still works.
+    sectionKept: 'Les autres chiffres de la période restent affichés.',
     settings: 'Ouvrir Linky',
     renew: 'Coller le secret d’API',
     statusFailed: 'État du Linky indisponible.',
@@ -980,18 +1036,14 @@ export const fr = {
     tempLabel: 'Température d’absence',
     frost: `hors-gel à partir de 7${NB}°C`,
     during: 'pendant l’absence',
-    consequence: (n: number, temp: string, t: string) =>
-      n === 1
-        ? `La pièce passera à ${temp} jusqu’à ${t}, puis reprendra son réglage.`
-        : `Les ${int(n)} pièces passeront à ${temp} jusqu’à ${t}, puis reprendront leur réglage.`,
-    consequenceOpen: (n: number, temp: string) =>
-      n === 1
-        ? `La pièce passera à ${temp} jusqu’à votre retour, puis reprendra son réglage.`
-        : `Les ${int(n)} pièces passeront à ${temp} jusqu’à votre retour, puis reprendront leur réglage.`,
-    offline: (names: string[], n: number) =>
-      n === 1
-        ? `${names[0]} est hors ligne${NB}: elle ne recevra peut-être pas la consigne.`
-        : `${list(names)} sont hors ligne${NB}: elles ne recevront peut-être pas la consigne.`,
+    // The preview before « Partir » (audit 2026-12-18 §2.3): its scope (what is asked, of which rooms, which ones
+    // are offline or stay off), then the outcome with the end date or none.
+    scope: (n: number) => (n === 0 ? 'Aucune pièce ne répond pour l’instant' : `Consigne demandée pour ${int(n)} ${plural(n, { one: 'pièce', other: 'pièces' })}`),
+    scopeOffline: (names: string[]) => `${list(names)} hors ligne`,
+    scopePartial: (name: string, k: number, n: number) => `${name}${NB}: ${int(k)} ${plural(k, { one: 'radiateur', other: 'radiateurs' })} sur ${int(n)} hors ligne`,
+    scopeOff: (names: string[], n: number) => (n === 1 ? `${names[0]} reste à l’arrêt` : `${list(names)} restent à l’arrêt`),
+    outcome: (temp: string, t: string) => `À ${temp} jusqu’à ${t}, puis chaque pièce reprend son réglage.`,
+    outcomeOpen: (temp: string) => `À ${temp} jusqu’à votre retour, sans date de fin, puis chaque pièce reprend son réglage.`,
     noRoom: `Aucun radiateur ne prend de consigne de température${NB}: une absence ne changerait rien.`,
     allOff: `Toutes les pièces sont à l’arrêt${NB}: une absence ne changerait rien.`,
     go: 'Partir',
@@ -1033,7 +1085,10 @@ export const fr = {
     cardMcp: (n: number) => `${int(n)} ${plural(n, { one: 'jeton MCP', other: 'jetons MCP' })}`,
     darkOnly: 'Kelvin est en thème sombre.',
     unavailable: 'Indisponible pour le moment',
-    display: 'Affichage',
+    display: 'Cet appareil',
+    displayNote: 'Ces réglages ne valent que pour cet écran.',
+    routineAlerts: (n: number) => `${int(n)} ${plural(n, { one: 'alerte', other: 'alertes' })} sur Maison`,
+    routineSee: 'Rien à régler ici',
     tariffLoadFailed: 'Impossible de charger le tarif.',
     linkyLoadFailed: 'Impossible de charger l’état du Linky.',
     logoutFailed: 'Déconnexion impossible. Réessayez.'
@@ -1138,6 +1193,7 @@ export const fr = {
     fixNote: (date: string) => `Corrige les coûts passés depuis le ${date}.`,
     historyMeta: (n: number) => `${int(n)} ${plural(n, { one: 'ligne', other: 'lignes' })}`,
     draft: 'brouillon',
+    draftRestored: 'Votre saisie non enregistrée est reprise.',
     sinceDate: (date: string) => `Depuis le ${date}`,
     prefill: (kva: string, slots: string) => `Prérempli d’après votre contrat Enedis (${kva}${NB}kVA, heures creuses ${slots}). Ajoutez vos prix TTC.`,
     option: 'Option tarifaire',
@@ -1242,9 +1298,17 @@ export const fr = {
     change: 'Changer',
     serverFixed: 'Pour changer de serveur, repartez d’une installation neuve (voir le README).',
     show: 'Afficher le mot de passe',
-    firstClaim: `Première connexion${NB}: ce compte devient celui de la maison.`,
     forgot: `Mot de passe oublié${NB}? Changez-le dans l’application Cozytouch.`,
-    forgotServer: (name: string) => `Mot de passe oublié${NB}? Changez-le dans l’application ${name}.`
+    forgotServer: (name: string) => `Mot de passe oublié${NB}? Changez-le dans l’application ${name}.`,
+    // Audit 2026-12 §5: first setup says what it binds; help holds the rare answers; a shared screen stays neutral.
+    claimTitle: 'Première installation',
+    claimBody: (server: string) => `Ce compte et le serveur ${server} deviennent ceux de la maison. Les changer ensuite demande une installation neuve.`,
+    help: 'Aide',
+    wrongAccountHelp: `Utilisez le compte qui a installé Kelvin${NB}: son email figure dans Réglages › Compte, sur un appareil déjà connecté.`,
+    expired: 'Votre session a pris fin. Reconnectez-vous pour continuer.',
+    sharedTitle: 'Écran déconnecté',
+    sharedBody: 'La session de cet écran a pris fin. Un membre du foyer peut la rouvrir.',
+    sharedAction: 'Se reconnecter'
   },
   devices: {
     // Pièces et appareils (UX batch 10)
@@ -1262,6 +1326,8 @@ export const fr = {
     hideDevices: 'Masquer les appareils',
     devicesOf: (name: string) => `Appareils de ${name}`,
     sameName: `Deux radiateurs portent le même nom${NB}: renommez-les pour les distinguer.`,
+    ordinal: (n: number) => `n°${NB}${int(n)}`,
+    renameField: (name: string) => `Nouveau nom pour ${name}`,
     bridgeName: 'Pont radio (io-homecontrol)',
     wifiName: 'Wi-Fi de la box',
     notReported: '— non signalé par la box',
@@ -1304,7 +1370,6 @@ export const fr = {
     create: 'Créer',
     rename: 'Renommer',
     roomField: 'Nom de la pièce',
-    radiatorField: 'Nom du radiateur',
     save: 'Enregistrer',
     deleteRoom: 'Supprimer la pièce',
     deleteTitle: (name: string) => `Supprimer ${name}${NB}?`,
@@ -1699,7 +1764,6 @@ export const fr = {
     energyLink: 'Énergie',
     offNote: 'La pièce ne chauffe pas.',
     offNoteShort: 'Ne chauffe pas',
-    waitShort: (time: string | null) => (time ? `Confort à ${time}` : 'Confort à la prochaine plage'),
     nextAt: (level: string, time: string) => `${level} → ${time}`,
     arrowAt: (time: string) => `→ ${time}`,
     arrowLevel: (level: string, time: string) => `→ ${level} ${time}`,
@@ -1718,25 +1782,58 @@ export const fr = {
     awayEvery: 'toutes les pièces',
     awayEveryBut: (names: string[]) => `toutes les pièces · ${list(names)} hors ligne`,
     awayRestoring: 'Rétablissement en cours…',
-    awayEnd: 'Terminer',
+    awayEnd: 'Terminer l’absence',
+    awayExtend: 'Prolonger…',
     boostLine: (rooms: string, temp: string, t: string) => `${rooms} · ${temp} jusqu’à ${t}`,
     boostThen: 'puis retour au réglage d’avant',
     boostStop: 'Arrêter',
     boostStopLabel: (rooms: string) => `Arrêter la chauffe temporaire${NB}: ${rooms}`,
     wholeHome: 'Toute la maison',
-    awayEndLabel: 'Terminer l’absence',
     alerts: (n: number) => `Alertes · ${int(n)}`,
     dismissAll: 'Masquer tout',
-    alertsUpdate: 'Mettre à jour',
-    alertsUpdateLabel: 'Mettre à jour les alertes',
-    alertsNew: (n: number) => `${int(n)} ${plural(n, { one: 'nouvelle alerte', other: 'nouvelles alertes' })}`,
-    alertsShow: 'Afficher',
+    // The alert summary (FRONTEND §1.2): one line that is always there, the most important alert in short words and
+    // « +n » for the others, the rows on demand; with no alert, how fresh the house is.
+    alertsCount: (n: number) => `${int(n)} ${plural(n, { one: 'alerte', other: 'alertes' })}`,
+    alertsMore: (n: number) => `+${int(n)}`,
+    // Read before and after the visible words of the summary line, so its name starts the way it reads.
+    alertsLead: (n: number) => `${int(n)} ${plural(n, { one: 'alerte', other: 'alertes' })}${NB}: `,
+    alertsOthers: (n: number) => `, et ${int(n)} ${plural(n, { one: 'autre', other: 'autres' })}`,
+    alertsDetails: 'Détail des alertes',
+    alertsNewSay: (n: number, top: string) =>
+      n > 1 ? `${int(n)} nouvelles alertes${NB}: ${top}, et ${int(n - 1)} ${plural(n - 1, { one: 'autre', other: 'autres' })}` : `Nouvelle alerte${NB}: ${top}`,
+    alertsError: 'Alertes indisponibles',
+    statusOk: (t: string | null) => (t ? `Aucune alerte · relevé à ${t}` : 'Aucune alerte'),
+    statusRefreshing: (t: string | null) => (t ? `Actualisation… · relevé de ${t}` : 'Actualisation…'),
+    statusOffline: (t: string | null) => (t ? `Hors connexion · relevé de ${t}` : 'Hors connexion'),
+    statusCozytouch: (t: string | null) => (t ? `Cozytouch injoignable · relevé de ${t}` : 'Cozytouch injoignable'),
+    alertShort: {
+      unreachable: (where: string) => `${where} hors ligne`,
+      ecowatt: (level: number, when: string) => `EcoWatt ${level >= 3 ? 'rouge' : 'orange'} ${when}`,
+      today: 'aujourd’hui',
+      tomorrow: 'demain',
+      on: (day: string) => `le ${day}`,
+      tempoRed: 'Tempo rouge demain',
+      priceChange: (day: string) => `Nouveaux prix le ${day}`,
+      consentExpiring: 'Accès Linky à renouveler',
+      consentExpired: 'Accès Linky expiré',
+      commandFailed: 'Une commande a échoué',
+      linkyStalled: 'Relevés Linky en retard',
+      hcChanged: 'Heures creuses modifiées',
+      awayOpenLong: (days: number) => `Absence depuis ${int(days)} jours`
+    },
+    // A part of the energy column that did not answer: only that part says so, the rooms stay usable (FRONTEND §1.1).
+    energyMissing: {
+      month: 'Facture du mois indisponible',
+      tariff: 'Tarif indisponible'
+    },
+    energyMissingHint: 'Les pièces restent pilotables.',
+    houseMenu: 'Actions maison',
     billTitle: (month: string, day: number) => `${month}, jusqu’au ${day === 1 ? '1er' : int(day)}`,
     billSub: 'abonnement inclus',
     billEnd: (eur: string) => `≈${NB}${eur} fin du mois`,
-    billDays: (n: number, of: number) => `${int(n)} / ${int(of)} jours`,
+    billDays: (n: number, of: number) => `Linky${NB}: ${int(n)} / ${int(of)} jours`,
     billPrev: (month: string, eur: string) => `${month}${NB}: ${eur}`,
-    billProgress: (n: number, of: number) => `Jour ${int(n)} sur ${int(of)} du mois`,
+    billProgress: (n: number, of: number) => `Linky${NB}: ${int(n)} ${plural(n, { one: 'jour mesuré', other: 'jours mesurés' })} sur ${int(of)}`,
     billEnergy: 'Énergie',
     billSubscription: 'Abonnement',
     billKwh: 'Consommation',
@@ -1754,8 +1851,7 @@ export const fr = {
     todayProgram: 'Programme d’aujourd’hui',
     progLastKnown: 'dernier connu',
     dayBar: (name: string, slots: string) => `${name}${NB}: confort ${slots}`,
-    dayBarEmpty: (name: string) => `${name}${NB}: pas de plage confort aujourd’hui`,
-    more: 'Plus d’actions pour la maison'
+    dayBarEmpty: (name: string) => `${name}${NB}: pas de plage confort aujourd’hui`
   },
   // The room sheet (Tableau spec §4 « Room sheet »), over the tableau.
   roomSheet: {
@@ -1774,7 +1870,10 @@ export const fr = {
     measured: 'Température mesurée',
     thenLevel: (level: string, temp: string) => `puis ${level} ${temp}`,
     // −/+ always sets Confort in Programme (owner, 2026-10-29): during an Éco period it applies at the next comfort slot.
-    waitComfort: (time: string | null) => (time ? `Pris en compte à la prochaine plage Confort (${time})` : 'Pris en compte à la prochaine plage Confort'),
+    // The dial's caption while a chauffe temporaire runs: the orange arc comes with its end.
+    boostUntil: (time: string) => `Chauffe jusqu’à ${time}`,
+    // The boost form's plan next to « Lancer »: the room, the duration and when it ends (audit 2026-12-18 §2.2).
+    boostPlan: (name: string, duration: string, time: string, tomorrow: boolean) => `${name} · ${duration}, jusqu’à ${tomorrow ? 'demain ' : ''}${time}`,
     heatNow: 'Chauffer maintenant…',
     // The dial (round 2): the reading under the figure, a level paused by a window, the arc's value in words.
     inRoom: 'dans la pièce',
@@ -2057,6 +2156,36 @@ export const fr = {
       no_normals: 'normales de saison pas encore disponibles',
       weather_missing: 'météo manquante pour un jour du mois'
     } as Record<string, string>
+  },
+  // « Écran maison » (TABLET.md): the wall display on Maison and its choices in Réglages › Cet appareil.
+  wall: {
+    label: 'Écran maison',
+    hint: 'Maison en grand, pièce par pièce, pour une tablette posée ou au mur. Sur cet appareil seulement.',
+    exit: 'Quitter l’écran maison',
+    links: 'Autres écrans',
+    fresh: 'À jour',
+    old: (t: string) => `Dernier relevé à ${t}`,
+    checking: (t: string) => `Relevé de ${t} · vérification…`,
+    checkingNone: 'Vérification…',
+    lost: (t: string) => `Hors connexion · relevé de ${t}`,
+    lostNone: 'Hors connexion',
+    held: 'Commandes en attente de données à jour',
+    outside: (v: string) => `Dehors ${v}`,
+    offlineNote: 'Pas de commande tant qu’il ne répond pas',
+    keepAwake: 'Garder l’écran allumé',
+    keepAwakeHint: 'Sur l’écran maison, tant qu’il est affiché.',
+    keepAwakeOff: `Désactivé${NB}: la tablette se met en veille comme d’habitude.`,
+    awake: {
+      active: 'Écran maintenu allumé',
+      released: `Veille possible${NB}: le navigateur a repris la main`,
+      insecure: `Indisponible ici${NB}: le navigateur ne le permet qu’en https`,
+      unsupported: 'Indisponible dans ce navigateur',
+      denied: 'Refusé par le navigateur'
+    } as Record<string, string>,
+    night: `Atténuer la nuit (22${NB}h – 7${NB}h)`,
+    nightHint: `L’écran maison s’assombrit et peut se mettre en veille${NB}; un premier toucher le rallume sans rien changer.`,
+    nightOn: `Nuit${NB}: écran atténué`,
+    wake: 'Toucher pour rallumer'
   }
 };
 

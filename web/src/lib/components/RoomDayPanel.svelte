@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Notice from './Notice.svelte';
   import RoomDayChart from './RoomDayChart.svelte';
   import Segmented from './Segmented.svelte';
   import type { EnergyDay } from '#lib/api/types.js';
@@ -67,7 +68,8 @@
     {@const view = shown ?? stale}
     <div class="body" class:stale={!!stale}>
       {#if error && !shown}
-        <p class="error" role="status">{error} <button type="button" class="btn btn-sm" onclick={onretry}>{m.roomDayPanel.retry}</button></p>
+        <!-- Énergie's failure notice, limited to this panel: what failed, then how to retry. -->
+        <div class="error"><Notice title={error} tone="bad"><button type="button" class="btn btn-sm" onclick={onretry}>{m.roomDayPanel.retry}</button></Notice></div>
       {:else if view?.not_counted === 'before_first_day' && view.counted_from}
         <p class="muted note">{m.roomDayPanel.beforeCounted(fmtDateLong(view.counted_from))}</p>
       {:else if view?.room && !view.intervals.length}
@@ -163,15 +165,7 @@
     font-size: 13px;
     margin: 0;
   }
-  .error {
-    color: var(--bad);
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 12px;
-    font-size: 13px;
-  }
   .error .btn {
-    color: var(--tx);
+    margin-top: 8px;
   }
 </style>

@@ -61,15 +61,16 @@ describe('EnergyHero: « à météo égale » (Plan 15)', () => {
     weather: { change, why: null, dju_cur: 312, dju_ref: 200, expected_cur_kwh: null, expected_ref_kwh: null, model: null }
   });
   const line = (c: HTMLElement) => c.querySelector('.outdoor')!.textContent!.replace(/\s/g, ' ');
-  it('in Mois the line ends with the change at equal weather', () => {
+  const cmp = (c: HTMLElement) => [...c.querySelectorAll('.cmp div')].map((d) => d.textContent!.replace(/\s/g, ' '));
+  it('in Mois: two short lines, observed then at comparable weather, over one baseline; the degree days stay with the details', () => {
     const { container } = render(EnergyHero, { report: report(OUT, prev(-0.08)), view: 'month', last: '2026-10-31' });
-    expect(line(container)).toBe('Dehors : moy. 7,9 °C · 312,0 DJU · −8 % à météo égale');
+    expect(cmp(container)).toEqual(['Consommation observée+3 %', 'À météo comparable−8 %']);
+    expect(container.querySelector('.base')!.textContent!.replace(/\s/g, ' ')).toBe('par rapport à septembre 2026, sur 30 jours comparables');
+    expect(line(container)).toBe('Dehors : moy. 7,9 °C · 312,0 DJU');
   });
-  it('no change: the line ends at « DJU »; another view: no suffix', () => {
-    expect(line(render(EnergyHero, { report: report(OUT, prev(null)), view: 'month', last: '2026-10-31' }).container)).toBe(
-      'Dehors : moy. 7,9 °C · 312,0 DJU'
-    );
-    expect(line(render(EnergyHero, { report: report(OUT, prev(-0.08)), view: 'week', last: '2026-10-31' }).container)).not.toContain('météo égale');
+  it('no weather change: the observed line alone; another view: no weather line', () => {
+    expect(cmp(render(EnergyHero, { report: report(OUT, prev(null)), view: 'month', last: '2026-10-31' }).container)).toEqual(['Consommation observée+3 %']);
+    expect(cmp(render(EnergyHero, { report: report(OUT, prev(-0.08)), view: 'week', last: '2026-10-31' }).container)).toEqual(['Consommation observée+3 %']);
   });
 });
 

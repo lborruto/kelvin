@@ -61,7 +61,7 @@ test.describe('accessibility (axe)', () => {
       for (const view of ['Jour', 'Semaine', 'Année']) {
         await page.getByRole('radio', { name: view, exact: true }).click();
         // The new view's report is in and the board is no longer dimmed (busy) before the scan.
-        await expect(page.locator('.panels:not(.board-ghost)')).toHaveAttribute('aria-busy', 'false');
+        await expect(page.locator('.panels')).toHaveAttribute('aria-busy', 'false');
         await expect(page.locator('.panels.busy')).toHaveCount(0);
         await settled(page);
         expect(await violations(page), view).toEqual([]);
@@ -104,7 +104,7 @@ test.describe('accessibility (axe)', () => {
       await page.goto('/home#away');
       const sheet = page.getByRole('dialog', { name: 'Partir en absence' });
       await sheet.getByRole('button', { name: 'Jusqu’à mon retour' }).click();
-      await expect(sheet.getByText(/jusqu’à votre retour, puis/)).toBeVisible();
+      await expect(sheet.getByText(/jusqu’à votre retour, sans date de fin, puis/)).toBeVisible();
       expect(await violations(page)).toEqual([]);
       await sheet.getByRole('button', { name: 'Partir' }).click();
       await expect(sheet).toBeHidden();
@@ -127,6 +127,20 @@ test.describe('accessibility (axe)', () => {
 });
 
 // Dark only (Tableau): a browser that prefers light still gets the one dark theme.
+// « Écran maison » (TABLET.md): the wall display, its room panel and Réglages with its switches.
+test.describe('accessibility (axe) · Écran maison', () => {
+  test.use({ serviceWorkers: 'block' });
+  for (const route of ['/', '/?sheet=p-salon', '/?sheet=p-ch2', '/home']) {
+    test(`wall ${route} · no serious or critical axe violation`, async ({ page }) => {
+      await page.addInitScript(() => localStorage.setItem('kelvin-device', JSON.stringify({ wallMode: true, keepAwake: true, wallNight: true })));
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.goto(route);
+      await settled(page);
+      expect(await violations(page)).toEqual([]);
+    });
+  }
+});
+
 test('a light-preferring browser still gets the dark theme', async ({ page, isMobile }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/home');

@@ -2,13 +2,13 @@
   import { untrack, type Snippet } from 'svelte';
   import { fmtTemp } from '#lib/format.js';
   import { m } from '#lib/i18n/index.js';
-  import { pressable } from '#lib/motion.js';
+  import { pressable, T } from '#lib/motion.js';
   import { Settle } from '#lib/settle.svelte.js';
   import { announcer } from '#lib/stores/announcer.svelte.js';
   import Icon from './Icon.svelte';
   import PendingEdge from './PendingEdge.svelte';
   import Tick from './Tick.svelte';
-  import { HOLD_DELAY_MS, HOLD_REPEAT_MS, SEND_IDLE_MS } from '#lib/send.js';
+  import { HOLD_DELAY_MS, HOLD_REPEAT_MS, SEND_IDLE_MS, type DraftPhase } from '#lib/send.js';
   import { SendDraft } from '#lib/sendDraft.svelte.js';
 
   interface Props {
@@ -30,8 +30,8 @@
     /** A small muted word above the value (Tableau: « Confort », « Manuel »); visual only, `label` names it. */
     caption?: string;
     /** `md`: 36 px buttons (a 44 px pill); `sm`: 32 px (the phone room tile); `lg`: 56 px discs flanking a display
-     * value (the room sheet). */
-    size?: 'md' | 'sm' | 'lg';
+     * value (the room sheet); `xl`: 54 px discs in the pill (the wall display's room tiles, read from a step away). */
+    size?: 'md' | 'sm' | 'lg' | 'xl';
     /** Stretch to the container's width (tiles, widgets). */
     block?: boolean;
     /** `lg` only (the room sheet): a line under the value (« Confort · actuellement 19,6 °C »), outside the output. */
@@ -45,11 +45,14 @@
     /** A draft shared with another control of the same value (the room sheet's slider): both continue from the
      * value on screen and one send goes out, by the draft (`onchange` and `debounceMs` are then the draft's). */
     draft?: SendDraft;
+    /** Read-out of the draft's phase (`#lib/send` DraftPhase): a value waiting for the idle send, or sent and not
+     * answered yet; the caller says it in words (« Envoi dans un instant »). */
+    phase?: DraftPhase;
   }
   let {
     value, min, max, step = 0.5, label, pending = false, disabled = false,
     debounceMs = SEND_IDLE_MS, format = (v) => fmtTemp(v), announce = true, onchange, caption, size = 'md', block = false, below, between,
-    id, shown: shownOut = $bindable(null), draft
+    id, shown: shownOut = $bindable(null), draft, phase = $bindable(null)
   }: Props = $props();
 
   // The unsent value and its one timer: the caller's (shared with the room sheet's slider) or this stepper's own.
@@ -62,9 +65,14 @@
   $effect(() => {
     shownOut = shown;
   });
-  // The figure rolls to its new value (Tick), one step at a time. A value that runs (the room sheet's slider dragged
-  // through ten steps in a breath) is written plainly instead: rolling figures would pile up on one another.
-  const RUN_MS = 140;
+  $effect(() => {
+    phase = d.phase;
+  });
+  // The figure rolls to its new value (Tick), one step at a time. A value that runs (quick taps, a held −/+ stepping
+  // every 150 ms, the room sheet's slider dragged through ten steps in a breath) is written plainly instead: a roll
+  // lasts --t-move, so rolls queued closer than that would pile up; the figure settles on the exact final value
+  // once the run ends (a fresh Tick, nothing to roll).
+  const RUN_MS = T.move + 20;
   let running = $state(false);
   let changedAt = 0;
   let runTimer: ReturnType<typeof setTimeout> | undefined;
@@ -184,14 +192,14 @@
   aria-label={label} {id}>
   <button type="button" class="hit dec" use:pressable aria-label={m.stepper.decrease(label)} aria-disabled={atMin}
     onpointerdown={(e) => startHold(e, -1)} onpointerup={() => lift(-1)} onpointerleave={endHold} onpointercancel={endHold}
-    onkeydown={(e) => key(e, -1)}><Icon name="minus" size={size === 'lg' ? 24 : size === 'sm' ? 15 : 17} /></button>
+    onkeydown={(e) => key(e, -1)}><Icon name="minus" size={size === 'lg' ? 24 : size === 'xl' ? 22 : size === 'sm' ? 15 : 17} /></button>
   <output class="num">{#if caption}<small aria-hidden="true">{caption}</small>{/if}<span class="val">{#if running}{format(shown)}{:else}<Tick text={format(shown)} value={shown} />{/if}<PendingEdge pending={pending || unsent}
         confirmed={settle.confirmed} /></span></output>
   {#if below}<div class="below">{@render below()}</div>{/if}
   {#if between}<div class="mid">{@render between()}</div>{/if}
   <button type="button" class="hit inc" use:pressable aria-label={m.stepper.increase(label)} aria-disabled={atMax}
     onpointerdown={(e) => startHold(e, 1)} onpointerup={() => lift(1)} onpointerleave={endHold} onpointercancel={endHold}
-    onkeydown={(e) => key(e, 1)}><Icon name="plus" size={size === 'lg' ? 24 : size === 'sm' ? 15 : 17} /></button>
+    onkeydown={(e) => key(e, 1)}><Icon name="plus" size={size === 'lg' ? 24 : size === 'xl' ? 22 : size === 'sm' ? 15 : 17} /></button>
 </div>
 
 <style>
@@ -214,6 +222,12 @@
   .stepper.sm {
     --b: 32px;
     padding: 3px;
+  }
+  /* The wall display (« Écran maison »): visibly larger discs and value, the setting's name over the value. */
+  .stepper.xl {
+    --b: 54px;
+    padding: 5px;
+    gap: 10px;
   }
   .stepper.lg {
     --b: 56px;
@@ -342,6 +356,12 @@
   }
   .sm output {
     font-size: 15px;
+  }
+  .xl output {
+    font-size: 21px;
+  }
+  .xl small {
+    font-size: 14px;
   }
   .lg output {
     font-size: var(--fs-display);

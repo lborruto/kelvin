@@ -12,10 +12,16 @@ const LABELS = codes.labels as Record<string, { params: Record<string, unknown> 
  * a list, an object. A task that adds such a message adds its line here. */
 export const ARGS: Record<string, unknown[]> = {
   'energyUi.linkyCallsValue': [2, 10],
-  'away.offline': [['Chambre 2'], 1],
+  'away.scopeOffline': [['Chambre 2']],
+  'away.scopeOff': [['Bureau'], 1],
+  'away.scopePartial': ['Chambre 1', 1, 2],
+  'pending.answered': [1, 2],
   'pending.partial': ['B', 2, 1],
   'devices.syncAt': ['14:10'],
   'maison.allOffOffline': [['Chambre 2'], 1],
+  'houseActions.confirmOffRooms': [['Salon', 'Chambre 1']],
+  'houseActions.confirmProgramRooms': [['Salon', 'Chambre 1']],
+  'houseActions.confirmOffline': [['Chambre 2']],
   'maison.climateHeating': ['19,1–19,6°', 1],
   'maison.roomsSummary': [1, 1, false],
   'maison.ecowatt': [1],
@@ -67,12 +73,16 @@ export const ARGS: Record<string, unknown[]> = {
   'program.copyTitle': ['thursday'],
   'program.list': [['06:30–08:00', '12:00–14:00', '17:00–23:00']],
   'program.duration': [7, 30],
+  'program.scope': ['X', 5],
+  'program.scopeOne': ['X'],
+  'program.onlyDay': ['X'],
+  'program.dayRange': ['X', 'Y'],
   'inspector.radMeasured': [1, 2],
   'inspector.rates': [[['a', '1'], ['b', '2']]],
   'roomEnergy.roomFrom': [1, 2, '7/10'],
   'roomEnergy.roomPartial': [1, 2],
   'roomEnergy.statsOf': [1, 3],
-  'hero.compare': ['C1', 'P', 12],
+  'hero.baseline': ['P', 12],
   'compare.tooFew': [9, 13],
   'heatingPanel.days': [3, 12],
   'heatingPanel.unmeasured': [true],
@@ -125,6 +135,8 @@ export const SAME = new Set<string>([
   // Programme (Tableau batch): « S » is Saturday (and Sunday) in both languages
   'daysLetter.saturday',
   // Maison (Tableau): a date and a time, a range, arrows to a time, « Total », « Tempo Bleu », « ≈ 3,40 € »
+  // Maison's alert summary: « +2 » (the other alerts)
+  'maison.alertsMore', 'maison.alertShort.ecowatt',
   'maison.dateLine', 'maison.climateRange', 'maison.nextAt', 'maison.arrowAt', 'maison.arrowLevel', 'maison.billTotal', 'maison.tempo',
   'maison.yesterdayEur',
   // Batch 13: « ≈ 1,70 kW » and « Total » read the same in both languages
@@ -257,6 +269,8 @@ describe('English messages take the same parameters as French', () => {
 /** French the strict scanner cannot tell from English or code, so a hard-coded copy of it would
  * slip through: short forms that are English words or names, a bare figure. Kept small on purpose. */
 const SCANNER_BLIND = new Set([
+  // The wall display's outside temperature: « Dehors 3,3 °C »
+  'wall.outside',
   // Énergie's short week label on a phone: « Sem. 49 · 30/11–6/12 »
   'energy.weekNarrow',
   // Programme's period sheet: « maintenant », « Fin », « OK »
@@ -278,13 +292,13 @@ const SCANNER_BLIND = new Set([
   // Programme (Tableau batch): day abbreviations and letters
   'daysAbbr.monday', 'daysAbbr.tuesday', 'daysAbbr.wednesday', 'daysAbbr.thursday', 'daysAbbr.friday', 'daysAbbr.saturday',
   'daysAbbr.sunday', 'daysLetter.monday', 'daysLetter.tuesday', 'daysLetter.wednesday', 'daysLetter.thursday',
-  'daysLetter.friday', 'daysLetter.sunday', 'program.bubbleEnd', 'program.lockedShort.unrecognised',
+  'daysLetter.friday', 'daysLetter.sunday', 'program.bubbleEnd', 'program.lockedShort.unrecognised', 'program.onlyDay', 'program.scopeOne',
   // Maison and the room sheet (Tableau): short French words and figures the scanner reads as neutral.
-  'maison.climate', 'maison.boostLaunch', 'maison.paused', 'maison.awayEnd', 'maison.alerts', 'maison.ecowatt', 'maison.progLastKnown',
+  'maison.climate', 'maison.boostLaunch', 'maison.paused', 'maison.alerts', 'maison.ecowatt', 'maison.progLastKnown',
   'energyUi.ecowatt', 'energyUi.analysis', 'energyUi.qualityMeta',
   // Maison (UX batch 8): short French words the scanner reads as neutral.
   'tariff.historyMeta', 'linky.show', 'linky.hide',
-  'away.extendGo', 'away.extend', 'away.endNow', 'home.stateAlerts', 'home.cardSourcesLate', 'home.display',
+  'away.extendGo', 'away.extend', 'away.endNow', 'home.stateAlerts', 'home.cardSourcesLate',
   'devices.detail.voltage', 'devices.detail.wifi', 'devices.role.box',
   'modeSwitch.programShort', 'range.week', 'range.month',
   'energy.weekShort',
@@ -295,12 +309,14 @@ const SCANNER_BLIND = new Set([
   'roomChart.when', 'roomChart.heatingNo',
   // Login (Batch 11): « Changer » alone
   'login.change',
+  // Audit 2026-12 (settings): « Aide », « n° 2 »
+  'login.help', 'devices.ordinal',
   // Batch 12: « En ligne », « Ouvrir Linky »
   'roomInfo.reachable', 'devices.reachable', 'energyPage.settings',
   // Batch 13: « 80 % de 1 500 W », « dernier signal il y a 3 min »
   'room.livePowerRow', 'roomInfo.lastSignalInline',
-  // Maison's late alerts: « 2 nouvelles alertes », « Afficher »
-  'maison.alertsNew', 'maison.alertsShow',
+  // Maison's alert summary and absence card: « 2 alertes », « +2 », « EcoWatt orange demain », « Prolonger… »
+  'maison.alertsCount', 'maison.alertsMore', 'maison.alertShort.ecowatt', 'maison.awayExtend',
   // Plan 12: no accent and no listed French word
   'support.expected', 'pilot.label', 'dryer.boost',
   // Programme redesign: figures and short words (« 7 h 30 », « … et … », « Week-end », « Raccourcis »)

@@ -130,7 +130,9 @@ test('absence can be started from Maison and ended from its « Absence » row on
   await page.goto('/');
   await page.getByRole('button', { name: 'Partir…' }).filter({ visible: true }).first().click();
   const sheet = page.getByRole('dialog', { name: 'Partir en absence' });
-  await expect(sheet.getByText(/^Les \d+ pièces passeront à 12,0\s°C jusqu’à/)).toBeVisible();
+  // The preview's scope (audit 2026-12-18 §2.3): the rooms that hear it, the offline one apart; then the outcome.
+  await expect(sheet.locator('.scope')).toHaveText(/^Consigne demandée pour \d+ pièces?\s·\s.*Chambre 2 hors ligne/);
+  await expect(sheet.getByText(/^À 12,0\s°C jusqu’à .*, puis chaque pièce reprend son réglage\.$/)).toBeVisible();
   await sheet.getByRole('button', { name: 'Partir' }).click();
   await expect(sheet).toBeHidden();
   await expect(page.getByText(/^Absence jusqu’à .*\.$/).first()).toBeVisible(); // the toast
@@ -146,17 +148,20 @@ test('absence can be started from Maison and ended from its « Absence » row on
   await expect(end).toBeHidden();
 });
 
-test('absence from Maison in two taps (desktop sidebar, phone header), ended from the sheet', async ({ page, isMobile }) => {
+test('absence from Maison in two taps (its one header entry), then its card is the entry; ended from the sheet', async ({ page, isMobile }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Maison', level: 1 })).toBeVisible();
-  const opener = isMobile ? page.locator('.phone-actions').getByRole('button', { name: 'Partir…' }) : page.locator('.sidebar').getByRole('button', { name: 'Partir…' });
+  // One absence entry on Maison (FRONTEND §1.3): the header's « Partir… »; no sidebar button and no chip for it here.
+  const opener = page.locator(isMobile ? '.phone-actions' : '.desk-actions').getByRole('button', { name: 'Partir…' });
+  if (!isMobile) await expect(page.locator('.sidebar').getByRole('button', { name: 'Partir…' })).toHaveCount(0);
   await opener.click();
   const sheet = page.getByRole('dialog', { name: 'Partir en absence' });
   await expect(sheet.getByRole('button', { pressed: true })).toBeFocused();
   await sheet.getByRole('button', { name: 'Partir' }).click();
   await expect(sheet).toBeHidden();
-  // The opener now says the absence and opens it in its active state.
-  const active = isMobile ? page.locator('.phone-actions').getByRole('button', { name: /^Absence · / }) : page.locator('.sidebar').getByRole('button', { name: /^Absence · / });
+  // While it runs, the « En ce moment » card is the entry: « Prolonger… » opens the sheet in its active state.
+  await expect(opener).toBeHidden({ timeout: 20_000 });
+  const active = page.getByRole('button', { name: 'Prolonger…' });
   await expect(active).toBeVisible({ timeout: 20_000 });
   await active.click();
   const running = page.getByRole('dialog', { name: 'Absence en cours' });
@@ -179,8 +184,8 @@ test('« Jusqu’à mon retour »: an absence with no end date, « Terminer » r
   await page.getByRole('button', { name: 'Partir…' }).filter({ visible: true }).first().click();
   const sheet = page.getByRole('dialog', { name: 'Partir en absence' });
   await sheet.getByRole('button', { name: 'Jusqu’à mon retour' }).click();
-  await expect(sheet.getByText(/^Les \d+ pièces passeront à 12,0\s°C jusqu’à votre retour, puis reprendront leur réglage\.$/)).toBeVisible();
-  await expect(sheet.getByText(/hors ligne\s: elle ne recevra peut-être pas la consigne\.$/)).toBeVisible();
+  await expect(sheet.getByText(/^À 12,0\s°C jusqu’à votre retour, sans date de fin, puis chaque pièce reprend son réglage\.$/)).toBeVisible();
+  await expect(sheet.locator('.scope')).toContainText('Chambre 2 hors ligne');
   await sheet.getByRole('button', { name: 'Partir' }).click();
   await expect(sheet).toBeHidden();
   await expect(page.getByText('Absence jusqu’à votre retour.').first()).toBeVisible(); // the toast

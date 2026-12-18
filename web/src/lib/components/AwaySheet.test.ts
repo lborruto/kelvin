@@ -50,6 +50,9 @@ function snapshot(radiators = [rad('a', true), rad('b', true), rad('c', false)],
   house.connection = 'open';
 }
 
+/** The preview's scope line, as read (its parts are spans). */
+const scope = () => document.querySelector('.scope')?.textContent?.replace(/\s+/g, ' ').trim() ?? null;
+
 async function open(clock: number, trigger: HTMLElement | null = null) {
   render(AwaySheet, { clock: () => clock });
   awaySheet.show(trigger);
@@ -105,21 +108,37 @@ describe('AwaySheet presets', () => {
 });
 
 describe('AwaySheet consequence', () => {
-  it('counts the rooms, says the end and the offline room', async () => {
+  it('a scoped preview: the rooms that hear it and the offline one, then the outcome with its end', async () => {
     await open(THURSDAY);
-    expect(screen.getByText(/^Les 3 pièces passeront à 12,0\s°C jusqu’à ven\. 16 oct\.,? 18:00, puis reprendront leur réglage\.$/)).toBeInTheDocument();
-    expect(screen.getByText(/^Chambre 2 est hors ligne\s: elle ne recevra peut-être pas la consigne\.$/)).toBeInTheDocument();
+    expect(scope()).toBe('Consigne demandée pour 2 pièces · Chambre 2 hors ligne');
+    expect(screen.getByText(/^À 12,0\s°C jusqu’à ven\. 16 oct\.,? 18:00, puis chaque pièce reprend son réglage\.$/)).toBeInTheDocument();
+  });
+  it('a room with only one radiator reachable: counted, with its exact count', async () => {
+    house.applySnapshot({
+      house: {
+        rooms: [
+          { id: 'p-salon', name: 'Salon', radiator_ids: ['a', 'b'] },
+          { id: 'p-ch2', name: 'Chambre 2', radiator_ids: ['c'] }
+        ] as never,
+        radiators: [rad('a', true), rad('b', false), rad('c', true)]
+      },
+      pending: [],
+      overrides: [],
+      status: { connected: true, last_ok_at: 1, last_error: null }
+    });
+    await open(THURSDAY);
+    expect(scope()).toBe('Consigne demandée pour 2 pièces · Salon : 1 radiateur sur 2 hors ligne');
   });
   it('counts only rooms whose radiators take a temperature', async () => {
     snapshot([rad('a', true), rad('b', true, false), rad('c', true, false)]);
     await open(THURSDAY);
-    expect(screen.getByText(/^La pièce passera à 12,0\s°C/)).toBeInTheDocument();
+    expect(scope()).toBe('Consigne demandée pour 1 pièce');
   });
-  it('leaves out the rooms that are off (the backend never turns one on)', async () => {
+  it('leaves out the rooms that are off (the backend never turns one on), and says so', async () => {
     const off = (id: string) => ({ ...(rad(id, true) as object), mode: 'off' }) as never;
     snapshot([rad('a', true), off('b'), off('c')]);
     await open(THURSDAY);
-    expect(screen.getByText(/^La pièce passera à 12,0\s°C/)).toBeInTheDocument();
+    expect(scope()).toBe('Consigne demandée pour 1 pièce · Chambre 1 et Chambre 2 restent à l’arrêt');
     expect(screen.getByText('Les pièces qui chauffent baissent, puis reprennent leur réglage. Les pièces à l’arrêt restent à l’arrêt.')).toBeInTheDocument();
   });
   it('every room off: nothing to send', async () => {
@@ -133,8 +152,8 @@ describe('AwaySheet consequence', () => {
     applyLocale('en');
     await open(THURSDAY);
     expect(screen.getByRole('button', { name: 'Tomorrow 18:00' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText(/^The 3 rooms will go to 12\.0\s°C until Fri 16 Oct,? 18:00, then back to their settings\.$/)).toBeInTheDocument();
-    expect(screen.getByText('Chambre 2 is offline: it may not get the setting.')).toBeInTheDocument();
+    expect(scope()).toBe('Setting requested for 2 rooms · Chambre 2 offline');
+    expect(screen.getByText(/^At 12\.0\s°C until Fri 16 Oct,? 18:00, then each room goes back to its setting\.$/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Go away' })).toBeInTheDocument();
   });
 });
@@ -178,7 +197,7 @@ describe('AwaySheet send', () => {
     const plus = screen.getByRole('button', { name: 'Augmenter Température d’absence' });
     await fireEvent.pointerDown(plus);
     await fireEvent.pointerUp(plus);
-    expect(await screen.findByText(/passeront à 12,5\s°C/)).toBeInTheDocument();
+    expect(await screen.findByText(/^À 12,5\s°C/)).toBeInTheDocument();
     await fireEvent.click(screen.getByRole('button', { name: 'Partir' }));
     await waitFor(() => expect(api.houseAway).toHaveBeenCalledWith('2026-10-16T18:00', 12.5));
   });
@@ -227,7 +246,7 @@ describe('AwaySheet active', () => {
     await open(THURSDAY);
     await fireEvent.click(screen.getByRole('button', { name: 'Prolonger…' }));
     expect(screen.getByRole('button', { name: 'Demain 18:00' })).toBeInTheDocument();
-    expect(screen.getByText(/passeront à 14,0\s°C/)).toBeInTheDocument();
+    expect(screen.getByText(/^À 14,0\s°C/)).toBeInTheDocument();
     await fireEvent.click(screen.getByRole('button', { name: 'Prolonger' }));
     await waitFor(() => expect(api.houseAway).toHaveBeenCalledWith('2026-10-16T18:00', 14));
   });
@@ -253,14 +272,14 @@ describe('AwaySheet « Jusqu’à mon retour »', () => {
     await fireEvent.click(ret);
     expect(ret).toHaveAttribute('aria-pressed', 'true');
     expect(document.querySelector('input[type="datetime-local"]')).toBeNull();
-    expect(screen.getByText(/^Les 3 pièces passeront à 12,0\s°C jusqu’à votre retour, puis reprendront leur réglage\.$/)).toBeInTheDocument();
-    expect(screen.getByText(/^Chambre 2 est hors ligne\s: elle ne recevra peut-être pas la consigne\.$/)).toBeInTheDocument();
+    expect(screen.getByText(/^À 12,0\s°C jusqu’à votre retour, sans date de fin, puis chaque pièce reprend son réglage\.$/)).toBeInTheDocument();
+    expect(scope()).toBe('Consigne demandée pour 2 pièces · Chambre 2 hors ligne');
   });
-  it('one room: the singular sentence', async () => {
+  it('one room: the singular scope', async () => {
     snapshot([rad('a', true), rad('b', true, false), rad('c', true, false)]);
     await open(THURSDAY);
     await fireEvent.click(screen.getByRole('button', { name: 'Jusqu’à mon retour' }));
-    expect(screen.getByText(/^La pièce passera à 12,0\s°C jusqu’à votre retour, puis reprendra son réglage\.$/)).toBeInTheDocument();
+    expect(scope()).toBe('Consigne demandée pour 1 pièce');
   });
   it('« Partir » sends `until: null`, closes, and the toast says « jusqu’à votre retour »', async () => {
     await open(THURSDAY);
@@ -274,7 +293,7 @@ describe('AwaySheet « Jusqu’à mon retour »', () => {
     applyLocale('en');
     await open(THURSDAY);
     await fireEvent.click(screen.getByRole('button', { name: 'Until I’m back' }));
-    expect(screen.getByText(/^The 3 rooms will go to 12\.0\s°C until you’re back, then back to their settings\.$/)).toBeInTheDocument();
+    expect(screen.getByText(/^At 12\.0\s°C until you’re back, with no end date, then each room goes back to its setting\.$/)).toBeInTheDocument();
   });
   it('running: says it has no end, and « Terminer maintenant » ends it', async () => {
     snapshot(undefined, [{ id: 'o2', kind: 'away', room_id: null, radiator_ids: ['a', 'b'], temperature: 12, ends_at: null, open_ended: true, restoring: false }]);
