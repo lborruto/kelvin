@@ -126,7 +126,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="wall" class:dim onpointerdowncapture={wake} onclickcapture={wake} onkeydowncapture={() => (touchedAt = Date.now())}>
+<div class="wall-view" class:dim onpointerdowncapture={wake} onclickcapture={wake} onkeydowncapture={() => (touchedAt = Date.now())}>
   <header class="whead">
     <h1 class="t-page">{m.nav.rooms}</h1>
     <p class="meta">
@@ -175,7 +175,7 @@
 </div>
 
 <style>
-  .wall {
+  .wall-view {
     container: wall / inline-size;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -183,11 +183,11 @@
     min-width: 0;
     transition: filter var(--t-focal) var(--ease-out);
   }
-  .wall.dim {
+  .wall-view.dim {
     filter: brightness(0.35);
   }
   @media (prefers-reduced-motion: reduce) {
-    .wall {
+    .wall-view {
       transition: none;
     }
   }

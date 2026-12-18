@@ -41,6 +41,26 @@ for (const path of PATHS) {
   });
 }
 
+// « Écran maison » (TABLET.md): the wall display and its room panel on a tablet, in both orientations.
+test('screens of the wall display', async ({ browser }, info) => {
+  test.skip(info.project.name !== 'desktop', 'its own tablet sizes');
+  for (const [w, h] of [[820, 1180], [1180, 820]] as const) {
+    const ctx = await browser.newContext({ storageState: 'e2e/.auth/state.json', viewport: { width: w, height: h }, hasTouch: true, isMobile: true, locale: 'fr-FR' });
+    await ctx.addInitScript((l) => {
+      localStorage.setItem('kelvin-locale', l);
+      localStorage.setItem('kelvin-device', JSON.stringify({ wallMode: true }));
+    }, locale);
+    const page = await ctx.newPage();
+    for (const [path, tag] of [['/', 'wall'], ['/?sheet=p-salon', 'wall_sheet']] as const) {
+      await page.goto(path);
+      await page.locator('.rt.wall').first().waitFor();
+      await page.waitForTimeout(1200);
+      await page.screenshot({ path: `${outDir}/${locale}_tablet_${w}x${h}_${tag}.png`, fullPage: true });
+    }
+    await ctx.close();
+  }
+});
+
 // Énergie's other views (Tableau board): Jour, Semaine, Année, and the hero Fiche.
 test('screens of the Énergie views', async ({ page }, info) => {
   const names = locale === 'en' ? ['Day', 'Week', 'Year', 'Month'] : ['Jour', 'Semaine', 'Année', 'Mois'];
