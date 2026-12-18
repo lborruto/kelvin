@@ -94,7 +94,10 @@ export const fr = {
     passwordChanged: `Cozytouch refuse le mot de passe${NB}: reconnectez-vous`,
     unreachable: 'Cozytouch injoignable',
     unreachableAt: (time: string) => `Cozytouch injoignable — données de ${time}`,
-    signInAgain: 'Se reconnecter'
+    signInAgain: 'Se reconnecter',
+    scopePaused: `Toutes les pièces${NB}: derniers relevés connus · commandes en pause`,
+    scopeStale: `Toutes les pièces${NB}: derniers relevés connus`,
+    scopeEmpty: 'Aucune donnée enregistrée sur cet appareil pour l’instant'
   },
   mode: { off: 'Arrêt', manual: 'Manuel', program: 'Programme', other: 'Autre', mixed: 'Mixte' },
   modeSwitch: {
@@ -155,7 +158,8 @@ export const fr = {
     details: 'Détails',
     code: 'Code',
     time: 'Heure',
-    route: 'Adresse'
+    route: 'Adresse',
+    stillWorks: 'Vos radiateurs gardent leur dernier réglage.'
   },
   // The « data on demand » foundation (direction-2 §1): Fiche, Fig, SourceLine, Freshness, Disclosure, Menu.
   prov: {
@@ -1075,7 +1079,10 @@ export const fr = {
     cardMcp: (n: number) => `${int(n)} ${plural(n, { one: 'jeton MCP', other: 'jetons MCP' })}`,
     darkOnly: 'Kelvin est en thème sombre.',
     unavailable: 'Indisponible pour le moment',
-    display: 'Affichage',
+    display: 'Cet appareil',
+    displayNote: 'Ces réglages ne valent que pour cet écran.',
+    routineAlerts: (n: number) => `${int(n)} ${plural(n, { one: 'alerte', other: 'alertes' })} sur Maison`,
+    routineSee: 'Rien à régler ici',
     tariffLoadFailed: 'Impossible de charger le tarif.',
     linkyLoadFailed: 'Impossible de charger l’état du Linky.',
     logoutFailed: 'Déconnexion impossible. Réessayez.'
@@ -1180,6 +1187,7 @@ export const fr = {
     fixNote: (date: string) => `Corrige les coûts passés depuis le ${date}.`,
     historyMeta: (n: number) => `${int(n)} ${plural(n, { one: 'ligne', other: 'lignes' })}`,
     draft: 'brouillon',
+    draftRestored: 'Votre saisie non enregistrée est reprise.',
     sinceDate: (date: string) => `Depuis le ${date}`,
     prefill: (kva: string, slots: string) => `Prérempli d’après votre contrat Enedis (${kva}${NB}kVA, heures creuses ${slots}). Ajoutez vos prix TTC.`,
     option: 'Option tarifaire',
@@ -1284,9 +1292,17 @@ export const fr = {
     change: 'Changer',
     serverFixed: 'Pour changer de serveur, repartez d’une installation neuve (voir le README).',
     show: 'Afficher le mot de passe',
-    firstClaim: `Première connexion${NB}: ce compte devient celui de la maison.`,
     forgot: `Mot de passe oublié${NB}? Changez-le dans l’application Cozytouch.`,
-    forgotServer: (name: string) => `Mot de passe oublié${NB}? Changez-le dans l’application ${name}.`
+    forgotServer: (name: string) => `Mot de passe oublié${NB}? Changez-le dans l’application ${name}.`,
+    // Audit 2026-12 §5: first setup says what it binds; help holds the rare answers; a shared screen stays neutral.
+    claimTitle: 'Première installation',
+    claimBody: (server: string) => `Ce compte et le serveur ${server} deviennent ceux de la maison. Les changer ensuite demande une installation neuve.`,
+    help: 'Aide',
+    wrongAccountHelp: `Utilisez le compte qui a installé Kelvin${NB}: son email figure dans Réglages › Compte, sur un appareil déjà connecté.`,
+    expired: 'Votre session a pris fin. Reconnectez-vous pour continuer.',
+    sharedTitle: 'Écran déconnecté',
+    sharedBody: 'La session de cet écran a pris fin. Un membre du foyer peut la rouvrir.',
+    sharedAction: 'Se reconnecter'
   },
   devices: {
     // Pièces et appareils (UX batch 10)
@@ -1304,6 +1320,8 @@ export const fr = {
     hideDevices: 'Masquer les appareils',
     devicesOf: (name: string) => `Appareils de ${name}`,
     sameName: `Deux radiateurs portent le même nom${NB}: renommez-les pour les distinguer.`,
+    ordinal: (n: number) => `n°${NB}${int(n)}`,
+    renameField: (name: string) => `Nouveau nom pour ${name}`,
     bridgeName: 'Pont radio (io-homecontrol)',
     wifiName: 'Wi-Fi de la box',
     notReported: '— non signalé par la box',
@@ -1346,7 +1364,6 @@ export const fr = {
     create: 'Créer',
     rename: 'Renommer',
     roomField: 'Nom de la pièce',
-    radiatorField: 'Nom du radiateur',
     save: 'Enregistrer',
     deleteRoom: 'Supprimer la pièce',
     deleteTitle: (name: string) => `Supprimer ${name}${NB}?`,

@@ -90,7 +90,10 @@ export const en: Messages = {
     passwordChanged: 'Cozytouch refuses the password: sign in again',
     unreachable: 'Can’t reach Cozytouch',
     unreachableAt: (time: string) => `Can’t reach Cozytouch — data from ${time}`,
-    signInAgain: 'Sign in again'
+    signInAgain: 'Sign in again',
+    scopePaused: 'All rooms: last known readings · controls paused',
+    scopeStale: 'All rooms: last known readings',
+    scopeEmpty: 'No data saved on this device yet'
   },
   mode: { off: 'Off', manual: 'Manual', program: 'Schedule', other: 'Other', mixed: 'Mixed' },
   modeSwitch: {
@@ -147,7 +150,8 @@ export const en: Messages = {
     details: 'Details',
     code: 'Code',
     time: 'Time',
-    route: 'Address'
+    route: 'Address',
+    stillWorks: 'Your radiators keep their last setting.'
   },
   prov: {
     source: 'Source',
@@ -1025,7 +1029,10 @@ export const en: Messages = {
     cardMcp: (n: number) => `${int(n)} ${plural(n, { one: 'MCP token', other: 'MCP tokens' })}`,
     darkOnly: 'Kelvin uses a dark theme.',
     unavailable: 'Unavailable right now',
-    display: 'Display',
+    display: 'This device',
+    displayNote: 'These settings apply to this screen only.',
+    routineAlerts: (n: number) => `${int(n)} ${plural(n, { one: 'alert', other: 'alerts' })} on Home`,
+    routineSee: 'Nothing to set here',
     tariffLoadFailed: 'Couldn’t load the tariff.',
     linkyLoadFailed: 'Couldn’t load the Linky status.',
     logoutFailed: 'Couldn’t sign out. Try again.'
@@ -1130,6 +1137,7 @@ export const en: Messages = {
     fixNote: (date: string) => `Corrects past costs since ${date}.`,
     historyMeta: (n: number) => `${int(n)} ${plural(n, { one: 'row', other: 'rows' })}`,
     draft: 'draft',
+    draftRestored: 'Your unsaved changes are back.',
     sinceDate: (date: string) => `Since ${date}`,
     prefill: (kva: string, slots: string) => `Prefilled from your Enedis contract (${kva}${NB}kVA, off-peak ${slots}). Add your prices including tax.`,
     option: 'Tariff option',
@@ -1232,9 +1240,16 @@ export const en: Messages = {
     change: 'Change',
     serverFixed: 'To change server, start from a fresh install (see the README).',
     show: 'Show password',
-    firstClaim: 'First sign-in: this account becomes the home’s account.',
     forgot: 'Forgot your password? Change it in the Cozytouch app.',
-    forgotServer: (name: string) => `Forgot your password? Change it in the ${name} app.`
+    forgotServer: (name: string) => `Forgot your password? Change it in the ${name} app.`,
+    claimTitle: 'First setup',
+    claimBody: (server: string) => `This account and the ${server} server become the home’s. Changing them later takes a fresh install.`,
+    help: 'Help',
+    wrongAccountHelp: 'Use the account that set Kelvin up: its email is in Settings › Account on a device already signed in.',
+    expired: 'Your session has ended. Sign in again to carry on.',
+    sharedTitle: 'Screen signed out',
+    sharedBody: 'This screen’s session has ended. Someone in the household can sign it back in.',
+    sharedAction: 'Sign in again'
   },
   devices: {
     // Rooms and devices (UX batch 10)
@@ -1252,6 +1267,8 @@ export const en: Messages = {
     hideDevices: 'Hide devices',
     devicesOf: (name: string) => `Devices of ${name}`,
     sameName: 'Two radiators share a name: rename them to tell them apart.',
+    ordinal: (n: number) => `No.${NB}${int(n)}`,
+    renameField: (name: string) => `New name for ${name}`,
     bridgeName: 'Radio bridge (io-homecontrol)',
     wifiName: 'Box Wi-Fi',
     notReported: '— not reported by the box',
@@ -1294,7 +1311,6 @@ export const en: Messages = {
     create: 'Create',
     rename: 'Rename',
     roomField: 'Room name',
-    radiatorField: 'Radiator name',
     save: 'Save',
     deleteRoom: 'Delete room',
     deleteTitle: (name: string) => `Delete ${name}?`,

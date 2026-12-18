@@ -24,6 +24,22 @@ describe('Banner', () => {
     expect(banner()).toHaveTextContent('Hors connexion · données de 13:58');
     expect(tone()).toBe('neutral');
   });
+  it('says the whole house is concerned, so stale readings never read like one offline room', async () => {
+    const { rerender } = render(Banner, { connection: 'reconnecting', status: ok, now, offline: true, lostAt: now, dataAt });
+    expect(banner()).toHaveTextContent(/Toutes les pièces\s: derniers relevés connus · commandes en pause/);
+    expect(document.documentElement.dataset.stale).toBe('house');
+    // Cold offline: nothing cached, nothing to call stale.
+    await rerender({ connection: 'reconnecting', status: ok, now, offline: true, lostAt: now, dataAt: null });
+    expect(banner()).toHaveTextContent('Aucune donnée enregistrée sur cet appareil pour l’instant');
+    expect(document.documentElement.dataset.stale).toBeUndefined();
+    // Cozytouch out of reach: the readings are old, the controls are not paused by Kelvin.
+    await rerender({ connection: 'open', status: { connected: false, last_ok_at: dataAt / 1000, last_error: null }, now, offline: false, lostAt: null, dataAt });
+    expect(banner()).toHaveTextContent(/Toutes les pièces\s: derniers relevés connus$/);
+    expect(document.documentElement.dataset.stale).toBe('house');
+    // Back: nothing left.
+    await rerender({ connection: 'open', status: ok, now, offline: false, lostAt: null, dataAt });
+    expect(document.documentElement.dataset.stale).toBeUndefined();
+  });
   it('Kelvin lost: silent under 60 s, neutral after, bad with « Réessayer » after 3 min (injected clock)', async () => {
     const props = { connection: 'reconnecting' as const, status: ok, dataAt, lostAt: now };
     const { rerender } = render(Banner, { ...props, now: now + QUIET_MS - 1 });

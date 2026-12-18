@@ -113,9 +113,9 @@ describe('Rooms and devices page', () => {
     } as Pending;
     vi.mocked(api.renameRadiator).mockResolvedValueOnce({ pending: p }).mockResolvedValueOnce({ pending: null });
     render(Page);
-    await fireEvent.click(await screen.findByRole('button', { name: 'Actions pour Radiateur (HEKLA P)' }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Actions pour Radiateur (HEKLA P · 1\u202f500\u00a0W)' }));
     await fireEvent.click(screen.getByRole('menuitem', { name: 'Renommer' }));
-    await fireEvent.input(screen.getByLabelText('Nom du radiateur'), { target: { value: 'Hekla' } });
+    await fireEvent.input(screen.getByLabelText(/^Nouveau nom pour Radiateur \(HEKLA P · 1\s500\sW\)$/), { target: { value: 'Hekla' } });
     await fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
     expect(api.renameRadiator).toHaveBeenCalledWith('r1', 'Hekla');
     house.applyPending({ ...p, status: 'confirmed' });
@@ -177,7 +177,7 @@ describe('Rooms and devices page across brands', () => {
       expect(screen.queryByRole('button', { name: /Nouvelle pièce/ })).toBeNull();
       expect(screen.getByText('lecture seule sur ce serveur')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Actions pour Salon' })).toBeNull(); // no room menu at all
-      await fireEvent.click(screen.getByRole('button', { name: 'Actions pour Radiateur (HEKLA P)' }));
+      await fireEvent.click(screen.getByRole('button', { name: 'Actions pour Radiateur (HEKLA P · 1\u202f500\u00a0W)' }));
       expect(screen.getAllByRole('menuitem').map((i) => i.textContent?.trim())).toEqual(['Masquer les appareils']);
       expect(
         screen.queryByRole('button', { name: /Renommer|Supprimer la pièce|Déplacer vers|Ranger avec le radiateur/ })
@@ -219,14 +219,14 @@ describe('Rooms and devices page across brands', () => {
     vi.mocked(api.setupDevices).mockResolvedValue(setupFixture());
     render(Page);
     // Move: the radiator's menu opens the room choice.
-    await fireEvent.click(await screen.findByRole('button', { name: 'Actions pour Radiateur (HEKLA P)' }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Actions pour Radiateur (HEKLA P · 1\u202f500\u00a0W)' }));
     await fireEvent.click(screen.getByRole('menuitem', { name: 'Déplacer vers…' }));
-    const move = screen.getByRole('dialog', { name: /Déplacer Radiateur vers/ });
+    const move = screen.getByRole('dialog', { name: /Déplacer Radiateur \(HEKLA P.*\) vers/ });
     await fireEvent.click(within(move).getByRole('radio', { name: 'Bureau' }));
     await fireEvent.click(within(move).getByRole('button', { name: 'Déplacer' }));
     expect(api.moveRadiator).toHaveBeenCalledWith('r1', 'p-bureau');
     // Blink (the radiator can identify itself).
-    await fireEvent.click(screen.getByRole('button', { name: 'Actions pour Radiateur (HEKLA P)' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Actions pour Radiateur (HEKLA P · 1\u202f500\u00a0W)' }));
     await fireEvent.click(screen.getByRole('menuitem', { name: 'Faire clignoter' }));
     expect(api.identify).toHaveBeenCalledWith('r1');
     // Delete: Bureau is empty, its menu asks first.

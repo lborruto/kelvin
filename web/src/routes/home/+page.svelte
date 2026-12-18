@@ -1,8 +1,11 @@
 <!-- Réglages (Tableau §4 « Réglages », mockups 5 « Vue d’ensemble »; was « Maison » before the Tableau): an
      overview in cards on a wide screen (3 columns), a grouped list on a phone, one per subject (Pièces et
      appareils, Tarif, Linky, Sources de données, Météo, Vacances scolaires, Compte), each with its state in one line and its freshness,
-     then Affichage (Langue, Afficher les détails techniques; no theme: Kelvin is dark only) and the version.
-     The alerts sit above the cards while there are some (#alerts). What happens now (absence, temporary
+     then « Cet appareil » (this screen's own choices: Langue, Afficher les détails techniques, and the wall display
+     switches of `#lib/stores/devicePrefs`; no theme: Kelvin is dark only) and the version.
+     Above the cards (#alerts): only the alerts that need something done (bad, or with a link to fix them) in full;
+     the routine ones (an offline radiator, a grid signal) are one compact row to Maison, which lists them, so
+     this page never repeats Maison's list and « Cet appareil » stays close. What happens now (absence, temporary
      heating) and the house actions live on the Maison tableau. The old section anchors land on their new place
      (`homeAnchor`; #away opens the Absence sheet over Maison, spec §2). -->
 <script lang="ts">
@@ -13,6 +16,7 @@
   import AlertsWidget from '#lib/components/dashboard/AlertsWidget.svelte';
   import CozytouchStatus from '#lib/components/CozytouchStatus.svelte';
   import HomeCard from '#lib/components/HomeCard.svelte';
+  import ListRow from '#lib/components/ListRow.svelte';
   import Segmented from '#lib/components/Segmented.svelte';
   import SourceLine from '#lib/components/SourceLine.svelte';
   import Swatch from '#lib/components/Swatch.svelte';
@@ -36,6 +40,7 @@
   import { auth } from '#lib/stores/auth.svelte.js';
   import { awaySheet } from '#lib/stores/away.svelte.js';
   import { detail } from '#lib/stores/detail.svelte.js';
+  import { devicePrefs } from '#lib/stores/devicePrefs.svelte.js';
   import { house } from '#lib/stores/house.svelte.js';
   import { inForce, RATE_KEYS } from '#lib/tariff.js';
   import { VERSION } from '#lib/version.js';
@@ -108,7 +113,12 @@
     if (auth.loggedIn !== false && alerts.due) void alerts.load(); // not while signing out (a 401 would re-ask the login)
   });
   let shownAlerts = $derived((alerts.list ?? []).filter((a) => alertText(a) !== null));
-  let alertsSection = $derived((alerts.error && alerts.list === null) || shownAlerts.length > 0);
+  // What needs the owner here (a price to add, a consent to renew, a failure) vs what Maison already says.
+  const actionable = (a: (typeof shownAlerts)[number]) => (a.severity === 'bad' && a.kind !== 'radiator_unreachable') || !!alertText(a)?.link;
+  let fixAlerts = $derived(shownAlerts.filter(actionable));
+  let routineCount = $derived(shownAlerts.length - fixAlerts.length);
+  let alertsError = $derived(alerts.error && alerts.list === null);
+  let alertsSection = $derived(alertsError || shownAlerts.length > 0);
 
   let dot = $derived(navAlerts(alerts.summary, alerts.list));
   let stateText = $derived(
@@ -169,10 +179,13 @@
   });
   // The calendar's own freshness under the holidays card, as Linky and Météo have theirs.
   let calendar = $derived(sources?.find((r) => r.key === 'calendar') ?? null);
-  let accountSummary = $derived(auth.email ?? '—');
+  // A shared display (« Écran maison » on this device) never shows the account's email at a glance: the Compte
+  // page, one deliberate tap away, still does (TABLET §3: a presentation choice, not a permission).
+  let accountSummary = $derived(devicePrefs.wallMode ? (auth.server?.name ?? m.account.cozytouch) : (auth.email ?? '—'));
   let activeTokens = $derived(mcp?.enabled ? mcp.tokens.filter((t) => t.revoked_at === null).length : null);
   let accountLine = $derived(
-    [auth.server?.name ?? null, sessions ? m.home.cardSessions(sessions.length) : null, activeTokens ? m.home.cardMcp(activeTokens) : null]
+    // (the server already heads the card on a shared display)
+    [devicePrefs.wallMode ? null : (auth.server?.name ?? null), sessions ? m.home.cardSessions(sessions.length) : null, activeTokens ? m.home.cardMcp(activeTokens) : null]
       .filter(Boolean)
       .join(' · ')
   );
@@ -192,7 +205,12 @@
   {:else}
     {#if alertsSection}
       <div id={ANCHORS.alerts} class="alerts" role="group" aria-label={m.alerts.title}>
-        <AlertsWidget list={shownAlerts} error={alerts.error && alerts.list === null} />
+        {#if alertsError || fixAlerts.length}<AlertsWidget list={fixAlerts} error={alertsError} />{/if}
+        {#if !alertsError && routineCount}
+          <div class="grp routine">
+            <ListRow href={ROUTES.rooms} icon="info" label={m.home.routineAlerts(routineCount)} sub={m.home.routineSee} />
+          </div>
+        {/if}
       </div>
     {/if}
 
@@ -251,6 +269,7 @@
         </div>
         <section class="display" class:arrive={arriving} style:--arrive="{stagger(7)}ms" aria-labelledby="display-title">
           <h2 id="display-title" class="grph">{m.home.display}</h2>
+          <!-- Every row here is kept on this screen only (localStorage): the wall display's switches join them. -->
           <div class="grp">
             <div class="li setrow">
               <span class="lbl">{m.settings.language}</span>
@@ -259,7 +278,7 @@
             </div>
             <div class="li"><Toggle checked={detail.on} label={m.detail.label} onchange={(v) => detail.set(v)} /></div>
           </div>
-          <p class="note">{m.detail.hint} {m.home.darkOnly}</p>
+          <p class="note">{m.home.displayNote} {m.detail.hint} {m.home.darkOnly}</p>
         </section>
       </div>
     </div>
@@ -280,7 +299,12 @@
     margin-bottom: 6px;
   }
   .alerts {
+    display: grid;
+    gap: 10px;
     min-width: 0;
+  }
+  .routine {
+    margin: 0;
   }
   .cards-wrap {
     container: home-cards / inline-size;

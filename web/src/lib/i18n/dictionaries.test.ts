@@ -293,7 +293,7 @@ const SCANNER_BLIND = new Set([
   'energyUi.ecowatt', 'energyUi.analysis', 'energyUi.qualityMeta',
   // Maison (UX batch 8): short French words the scanner reads as neutral.
   'tariff.historyMeta', 'linky.show', 'linky.hide',
-  'away.extendGo', 'away.extend', 'away.endNow', 'home.stateAlerts', 'home.cardSourcesLate', 'home.display',
+  'away.extendGo', 'away.extend', 'away.endNow', 'home.stateAlerts', 'home.cardSourcesLate',
   'devices.detail.voltage', 'devices.detail.wifi', 'devices.role.box',
   'modeSwitch.programShort', 'range.week', 'range.month',
   'energy.weekShort',
@@ -304,6 +304,8 @@ const SCANNER_BLIND = new Set([
   'roomChart.when', 'roomChart.heatingNo',
   // Login (Batch 11): « Changer » alone
   'login.change',
+  // Audit 2026-12 (settings): « Aide », « n° 2 »
+  'login.help', 'devices.ordinal',
   // Batch 12: « En ligne », « Ouvrir Linky »
   'roomInfo.reachable', 'devices.reachable', 'energyPage.settings',
   // Batch 13: « 80 % de 1 500 W », « dernier signal il y a 3 min »

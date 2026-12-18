@@ -52,12 +52,12 @@ test('Home › Settings: Language switches without a reload and is remembered', 
     }
   });
   await page.goto('/home');
-  await expect(page.getByRole('heading', { name: 'Display' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'This device' })).toBeVisible();
   const group = page.getByRole('radiogroup', { name: 'Language' });
   await expect(group.getByRole('radio', { name: 'English' })).toHaveAttribute('aria-checked', 'true');
   const marker = await page.evaluate(() => ((window as unknown as { __kv: number }).__kv = Date.now()));
   await group.getByRole('radio', { name: 'Français' }).click();
-  await expect(page.getByRole('heading', { name: 'Affichage' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Cet appareil' })).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { __kv: number }).__kv)).toBe(marker); // no reload
   expect(await page.evaluate(() => document.documentElement.lang)).toBe('fr');
   await page.reload();

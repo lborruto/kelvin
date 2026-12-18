@@ -266,11 +266,16 @@ Skeleton shimmer 1.4 s × 7, then stops. Reduced motion: nothing travels or scal
 - **Banner** (`Banner.svelte`, logic unchanged): a 44 px strip atop main. Neutral (s2, muted glyph): browser
   offline at once, « Reconnexion à Kelvin… » after 60 s; bad (dark red ground, light-red text, bad hairline) after
   3 min with « Réessayer », Cozytouch unreachable, password changed. While reconnecting, command controls and house
-  actions are inert (`aria-disabled`). It publishes its height as `--banner-h` on `<html>` (0 while closed): what
-  sticks under it (the Réglages bar) and the scroll padding read it.
+  actions are inert (`aria-disabled`). Under the message a muted 12.5 px line says whom it concerns, so stale readings
+  never read like one unreachable room (whose own tile says « Hors ligne »): « Toutes les pièces : derniers relevés
+  connus · commandes en pause » while Kelvin is out of reach with a cache, « Toutes les pièces : derniers relevés
+  connus » when Cozytouch is, « Aucune donnée enregistrée sur cet appareil pour l’instant » on a cold start; while the
+  house is stale `<html data-stale="house">` is set for what draws readings. It publishes its height as `--banner-h`
+  on `<html>` (0 while closed): what sticks under it (the Réglages bar) and the scroll padding read it.
 - **404 / error** (`+error.svelte`): centred ≤ 420 px; a 56 px s1 disc with the help (or alert) glyph; h1 26/700;
-  one muted line; the large primary « Aller au tableau Maison », then « Énergie » and « Réglages » (a load error:
-  « Réessayer » first, then « Aller au tableau Maison », and the « Détails » Disclosure).
+  one muted line; the large primary « Aller au tableau Maison », then « Énergie » and « Réglages » (a load error, in
+  Notice's order: what failed, why, what still works « Vos radiateurs gardent leur dernier réglage. » in 13 px muted,
+  then « Réessayer » first, « Aller au tableau Maison », and the « Détails » Disclosure).
 - **First paint** (`#kv-shell` in `app.html`): the ground and ghosts shaped by the route (`data-shape`: Maison's
   title bar, chips and two-column tiles; any other page a title and blocks; the login the ground alone), the tab bar
   ghost on a phone or the sidebar ghost on desktop (a rail between 1024 and 1279 px); never a word or a value. The
@@ -406,7 +411,7 @@ modal dialog it was opened from (the room sheet, over whichever page), never beh
   (`tag="li"` inside a `ul`), and the caller's own `.li` where the row is richer (a `dt`/`dd` facts row, a slot
   editor row, a BridgeRow, a panel), styled by the caller. A pressed ListRow tints `--s2` edge to edge (the
   group's corners on its first and last row), after `--t-touch-delay` on touch; nothing scales. `.grp` alone is also the plain s1 group surface for
-  content that is not a list (the room sheet's chart box and boost form, Affichage, Today's programme on a phone).
+  content that is not a list (the room sheet's chart box and boost form, Cet appareil, Today's programme on a phone).
 - **Notice** (`.notice`): neutral (s2 60 %, hairline, muted glyph) or bad (tint and edge); 14/600 title, 13 px
   muted body; `role="status"` by default.
 - **Segmented:** s2 track radius 10, 32 px segments radius 8, the checked one s3 + shadow + 600 (arrows select:
@@ -869,20 +874,25 @@ Freshness + words line). Actions (« Nouvelle pièce ») sit right of the h1 on 
 
 #### Overview (`/home`)
 h1 « Réglages » and its state line (« Tout va bien » | « 2 alertes · Absence jusqu’à dim. 18:00 »). The alerts
-(`#alerts`, Maison's `AlertsWidget`, unfolded) only while there are some. Then the **cards** (`HomeCard`):
+(`#alerts`) only while there are some, and never Maison's list again: the ones to fix (bad, or with a link to a fix:
+prices to add, a consent to renew) in Maison's `AlertsWidget`, unfolded; the routine ones (an offline radiator, a
+grid signal) as one ListRow « 2 alertes sur Maison · Rien à régler ici › » to Maison. Then the **cards** (`HomeCard`):
 3 columns from 960 px of container, 2 from 720, a grouped list below. A card is a 22 px-radius s1 surface,
 min-height 150, padding 18 × 20: a 36 px s2 glyph disc (grid · tag · meter · sync · user), the title 16/600 and a
 chevron; the summary in 14 px ink, detail lines 13 muted, the SourceLine or the tariff band (`TariffBand`, 8 px, no
 ticks) at the bottom. Pièces et appareils (« 3 pièces · 4 radiateurs », « 1 hors ligne », « lecture seule sur ce
 serveur »), Tarif (« HC/HP · 9 kVA · 23,48 €/mois », the prices with 10 px swatches; under Tempo the three TempoDots with their colour names and « Heures creuses Tempo : 22:00–06:00 · le jour va de 06:00 à 06:00 » in place of the band, never the HC/HP blues), Linky (state, « synchro il y a
 12 min », Linky SourceLine), Sources de données (« Tout est à jour », the source names), Compte (email, « Sauter
-Cozytouch · 3 appareils connectés · 1 jeton MCP »: active tokens counted, never a secret). The whole card is the
-title's link, named « Tarif, HC/HP · 9 kVA · 15,00 €/mois ». **Affichage** is a labelled grouped list spanning two columns under the cards (one below 960 px; not a link, not a card): Langue
-(Segmented) and « Afficher les détails techniques » (Toggle), the note « … Kelvin est en thème sombre. »; no Thème.
+Cozytouch · 3 appareils connectés · 1 jeton MCP »: active tokens counted, never a secret; on a shared display,
+`devicePrefs.wallMode`, the server instead of the email). The whole card is the
+title's link, named « Tarif, HC/HP · 9 kVA · 15,00 €/mois ». **Cet appareil** is a labelled grouped list spanning two columns under the cards (one below 960 px; not a link, not a card): Langue
+(Segmented) and « Afficher les détails techniques » (Toggle), the note « Ces réglages ne valent que pour cet écran. … Kelvin est en thème sombre. »; no Thème.
+Every row there is kept on this device only (localStorage); the wall display's switches (« Écran maison », « Garder
+l’écran allumé ») belong here, stored by `#lib/stores/devicePrefs` (`wallMode`, `keepAwake`, `wallRoomOrder`).
 List form (phone): one s1 grouped list of 64 px rows (34 px disc, title 15/600 over one ellipsised summary line,
-chevron), then Affichage as `.grph` + `.grp`. « Kelvin 0.2.0 » (mono 12 muted) closes the page. What happens now
+chevron), then Cet appareil as `.grph` + `.grp`. « Kelvin 0.2.0 » (mono 12 muted) closes the page. What happens now
 (absence, chauffe temporaire) and the house actions live on Maison, not here. Old anchors: `homeAnchor` unchanged;
-`/home#away` goes to `/` and opens the Absence sheet over the Maison tableau. Skeleton: five card shapes and Affichage at their heights.
+`/home#away` goes to `/` and opens the Absence sheet over the Maison tableau. Skeleton: five card shapes and Cet appareil at their heights.
 
 #### Tarif (`/home/tariff`)
 State line « Option Heures creuses / pleines depuis le 1 février 2025 ». Enedis notices above. Desktop: a 400 px
@@ -893,7 +903,12 @@ row per dated price, newest first, « Depuis le 1 février 2025 » over « HC/HP
 mono 12/600 right, then « Heures creuses successives ») and, while editing, the form widget beside it (« Nouveau
 prix » / « Corriger… », « brouillon » aside, edged by `--field`; it spans both rows). Phone: stacked in DOM order,
 the summary, then the editor right under it (scrolled to its top on opening), then the history; the form's buttons
-are pinned (sticky inside the form, s1 with a hairline) above the tab bar while it is on screen. Saving closes the form,
+are pinned (sticky inside the form, s1 with a hairline) above the tab bar while it is on screen; the page's scroll
+padding counts that bar, so a focused field, a refusal (scrolled into view) and « Ajouter une plage » land clear of
+it, and while a finger types in a field the bar stops pinning (it sits at the form's end) so the soft keyboard leaves
+room. What is typed is a per-tab draft (`#lib/tariffDraft`, sessionStorage, bound to the tariff it started from):
+leaving, a rotation or a reload brings the editor back with « Votre saisie non enregistrée est reprise. », and an
+update reload waits for it; saving or « Annuler » drops it. Saving closes the form,
 pulses the changed rows and says « Tarif enregistré. » (ok) for 6 s. **Inline check**: a price field that cannot be
 right (`priceProblem`: not a number, more than 4 decimals, 0, above 5 €/kWh) is flagged when it is left
 (aria-invalid, bad edge, « Indiquez le prix en €/kWh, avec 4 décimales au plus, ex. 0,2780. » under the fields,
@@ -934,7 +949,10 @@ The lead (13.5 muted), « Nouvelle pièce » (header on desktop; on a phone a fu
 opening in place), the SyncLine with ghost « Synchroniser », then one s1 grouped list per room (radius 16): a 52 px header (name 15/600 + « 2 radiateurs »
 faint) with its « ⋯ » (a ghost glyph that fills on hover, focus, press or while its menu is open, as on each radiator row: Renommer la pièce, Supprimer la pièce with its reason), radiator rows of 56 px (rad glyph, or
 plug-off faint when offline; name 14/600 over « Sauter · 1 500 W · En ligne » 12.5 muted; « ⋯ »: Renommer, Déplacer
-vers…, Faire clignoter when capable, Voir les appareils (n)). « BOX ET PONT COZYTOUCH » and « AUTRES APPAREILS » are
+vers…, Faire clignoter when capable, Voir les appareils (n)). A radiator is named where it is acted on with its facts
+(`devices/qualify`): its « ⋯ » « Actions pour Radiateur (HEKLA P · 1 500 W) » (also the phone sheet's title), its
+rename caption « Nouveau nom pour Radiateur (HEKLA P · 1 500 W) », its move dialog; radiators of one room sharing
+name and facts get a stable muted « n° 2 » after the name (counted in id order). « BOX ET PONT COZYTOUCH » and « AUTRES APPAREILS » are
 grouped lists of BridgeRows (glyph box / sync, name 15, state right 14 muted, the row opening the raw device). Menus
 are popovers on desktop and action sheets with « Annuler » on a phone. A name form (`devices/LabelForm`: a new room, a
 rename) puts the caption above the global field and its problem under the field in 13 px bad (`role="alert"`,
@@ -963,7 +981,15 @@ the list is read; « Changer » only before a home is claimed), Email and Mot de
 captions, the eye as a 34 px s3 disc inside the field (`aria-pressed`, constant name, reset to hidden on every
 submit; only `type` changes, for password managers), « Se connecter » (`.btn-lg` primary), then the error in 13.5 px
 bad with the alert glyph under it, never above, so the button stays where the thumb is between rest, busy and
-refused; the 12 px fine print, then FR | EN. A refused sign-in shakes the form once (`--t-shake`, transform only;
+refused (a `wrong_account` refusal adds where the home's account is written, never which it is); on a first setup an s1
+block edged by `--field` under the button, « Première installation » over « Ce compte et le serveur Sauter Cozytouch
+deviennent ceux de la maison… » (it follows the choice; it arrives with the list, so only the fine print and the
+language switch are below it); the 12 px fine
+print (the forgotten-password route; « Simulateur : … » only when `/auth/me` says simulator; on a claimed home a
+closed « Aide » with the wrong-account answer and changing server = a fresh install), then FR | EN. A session that
+ended reads « Votre session a pris fin… » (`?expired=1`, set by the layout when a held session gets a 401); on a shared
+display (`devicePrefs.wallMode`) an ended session or a refused password shows « Écran déconnecté » and « Se
+reconnecter » first, with no server, account or simulator line until that tap. A refused sign-in shakes the form once (`--t-shake`, transform only;
 none under reduced motion); an invalid field's focus ring is `--bad` (`app.css`). Behaviour and CLS rules unchanged (`login.spec.ts`,
 `brands.spec.ts`).
 
@@ -1000,10 +1026,10 @@ A figure with more precision or provenance than it shows is a `<button class="fi
 `PageHeader.svelte`: the h1 (the page-title scale, `--fs-title`: 32 phone / 30 desktop, 700, −0.025em) and right-aligned actions on one 44 px row, then one 13 px muted **state line**, ellipsised (never reflows); a sub-page puts its back link (« ‹ Maison », 44 px) above the h1, first in the DOM. Pièces and Programme keep their own equivalents; Énergie, Maison and its sub-pages adopt it with their redesigns.
 
 ### Preference « Détails techniques »
-Per device, off by default: `localStorage` `kelvin-detail`, applied before first paint as `<html data-detail="on">` by the app.html boot script, read through `#lib/stores/detail.svelte.ts`. When on: every `detail` Disclosure starts open (Énergie's Détails, Qualité des données, the Tarif price history, a device's raw states); the room panel shows the live power « ≈ 1,70 kW » after « En chauffe » as a `Fig` (Fiche « Puissance de chauffe »: each heating radiator « 80 % de 1 500 W », the total, Nature « calculé · taux de chauffe Cozytouch × puissance du radiateur »; `livePower` in `#lib/roomfacts.ts`, none when a heating radiator's power is unknown: never a partial sum), the room card the same words as plain text (the card is a link), and each radiator row its raw signal and last event inline (`detailFacts`). It moves L1/L2 content up one depth: it never changes a format, adds a panel or shifts the page (`e2e/cls.spec.ts` « details on »). The toggle « Afficher les détails techniques » sits in Réglages › Affichage.
+Per device, off by default: `localStorage` `kelvin-detail`, applied before first paint as `<html data-detail="on">` by the app.html boot script, read through `#lib/stores/detail.svelte.ts`. When on: every `detail` Disclosure starts open (Énergie's Détails, Qualité des données, the Tarif price history, a device's raw states); the room panel shows the live power « ≈ 1,70 kW » after « En chauffe » as a `Fig` (Fiche « Puissance de chauffe »: each heating radiator « 80 % de 1 500 W », the total, Nature « calculé · taux de chauffe Cozytouch × puissance du radiateur »; `livePower` in `#lib/roomfacts.ts`, none when a heating radiator's power is unknown: never a partial sum), the room card the same words as plain text (the card is a link), and each radiator row its raw signal and last event inline (`detailFacts`). It moves L1/L2 content up one depth: it never changes a format, adds a panel or shifts the page (`e2e/cls.spec.ts` « details on »). The toggle « Afficher les détails techniques » sits in Réglages › Cet appareil.
 
 ### Error and 404 pages
-`routes/+error.svelte`, centred in main at most 420 px: a 40 px s1 circle with the help glyph (404) or the alert glyph, the h1, one 13 px muted sentence, then the ways out. 404: « Cette page n’existe pas », « L’adresse est peut-être ancienne ou incomplète. », primary « Aller aux pièces », secondary « Énergie », « Maison ». Load error: « Kelvin n’a pas pu afficher cette page », the cause in words (server error, Kelvin unreachable, unexpected), primary « Réessayer » (a full reload), « Aller aux pièces », and a « Détails » Disclosure (code, time, address; never a stack trace or an id). A legacy French path is still sent to its English page first.
+`routes/+error.svelte`, centred in main at most 420 px: a 40 px s1 circle with the help glyph (404) or the alert glyph, the h1, one 13 px muted sentence, then the ways out. 404: « Cette page n’existe pas », « L’adresse est peut-être ancienne ou incomplète. », primary « Aller aux pièces », secondary « Énergie », « Maison ». Load error: « Kelvin n’a pas pu afficher cette page », the cause in words (server error, Kelvin unreachable, unexpected), « Vos radiateurs gardent leur dernier réglage. », primary « Réessayer » (a full reload), « Aller aux pièces », and a « Détails » Disclosure (code, time, address; never a stack trace or an id). A legacy French path is still sent to its English page first.
 
 ### Foundation components: API
 Stable props (`web/src/lib/components/` unless noted); every string comes from the dictionaries.
@@ -1080,7 +1106,7 @@ The UI pairs include Infos / Details, En ligne / Online and Hors ligne / Offline
 Comparison bases are named in both (« sur 12 jours comparables » / “over 12 comparable days”). English never says “HC” or
 “HP”: “Off-peak”, “Peak”. A label that would not fit in English is fixed in the layout, never by
 shortening the French; the layout guards (no sideways scroll from 320 px) run in both languages.
-The language is chosen per device: in Réglages › Affichage › Langue or on Login, a stored choice
+The language is chosen per device: in Réglages › Cet appareil › Langue or on Login, a stored choice
 wins, else the browser's languages; `<html lang>` follows it from the first paint, and a switch
 never reloads. URL paths are English in both languages (`/rooms`, `/schedule`, `/energy`,
 `/home`). The PWA manifest is static and stays French.

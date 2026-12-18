@@ -33,10 +33,11 @@ test.describe('the login screen of a fresh install', () => {
     }
   });
 
-  test('one server line, the choice behind « Changer », the first-sign-in sentence; keyboard order', async ({ page }) => {
+  test('one server line, the choice behind « Changer », the first-setup block; keyboard order', async ({ page }) => {
     await page.goto('/login');
     await expect(page.getByText(/^Serveur\s*: Sauter Cozytouch$/)).toBeVisible();
-    await expect(page.getByText(/^Première connexion\s*: ce compte devient celui de la maison\.$/)).toBeVisible();
+    await expect(page.getByText('Première installation')).toBeVisible();
+    await expect(page.getByText(/deviennent ceux de la maison/)).toBeVisible();
     await expect(page.getByRole('combobox')).toHaveCount(0);
     const change = page.getByRole('button', { name: 'Changer' });
     await expect(change).toHaveAttribute('aria-expanded', 'false');

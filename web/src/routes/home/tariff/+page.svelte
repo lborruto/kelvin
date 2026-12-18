@@ -22,12 +22,21 @@
   import { ROUTES } from '#lib/paths.js';
   import { alerts } from '#lib/stores/alerts.svelte.js';
   import { inForce, tariffDiff } from '#lib/tariff.js';
+  import { loadDraft } from '#lib/tariffDraft.js';
 
   let settings = $state<SettingsView | null>(null);
   let failed = $state(false);
   function load() {
     failed = false;
-    api.settings().then((s) => (settings = s), () => (failed = true));
+    api.settings().then(
+      (s) => {
+        settings = s;
+        // An unsaved draft from an earlier visit (another page, a rotation, a reload) reopens its editor.
+        const d = s.tariff ? loadDraft(s.tariff) : null;
+        if (d && !editing) editing = d.mode;
+      },
+      () => (failed = true)
+    );
   }
   $effect(() => load());
 
