@@ -61,6 +61,10 @@
     /** Where the bars came from: +1 after « next period » (they arrive from the right, the old ones leave to the
      *  left), −1 after « previous », 0 for anything else (a plain cross-fade under the growing bars). */
     dir?: -1 | 0 | 1;
+    /** An incomplete period: the last group with a measurement (a dashed rule after it, « jusqu’au 17/12 ») and what
+     *  the empty groups after it are (« prévision météo » when the outdoor line forecasts them, else « à venir »).
+     *  Nothing is drawn for those groups: never a zero. */
+    measuredTo?: { index: number; day: string; forecast: boolean } | null;
   }
   let {
     groups,
@@ -78,7 +82,8 @@
     tempo = null,
     ghost = null,
     line = null,
-    dir = 0
+    dir = 0,
+    measuredTo = null
   }: Props = $props();
 
   const uid = $props.id();
@@ -121,6 +126,22 @@
     return vs.some((p) => p.kind === 'fc') ? m.outdoorLine.rangeForecast(lo, hi) : m.outdoorLine.range(lo, hi);
   });
 
+  /** The rule between the last measured group and the first one to come, with the words that fit on each side. */
+  let edge = $derived.by(() => {
+    if (!measuredTo || measuredTo.index < 0 || measuredTo.index >= groups.length - 1) return null;
+    const g = groups[measuredTo.index];
+    const at = (x(g.label) ?? 0) + x.bandwidth() + (x.step() - x.bandwidth()) / 2;
+    const left = m.bars.measuredTo(measuredTo.day);
+    const right = measuredTo.forecast ? m.bars.weatherAhead : m.bars.ahead;
+    // About 6 px a character at 10.5 px: a label that does not fit its side is left out (the rule stays).
+    const fits = (t: string, room: number) => t.length * 6 + 8 <= room;
+    return {
+      x: at,
+      left: fits(left, at - PAD.left) ? left : null,
+      right: fits(right, W - PAD.right - at) ? right : null,
+      spoken: m.bars.measuredSpoken(measuredTo.day)
+    };
+  });
   function stacks(g: Group) {
     let acc = 0;
     return g.parts.flatMap((p) => {
@@ -324,6 +345,7 @@
     {onfocusin}
     {onfocusout}>
     <svg viewBox="0 0 {W} {H}" width={W} height={H} role="img" aria-label={lineSentence ? `${label}. ${lineSentence}` : label}>
+      {#if edge}<desc>{edge.spoken}</desc>{/if}
       {#each yTicks as t (t)}
         <line class="grid" x1={PAD.left} x2={W - PAD.right} y1={y(t)} y2={y(t)} />
         <text class="yl" x={PAD.left - 6} y={y(t) + 3.5} text-anchor="end">{fmtFixed(t, yDigits)}</text>
@@ -361,6 +383,14 @@
       {#each gaps as g (g.label)}
         <line class="gap" x1={x(g.label)} x2={(x(g.label) ?? 0) + x.bandwidth()} y1={H - PAD.bottom - 1} y2={H - PAD.bottom - 1} />
       {/each}
+      {#if edge}
+        <!-- The last measured day, then what comes after it: the blank is time still to come, not missing energy. -->
+        <g class="edge" aria-hidden="true">
+          <line class="edge-rule" x1={edge.x} x2={edge.x} y1={PAD.top - 4} y2={H - PAD.bottom} />
+          {#if edge.left}<text class="edge-t" x={edge.x - 4} y="9" text-anchor="end">{edge.left}</text>{/if}
+          {#if edge.right}<text class="edge-t ahead" class:fc={measuredTo?.forecast} x={edge.x + 4} y="9">{edge.right}</text>{/if}
+        </g>
+      {/if}
       {#if line && (tPaths.solid || tPaths.dashed || tDots.length)}
         <!-- The outdoor line above the bars, on a subtle halo; the radiator marks come after, so their knockout cuts it
              and the two never merge. -->
@@ -590,6 +620,22 @@
     display: grid;
     margin-top: 4px;
     min-height: 10px;
+  }
+  .edge-rule {
+    stroke: var(--mu);
+    stroke-width: 1;
+    stroke-dasharray: 2 3;
+  }
+  .edge-t {
+    font-size: 10.5px;
+    fill: var(--mu);
+  }
+  .edge-t.ahead {
+    fill: var(--fa);
+  }
+  /* The forecast's words in the outdoor line's colour: the dashed line they name is weather, not energy. */
+  .edge-t.ahead.fc {
+    fill: var(--outdoor);
   }
   .gap {
     stroke: var(--fa);

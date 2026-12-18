@@ -605,8 +605,13 @@ export const fr = {
   },
   hero: {
     estimate: 'estimation',
-    compare: (change: string, prev: string, n: number) =>
-      `${change} de consommation par rapport à ${prev}, sur ${int(n)} ${plural(n, { one: 'jour comparable', other: 'jours comparables' })}`,
+    // Two short lines (the observed change, then the change at comparable weather) over their one baseline.
+    observed: 'Consommation observée',
+    adjusted: 'À météo comparable',
+    baseline: (prev: string, n: number) =>
+      `par rapport à ${prev}, sur ${int(n)} ${plural(n, { one: 'jour comparable', other: 'jours comparables' })}`,
+    monthEnd: (value: string) => `Fin de mois prévue ${value}`,
+    details: 'Détails',
     missing: (n: number) => `Données partielles${NB}: ${int(n)} ${plural(n, { one: 'jour manquant', other: 'jours manquants' })}.`,
     notCounted: 'L’énergie de ces jours n’est pas comptée dans le coût.',
     split: (n: number) =>
@@ -625,7 +630,13 @@ export const fr = {
     // never « Cette semaine ».
     latest: { day: 'Dernier jour', week: 'Dernière semaine', month: 'Dernier mois', year: 'Dernière année' }
   },
-  bars: { empty: 'Pas encore de données.', period: 'Période', bars: (label: string) => `Barres du graphique${NB}: ${label}` },
+  bars: { empty: 'Pas encore de données.', period: 'Période', bars: (label: string) => `Barres du graphique${NB}: ${label}`,
+    // An incomplete period: the last measured day is marked, the days after it are empty (never zero).
+    measuredTo: (d: string) => `jusqu’au ${d}`,
+    ahead: 'à venir',
+    weatherAhead: 'prévision météo',
+    measuredSpoken: (d: string) => `Mesuré jusqu’au ${d}, les jours suivants sont à venir`
+  },
   outdoorLine: {
     // The outdoor-temperature line over Énergie's consumption charts (its own °C axis on the right).
     legend: 'Température extérieure',
@@ -876,7 +887,14 @@ export const fr = {
     drillCurve: (d: string) => `Voir la courbe du ${d}`,
     curveShown: (d: string) => `Courbe du ${d}`,
     retry: 'Réessayer',
-    failedPeriod: (period: string, error: string) => `${period}${NB}: ${error}`,
+    // The failed section's notice: what failed, what still works, then « Réessayer ».
+    failTitle: (period: string) => `${period}${NB}: chargement impossible`,
+    failKept: (shown: string) => `Toujours à l’écran${NB}: ${shown}.`,
+    failNone: 'Les radiateurs, Maison et le Programme ne sont pas concernés.',
+    // A period on its way while the previous one stays on screen, dimmed.
+    stale: (shown: string) => `Affiché${NB}: ${shown} · chargement…`,
+    // One panel failed (the Courbe, « Météo et coût »): what still works.
+    sectionKept: 'Les autres chiffres de la période restent affichés.',
     settings: 'Ouvrir Linky',
     renew: 'Coller le secret d’API',
     statusFailed: 'État du Linky indisponible.',
@@ -1734,9 +1752,9 @@ export const fr = {
     billTitle: (month: string, day: number) => `${month}, jusqu’au ${day === 1 ? '1er' : int(day)}`,
     billSub: 'abonnement inclus',
     billEnd: (eur: string) => `≈${NB}${eur} fin du mois`,
-    billDays: (n: number, of: number) => `${int(n)} / ${int(of)} jours`,
+    billDays: (n: number, of: number) => `Linky${NB}: ${int(n)} / ${int(of)} jours`,
     billPrev: (month: string, eur: string) => `${month}${NB}: ${eur}`,
-    billProgress: (n: number, of: number) => `Jour ${int(n)} sur ${int(of)} du mois`,
+    billProgress: (n: number, of: number) => `Linky${NB}: ${int(n)} ${plural(n, { one: 'jour mesuré', other: 'jours mesurés' })} sur ${int(of)}`,
     billEnergy: 'Énergie',
     billSubscription: 'Abonnement',
     billKwh: 'Consommation',

@@ -583,8 +583,11 @@ export const en: Messages = {
   },
   hero: {
     estimate: 'estimate',
-    compare: (change: string, prev: string, n: number) =>
-      `${change} consumption compared with ${prev}, over ${int(n)} comparable ${plural(n, { one: 'day', other: 'days' })}`,
+    observed: 'Observed consumption',
+    adjusted: 'Weather-adjusted',
+    baseline: (prev: string, n: number) => `compared with ${prev}, over ${int(n)} comparable ${plural(n, { one: 'day', other: 'days' })}`,
+    monthEnd: (value: string) => `Expected by month end: ${value}`,
+    details: 'Details',
     missing: (n: number) => `Partial data: ${int(n)} ${plural(n, { one: 'day', other: 'days' })} missing.`,
     notCounted: 'The energy of those days isn’t counted in the cost.',
     split: (n: number) =>
@@ -600,7 +603,12 @@ export const en: Messages = {
     group: 'Period shown', prev: 'Previous period', next: 'Next period',
     latest: { day: 'Latest day', week: 'Latest week', month: 'Latest month', year: 'Latest year' }
   },
-  bars: { empty: 'No data yet.', period: 'Period', bars: (label: string) => `Chart bars: ${label}` },
+  bars: { empty: 'No data yet.', period: 'Period', bars: (label: string) => `Chart bars: ${label}`,
+    measuredTo: (d: string) => `to ${d}`,
+    ahead: 'to come',
+    weatherAhead: 'weather forecast',
+    measuredSpoken: (d: string) => `Measured to ${d}, the following days are still to come`
+  },
   outdoorLine: {
     legend: 'Outdoor temperature',
     forecast: 'forecast',
@@ -839,7 +847,11 @@ export const en: Messages = {
     drillCurve: (d: string) => `Show the curve of ${d}`,
     curveShown: (d: string) => `Load curve, ${d}`,
     retry: 'Retry',
-    failedPeriod: (period: string, error: string) => `${period}: ${error}`,
+    failTitle: (period: string) => `${period}: couldn’t load`,
+    failKept: (shown: string) => `Still on screen: ${shown}.`,
+    failNone: 'Radiators, Home and Schedule are not affected.',
+    stale: (shown: string) => `Showing ${shown} · loading…`,
+    sectionKept: 'The period’s other figures are still shown.',
     settings: 'Open Linky',
     renew: 'Paste the API secret',
     statusFailed: 'Linky status unavailable.',
@@ -1676,9 +1688,9 @@ export const en: Messages = {
     billTitle: (month: string, day: number) => `${month}, to the ${ordinal(day)}`,
     billSub: 'standing charge included',
     billEnd: (eur: string) => `≈${NB}${eur} by month end`,
-    billDays: (n: number, of: number) => `${int(n)} / ${int(of)} days`,
+    billDays: (n: number, of: number) => `Linky: ${int(n)} / ${int(of)} days`,
     billPrev: (month: string, eur: string) => `${month}: ${eur}`,
-    billProgress: (n: number, of: number) => `Day ${int(n)} of ${int(of)} of the month`,
+    billProgress: (n: number, of: number) => `Linky: ${int(n)} ${plural(n, { one: 'day', other: 'days' })} measured out of ${int(of)}`,
     billEnergy: 'Energy',
     billSubscription: 'Standing charge',
     billKwh: 'Consumption',

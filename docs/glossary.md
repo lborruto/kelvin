@@ -163,6 +163,9 @@ English is en-GB: 24 h clock, `13 October 2026`, metric units, €. A new term g
 | Ressenti | Feels like | Apparent temperature |
 | Humidité | Humidity | |
 | à météo égale | weather-adjusted | « −8 % à météo égale » → “−8% weather-adjusted” |
+| À météo comparable (Résumé) | Weather-adjusted | The Résumé's second comparison line, under « Consommation observée » → “Observed consumption” |
+| Fin de mois prévue | Expected by month end | The Résumé on a phone: « Fin de mois prévue ≈ 313 € » → “Expected by month end: ≈ €313” |
+| prévision météo / à venir (Énergie bars) | weather forecast / to come | The days after the last measured one (« jusqu’au 17/12 » → “to 17/12”) |
 | DJU (base 18 °C) | HDD (base 18 °C) | Heating degree days; the existing « Degré-jour (DJU) » row stays |
 | Prévu (température) | Expected | « max. prévu 9,8 °C vers 15:00 » → “max expected 9.8 °C around 15:00” |
 | Lieu | Place | Réglages › Météo |

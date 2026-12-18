@@ -424,3 +424,37 @@ describe('EnergyBars: the outdoor line', () => {
     expect(container.querySelector('circle.t-sel')).not.toBeNull();
   });
 });
+
+describe('EnergyBars: an incomplete period (FRONTEND audit §4)', () => {
+  const month = {
+    ...three,
+    groups: [...three.groups.slice(0, 2), { label: '13/10', parts: [{ key: 'home', value: null }] }, { label: '14/10', parts: [{ key: 'home', value: null }] }],
+    details: null
+  };
+  it('marks the last measured day and names the blank after it as days to come, never as zero bars', () => {
+    const { container } = render(EnergyBars, { ...month, measuredTo: { index: 1, day: '12/10', forecast: false } });
+    expect(container.querySelector('.edge-rule')).not.toBeNull();
+    expect([...container.querySelectorAll('.edge-t')].map((t) => t.textContent)).toEqual(['jusqu’au 12/10', 'à venir']);
+    expect(container.querySelector('svg desc')).toHaveTextContent('Mesuré jusqu’au 12/10, les jours suivants sont à venir');
+    // The chart keeps its own name; the days to come draw nothing (no part, no gap tick).
+    expect(screen.getByRole('img', { name: 'Consommation de la maison par jour' })).toBeInTheDocument();
+    expect(container.querySelectorAll('rect.part')).toHaveLength(2);
+    expect(container.querySelectorAll('.gap')).toHaveLength(0);
+  });
+  it('a forecast over the days to come is named as weather', () => {
+    const { container } = render(EnergyBars, { ...month, measuredTo: { index: 1, day: '12/10', forecast: true } });
+    const ahead = container.querySelector('.edge-t.ahead')!;
+    expect(ahead).toHaveTextContent('prévision météo');
+    expect(ahead).toHaveClass('fc');
+  });
+  it('a complete period (the last group measured) draws no rule', () => {
+    const { container } = render(EnergyBars, { ...three, measuredTo: { index: 2, day: '13/10', forecast: false } });
+    expect(container.querySelector('.edge')).toBeNull();
+  });
+  it('in English', () => {
+    applyLocale('en');
+    const { container } = render(EnergyBars, { ...month, measuredTo: { index: 1, day: '12/10', forecast: true } });
+    expect([...container.querySelectorAll('.edge-t')].map((t) => t.textContent)).toEqual(['to 12/10', 'weather forecast']);
+    applyLocale('fr');
+  });
+});
