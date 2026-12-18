@@ -1033,7 +1033,10 @@ export const fr = {
     cardMcp: (n: number) => `${int(n)} ${plural(n, { one: 'jeton MCP', other: 'jetons MCP' })}`,
     darkOnly: 'Kelvin est en thème sombre.',
     unavailable: 'Indisponible pour le moment',
-    display: 'Affichage',
+    display: 'Cet appareil',
+    displayNote: 'Ces réglages ne valent que pour cet écran.',
+    routineAlerts: (n: number) => `${int(n)} ${plural(n, { one: 'alerte', other: 'alertes' })} sur Maison`,
+    routineSee: 'Rien à régler ici',
     tariffLoadFailed: 'Impossible de charger le tarif.',
     linkyLoadFailed: 'Impossible de charger l’état du Linky.',
     logoutFailed: 'Déconnexion impossible. Réessayez.'

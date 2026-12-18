@@ -993,7 +993,10 @@ export const en: Messages = {
     cardMcp: (n: number) => `${int(n)} ${plural(n, { one: 'MCP token', other: 'MCP tokens' })}`,
     darkOnly: 'Kelvin uses a dark theme.',
     unavailable: 'Unavailable right now',
-    display: 'Display',
+    display: 'This device',
+    displayNote: 'These settings apply to this screen only.',
+    routineAlerts: (n: number) => `${int(n)} ${plural(n, { one: 'alert', other: 'alerts' })} on Home`,
+    routineSee: 'Nothing to set here',
     tariffLoadFailed: 'Couldn’t load the tariff.',
     linkyLoadFailed: 'Couldn’t load the Linky status.',
     logoutFailed: 'Couldn’t sign out. Try again.'
