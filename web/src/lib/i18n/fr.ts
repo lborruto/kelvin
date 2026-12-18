@@ -94,7 +94,10 @@ export const fr = {
     passwordChanged: `Cozytouch refuse le mot de passe${NB}: reconnectez-vous`,
     unreachable: 'Cozytouch injoignable',
     unreachableAt: (time: string) => `Cozytouch injoignable — données de ${time}`,
-    signInAgain: 'Se reconnecter'
+    signInAgain: 'Se reconnecter',
+    scopePaused: `Toutes les pièces${NB}: derniers relevés connus · commandes en pause`,
+    scopeStale: `Toutes les pièces${NB}: derniers relevés connus`,
+    scopeEmpty: 'Aucune donnée enregistrée sur cet appareil pour l’instant'
   },
   mode: { off: 'Arrêt', manual: 'Manuel', program: 'Programme', other: 'Autre', mixed: 'Mixte' },
   modeSwitch: {

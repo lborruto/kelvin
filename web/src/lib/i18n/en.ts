@@ -90,7 +90,10 @@ export const en: Messages = {
     passwordChanged: 'Cozytouch refuses the password: sign in again',
     unreachable: 'Can’t reach Cozytouch',
     unreachableAt: (time: string) => `Can’t reach Cozytouch — data from ${time}`,
-    signInAgain: 'Sign in again'
+    signInAgain: 'Sign in again',
+    scopePaused: 'All rooms: last known readings · controls paused',
+    scopeStale: 'All rooms: last known readings',
+    scopeEmpty: 'No data saved on this device yet'
   },
   mode: { off: 'Off', manual: 'Manual', program: 'Schedule', other: 'Other', mixed: 'Mixed' },
   modeSwitch: {
