@@ -125,7 +125,16 @@ export const en: Messages = {
     allOff: 'Turn everything off',
     allProgram: 'Put everything back on schedule',
     confirmTitle: 'Turn everything off?',
-    confirmBody: 'Every room switches off. To turn them back on: Home › Put everything back on schedule.'
+    confirmBody: 'Every room switches off. To turn them back on: Home › Home actions › Put everything back on schedule.',
+    confirmOffRooms: (rooms: string[]) =>
+      `${list(rooms)} ${rooms.length > 1 ? 'switch' : 'switches'} off. To turn them back on: Home › Home actions › Put everything back on schedule.`,
+    confirmOffNone: 'Every room is already off.',
+    confirmProgramTitle: 'Put everything back on schedule?',
+    confirmProgramRooms: (rooms: string[]) => `${list(rooms)} ${rooms.length > 1 ? 'go' : 'goes'} back to ${rooms.length > 1 ? 'their' : 'its'} schedule.`,
+    confirmProgramNone: 'Every room already follows its schedule.',
+    confirmOffline: (names: string[]) =>
+      names.length === 1 ? `${names[0]} is offline: it may not receive it.` : `${list(names)} are offline: they may not receive it.`,
+    confirmProgram: 'Back on schedule'
   },
   page: {
     title: (name: string) => `${name} · Kelvin`,
@@ -1660,19 +1669,48 @@ export const en: Messages = {
     awayEvery: 'every room',
     awayEveryBut: (names: string[]) => `every room · ${list(names)} offline`,
     awayRestoring: 'Restoring…',
-    awayEnd: 'End',
+    awayEnd: 'End away mode',
+    awayExtend: 'Extend…',
     boostLine: (rooms: string, temp: string, t: string) => `${rooms} · ${temp} until ${t}`,
     boostThen: 'then back to the previous setting',
     boostStop: 'Stop',
     boostStopLabel: (rooms: string) => `Stop the boost: ${rooms}`,
     wholeHome: 'The whole home',
-    awayEndLabel: 'End away mode',
     alerts: (n: number) => `Alerts · ${int(n)}`,
     dismissAll: 'Dismiss all',
-    alertsUpdate: 'Update',
-    alertsUpdateLabel: 'Update the alerts',
-    alertsNew: (n: number) => `${int(n)} new ${plural(n, { one: 'alert', other: 'alerts' })}`,
-    alertsShow: 'Show',
+    alertsCount: (n: number) => `${int(n)} ${plural(n, { one: 'alert', other: 'alerts' })}`,
+    alertsMore: (n: number) => `+${int(n)}`,
+    alertsLead: (n: number) => `${int(n)} ${plural(n, { one: 'alert', other: 'alerts' })}: `,
+    alertsOthers: (n: number) => `, and ${int(n)} ${plural(n, { one: 'other', other: 'others' })}`,
+    alertsDetails: 'Alert details',
+    alertsNewSay: (n: number, top: string) =>
+      n > 1 ? `${int(n)} new alerts: ${top}, and ${int(n - 1)} ${plural(n - 1, { one: 'other', other: 'others' })}` : `New alert: ${top}`,
+    alertsError: 'Alerts unavailable',
+    statusOk: (t: string | null) => (t ? `No alerts · reading at ${t}` : 'No alerts'),
+    statusRefreshing: (t: string | null) => (t ? `Refreshing… · reading from ${t}` : 'Refreshing…'),
+    statusOffline: (t: string | null) => (t ? `Offline · reading from ${t}` : 'Offline'),
+    statusCozytouch: (t: string | null) => (t ? `Cozytouch unreachable · reading from ${t}` : 'Cozytouch unreachable'),
+    alertShort: {
+      unreachable: (where: string) => `${where} offline`,
+      ecowatt: (level: number, when: string) => `EcoWatt ${level >= 3 ? 'red' : 'orange'} ${when}`,
+      today: 'today',
+      tomorrow: 'tomorrow',
+      on: (day: string) => `on ${day}`,
+      tempoRed: 'Tempo red tomorrow',
+      priceChange: (day: string) => `New prices on ${day}`,
+      consentExpiring: 'Linky access to renew',
+      consentExpired: 'Linky access expired',
+      commandFailed: 'A command failed',
+      linkyStalled: 'Linky readings late',
+      hcChanged: 'Off-peak hours changed',
+      awayOpenLong: (days: number) => `Away for ${int(days)} days`
+    },
+    energyMissing: {
+      month: 'This month’s bill unavailable',
+      tariff: 'Tariff unavailable'
+    },
+    energyMissingHint: 'The rooms stay controllable.',
+    houseMenu: 'Home actions',
     billTitle: (month: string, day: number) => `${month}, to the ${ordinal(day)}`,
     billSub: 'standing charge included',
     billEnd: (eur: string) => `≈${NB}${eur} by month end`,
@@ -1696,8 +1734,7 @@ export const en: Messages = {
     todayProgram: 'Today’s schedule',
     progLastKnown: 'last known',
     dayBar: (name: string, slots: string) => `${name}: comfort ${slots}`,
-    dayBarEmpty: (name: string) => `${name}: no comfort period today`,
-    more: 'More actions for the home'
+    dayBarEmpty: (name: string) => `${name}: no comfort period today`
   },
   roomSheet: {
     setpoint: (level: string) => `Setpoint ${level}`,

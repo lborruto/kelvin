@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { Alert, GridView, Override, Radiator, WeekProgram } from './api/types';
+import type { GridView, Override, Radiator, WeekProgram } from './api/types';
 import { applyLocale } from './i18n';
 import {
-  newAlerts,
-  sameAlerts,
+  freshnessText,
+  houseFreshness,
+  houseScope,
   climate, climateText, ecowattTomorrow, gridNext, gridNextText, monthSpan, nextLevelText, radiatorsText, segsText,
   tileLine, todaySegs, type RoomFacts
 } from './dashboard';
@@ -117,17 +118,33 @@ describe('monthSpan', () => {
   });
 });
 
-describe('Maison alerts frames (CLS)', () => {
-  const a = (id: number, params: object = {}, last_seen = 0): Alert =>
-    ({ id, kind: 'ecowatt', severity: 'warn', params, first_seen: 0, last_seen, resolved_at: null, dismissed: false }) as Alert;
-  it('the same rows in the same words, whatever `last_seen` says', () => {
-    expect(sameAlerts({ list: [a(1, {}, 1)], error: false }, { list: [a(1, {}, 2)], error: false })).toBe(true);
-    expect(sameAlerts({ list: [a(1, { level: 2 })], error: false }, { list: [a(1, { level: 3 })], error: false })).toBe(false);
-    expect(sameAlerts({ list: [a(1)], error: false }, { list: [a(1), a(2)], error: false })).toBe(false);
-    expect(sameAlerts({ list: [], error: false }, { list: [], error: true })).toBe(false);
+describe('houseScope', () => {
+  const rad = (id: string, mode: string, extra: Partial<Radiator> = {}): Radiator =>
+    ({ id, mode, reachable: true, capabilities: { modes: ['program', 'manual', 'off'], levels: [] }, ...extra }) as unknown as Radiator;
+  it('names the rooms the command changes, and apart those that would not answer', () => {
+    const entries = [
+      { name: 'Salon', rads: [rad('a', 'manual')] },
+      { name: 'Chambre 1', rads: [rad('b', 'program')] },
+      { name: 'Chambre 2', rads: [rad('c', 'manual', { reachable: false })] },
+      { name: 'Bureau', rads: [rad('d', 'off')] }
+    ];
+    expect(houseScope(entries, 'program')).toEqual({ rooms: ['Salon', 'Bureau'], offline: ['Chambre 2'] });
+    expect(houseScope(entries, 'off')).toEqual({ rooms: ['Salon', 'Chambre 1'], offline: ['Chambre 2'] });
   });
-  it('the new alerts are those the drawn frame does not show', () => {
-    expect(newAlerts({ list: [a(1)], error: false }, { list: [a(1), a(2)], error: false }).map((x) => x.id)).toEqual([2]);
-    expect(newAlerts({ list: [a(1), a(2)], error: false }, { list: [a(2)], error: false })).toEqual([]);
+  it('leaves out a room whose radiators cannot take the command', () => {
+    const ro = rad('e', 'manual', { capabilities: { modes: [], levels: [] } } as never);
+    expect(houseScope([{ name: 'Cave', rads: [ro] }], 'program')).toEqual({ rooms: [], offline: [] });
+  });
+});
+
+describe('house freshness', () => {
+  it('tells the live stream from the last reading', () => {
+    expect(houseFreshness('open', true)).toBe('ok');
+    expect(houseFreshness('open', false)).toBe('cozytouch');
+    expect(houseFreshness('connecting', true)).toBe('refreshing');
+    expect(houseFreshness('reconnecting', true)).toBe('offline');
+    expect(freshnessText('ok', '18:53')).toBe('Aucune alerte · relevé à 18:53');
+    expect(freshnessText('refreshing', '18:08')).toBe('Actualisation… · relevé de 18:08');
+    expect(freshnessText('offline', null)).toBe('Hors connexion');
   });
 });

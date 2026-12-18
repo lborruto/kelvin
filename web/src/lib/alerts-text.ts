@@ -26,7 +26,7 @@ const str = (v: unknown) => (typeof v === 'string' ? v : '');
 const num = (v: unknown) => (typeof v === 'number' ? v : null);
 
 /** Names only, never an id: an unknown room or radiator reads « Radiateur ». */
-function roomLabel(roomId: string, radiatorId: string): string {
+export function roomLabel(roomId: string, radiatorId: string): string {
   const room = house.room(roomId);
   const rad = house.radiators[radiatorId];
   if (!room) return rad?.name ?? m.radiator.default;

@@ -3,8 +3,8 @@
  * banner closes in `--t-exit`). Leaving: the content fades (`T.exit`), then its row closes (`grid-template-rows` 1fr →
  * 0fr over `T.exit`, the Banner pattern), so what is below follows instead of snapping. Arriving: the row opens
  * (`T.enter`), the content fading in (`T.state`) from halfway. Only for what the owner's own tap adds or removes (a dismissal,
- * « Afficher », Tout éteindre, a chauffe temporaire): Tableau never draws by itself what the server pushes after the
- * first frame. Under reduced motion `dur()` is 0: it appears and goes at once.
+ * Tout éteindre, a chauffe temporaire) and alert rows inside the summary's card (over the page): Tableau never adds a row to
+ * its own flow for what the server pushes after the first frame. Under reduced motion `dur()` is 0: it appears and goes at once.
  *
  * The node is a one-cell grid (`.nslot`) whose child has `min-height: 0`; it clips only while it moves (a control's
  * hit area reaches past it at rest). Its spacing is its own
