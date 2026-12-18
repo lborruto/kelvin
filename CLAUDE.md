@@ -240,7 +240,17 @@ depends on.
   A session that ended on a screen that held it lands on `/login?expired=1` (`loginHref(…, expired)`); on a shared
   display (`#lib/stores/devicePrefs` `wallMode`) the login shows no server, account or simulator details until
   « Se reconnecter ». Per-device choices (language, détails techniques, the wall display's `wallMode`, `keepAwake`,
-  `wallRoomOrder`) live in localStorage only and sit in Réglages › « Cet appareil »; nothing keeps a session alive.
+  `wallNight`, `wallRoomOrder`) live in localStorage only and sit in Réglages › « Cet appareil »; nothing keeps a session alive.
+- **« Écran maison » (wall display, `dashboard/WallView`, DESIGN « Écran maison »):** opt-in per device, never
+  chosen by width or user agent; it replaces Maison's tableau on `/` only and always shows « Quitter l’écran
+  maison ». Its rooms keep this device's order (`#lib/wall` `wallOrder`), never re-sorted by state. Writes need
+  current data: on the wall view −/+ are inert while `house.live` is false (reconnecting, waking from sleep until the
+  fresh snapshot), never queued. No aura or other loop runs on it, so it draws nothing at rest (`e2e/wall.spec.ts`
+  checks with rooms heating). It shows no energy, €, history, account, address or place name, and a session that
+  ends there lands on the neutral `/login?expired=1`. The wake lock (`#lib/wakeLock.svelte`, `keepAwake`, off by
+  default) is feature-detected, taken only while visible and wanted, taken again on return, released on exit and at
+  night (`wallNight`), and its state is said as it is. A new version applies there only after `WALL_IDLE_MS` without
+  a touch and with no sheet or dialog open (`#lib/appUpdate`).
 - **Secrets:** the Cozytouch password and the MED API secret (V2 `client_secret`, stored as
   `token`) live only in env vars or `$KELVIN_DATA/account.json` (0600): never in logs, API
   responses, the DB or git. The secret is write-only; the PDL is never logged.

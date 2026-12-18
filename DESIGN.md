@@ -203,7 +203,8 @@ Skeleton shimmer 1.4 s × 7, then stops. Reduced motion: nothing travels or scal
   `--heat` glow behind the disc breathing with `kv-ember` (3.6 s) plus one ring; in the room sheet a glow behind the
   Dial's figure with three rings that expand and fade (4.8 s). It fades in and out over `--t-focal`; idle shows none,
   Absence a still cool tint. Opacity and scale only, on an isolated layer; under reduced motion the glow and rings
-  stand still. Nothing else in the app loops.
+  stand still. Nothing else in the app loops. On « Écran maison » even the aura stays off: a tile says heating with
+  its flame and words, and a wall display at rest draws nothing (no animation running, no frame requested).
 - **A selection mark slides** (`thumb` in `#lib/motion`): the Segmented thumb, the sidebar's and tab bar's current
   mark, the CommandSwitch mark, the room modes' thumb (`RoomModes`), Programme's selected day (`DayStrip`). Right at first paint with no travel; never the only sign
   of selection.
@@ -311,7 +312,8 @@ reads the value on screen (a note that follows the draft, the room sheet's capti
 disc is `aria-disabled` (35 %). `disabled` = inert: the pill dims to 40 %. `block` stretches it (tiles; a `sm`
 block lets its value column shrink so a 320 px phone tile never overflows). `lg` takes two snippets, `below` (a
 caption under the figure, outside the live `output`) and `between` (the figure and its caption on top, a slider
-between the two discs); no screen uses them since the Dial.
+between the two discs); no screen uses them since the Dial. `size="xl"` (« Écran maison »): 54 px discs, 21 px
+value, `block`, for a tablet read from across the room.
 
 ### What −/+ changes (`#lib/setpoint`)
 `primarySetpoint(status, rads, override, expected, inFlight?)` → `{ kind, value, min, max, pending, endsAt?, waiting? } | null`:
@@ -332,6 +334,10 @@ stepper), `readonly` (a chip, no control), `offline` (transparent, hairline, plu
 hint », full width, never red, no temperature). `readingCaption` names the big figure under it (« dans la pièce »,
 11 px muted), so the measured value never reads as the setting; with a control the status line holds two lines, so a
 cue that comes or goes never moves the −/+. `pending` dashes the status line; the reading rolls with `Tick` when it changes and new state words cross-fade over the old (`--t-state`); `heating` gives the disc its aura (« Motion »), which fades out over `--t-focal` when the room stops. Pressing the tile's own link scales the tile to 0.97 (never a press on −/+ or a tag).
+`layout="wall"` (« Écran maison »): 22 px name over two lines beside a 44 px glyph disc (no aura), a 48 px reading
+with « dans la pièce », a two-line state (a flame and words while heating), a fixed 64 px control row and a foot
+(`foot`: Éco now, the next Confort under the control); the rows are fixed, so every tile of a row keeps its reading
+and its −/+ at the same height. Offline: the last reading in faint 24 px and the hint, no control, same place.
 
 ### IconTile, SummaryChip, Widget
 - **IconTile** (`.tl`): s1, radius 20, ≥ 68 px, a 40 px disc (heat with `tone="heat"`), a 15/600 title over a
@@ -557,6 +563,30 @@ tableau stays mounted (links keep scroll and focus: `data-sveltekit-noscroll`, `
   arrival plays once per app session (rooms first, the energy column 112 ms later); once it has played (`settled`,
   after `--t-focal`) nothing that mounts later rises again (a room back online, a notice, a late energy part, which
   only fades in); a later visit finds the screen in place.
+
+### Écran maison (wall display, `dashboard/WallView`, TABLET.md)
+An optional per-device view of Maison for a tablet on a wall: Réglages › Cet appareil › « Écran maison »
+(`devicePrefs.wallMode`, off by default, never chosen by width). It replaces Maison's tableau on `/` only, and the
+shell steps aside there (no sidebar, no tab bar; safe-area padding); every other page keeps its shell.
+- **Header:** « Maison », the time (15 s tick), the freshness line (`wallFresh`: « À jour », « Dernier relevé à
+  HH:MM » once older than the Cozytouch cadence, « Relevé de HH:MM · vérification… » while a reconnect checks,
+  « Hors connexion · relevé de HH:MM »; with « Commandes en attente de données à jour » while writes wait), the
+  outside temperature, « Actions maison ». The AlertSummary under it.
+- **Rooms:** `RoomTile layout="wall"` in a grid that never shrinks a tile under 280 px: 2 columns, 1 under 576 px,
+  3 in landscape from 872 px with more than four rooms; the page scrolls rather than shrinking. The order is this
+  device's (`devicePrefs.wallRoomOrder`, seeded with Cozytouch's, new rooms appended), so a room never moves when
+  it goes offline or starts heating. Touching a name or reading opens the room sheet; on a tablet
+  (`WALL_PANEL_QUERY`, ≥ 700 × 600) it is a bounded centred panel (`variant="modal"`, ≤ 820 px tall) whose two
+  columns stack under 760 px, in both orientations, so a rotation keeps the same panel and the same draft.
+- **Writes only on current data:** −/+ are inert (`aria-disabled`) while the stream is not open (`house.live`), on
+  a wake from sleep until the fresh snapshot lands, and offline; nothing is queued behind the owner's back.
+- **Footer:** Programme · Énergie, the keep-screen-on state, « Quitter l’écran maison ». No energy, cost, history,
+  account, address or place name is drawn on this view.
+- **Garder l’écran allumé** (`keepAwake`, `#lib/wakeLock.svelte`): the Screen Wake Lock, taken while the view is
+  visible, taken again on return, released on exit; the footer says the honest state (« Écran maintenu allumé »,
+  « Veille possible… », not on HTTP, not supported, refused). **Atténuer la nuit** (`wallNight`, 22:00 – 07:00):
+  after a minute without a touch the view dims to 35 % and the wake lock is let go; the first touch only wakes it.
+- **Updates:** a new version applies by itself after 60 s without a touch and with no sheet or dialog open.
 
 ### Room sheet (`?sheet=<id>` over any page, `lib/components/room/`)
 `RoomSheet` is a `Sheet` (`tone="modal"`, 920 px, ≤ 820 px tall; phone: full height from 56 px), a **shell overlay**
