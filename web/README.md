@@ -94,7 +94,7 @@ from the usual one, Maison's chip). Nothing about holidays shows without a zone.
 | Screen | Path | What it answers |
 |---|---|---|
 | Maison / Home | `/` | The « Tableau » dashboard: summary chips (climate, the month's €, grid signals, away), alerts, each room with its reading, state and −/+ (Manuel's setpoint, or Confort in Programme), the month, the tariff right now, tomorrow and yesterday, today's schedule; offline rooms calm and last |
-| Room | `?sheet=<id>` on any page | The room sheet over the page you are on (Maison's tiles, the sidebar's « Pièces » rows; Back closes it): one dial for the setpoint (the target as the big figure, the room's reading a dot inside the arc, −/+ in its gap), one status sentence, the modes Arrêt \| Programme \| Manuel, « Chauffer maintenant… »; folded below on a phone: today's chart and energy, the schedule's temperatures, each radiator, this month's kWh and € |
+| Room | `?sheet=<id>` on any page | The room sheet over the page you are on (Maison's tiles, the sidebar's « Pièces » rows; Back closes it): the room's reading by its name, one dial for the setpoint (the target as the big figure, the reading a dot inside the arc, −/+ in its gap), one status sentence (where a command stands: « Envoi dans un instant », « En attente des radiateurs », « Consigne confirmée »), the modes Arrêt \| Programme \| Manuel, « Chauffer maintenant… »; folded below on a phone: today's chart and energy, the schedule's temperatures, each radiator, this month's kWh and € |
 | Programme / Schedule | `/schedule` | The week as an agenda (drag on a desktop) beside the day being edited; on a phone a strip of days over the selected day, a period edited in its own sheet; copy to other days, locked days kept; nothing is sent before « Envoyer ». With a school zone: « Habituel \| Vacances », the programme Kelvin keeps saved with « Enregistrer » |
 | Énergie / Energy | `/energy` | A board: the period's cost and kWh beside the bars (the half-hour curve first in Day and Week), the off-peak split or the Tempo days, where the energy goes, then the full sections, analysis and data quality |
 | Réglages / Settings | `/home` | Alerts while there are some, one card per section, language and « Détails techniques » (no house actions: they are on Maison) |
@@ -105,7 +105,7 @@ from the usual one, Maison's chip). Nothing about holidays shows without a zone.
 | Météo / Weather | `/home/weather` | Off by default: find a town or type coordinates; on: the place, the model, the history, today's calls, « Supprimer » |
 | Vacances scolaires / School holidays | `/home/holidays` | Off by default: choose the school zone; on: the upcoming holidays, the calendar's source, the way to the holiday schedule |
 | Compte / Account | `/home/account` | The home's account, its server, signed-in devices, MCP access tokens |
-| Absence / Away | any « Partir… » (`/home#away` too) | A sheet over the current page: until when, the temperature, what happens to each room |
+| Absence / Away | any « Partir… » (`/home#away` too) | A sheet over the current page: until when, the temperature, which rooms the setting is asked of (offline or off apart), then the outcome with its end date or none |
 | Connexion / Sign in | `/login` | The home's Cozytouch account, the server in one line |
 
 `cd web && SCREENS=1 npx playwright test screens.spec.ts` renders them from the simulator into

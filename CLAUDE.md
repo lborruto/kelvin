@@ -372,7 +372,9 @@ depends on.
   `prefers-color-scheme` path); « Maison » is the dashboard at `/` and « Réglages » is `/home` (URLs unchanged);
   orange (`--heat`) only for heating, comfort blocks and a running chauffe temporaire; Tempo colours only when
   the price row in force is Tempo; −/+ is the primary setpoint control and in Programme always changes Confort (during
-  Éco: « Pris en compte à la prochaine plage Confort »; `#lib/setpoint` `primarySetpoint`); setpoint controls send once,
+  Éco: « Confort à 21,0 °C dès 17:30 »; `#lib/setpoint` `primarySetpoint`); a room's control says where its command
+  stands in place (`#lib/send` `commandStage`: « Envoi dans un instant », « En attente du radiateur », « Consigne
+  confirmée »), never a toast per tap; setpoint controls send once,
   1,5 s after the last tap or release, dashed until then, and flush on close (`#lib/send`); a −/+ step comes on the
   release, never on the touch (a scroll starting on −/+, `pointercancel`, changes nothing). Maison is `lib/components/dashboard/` (words in `#lib/dashboard`, energy
   answers in `#lib/stores/dashboardEnergy`). The room sheet (`lib/components/room/`) is a shell overlay in the root
