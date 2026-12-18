@@ -3,7 +3,13 @@
      locked line), Email, Mot de passe with the eye button (aria-pressed; reset to hidden on every submit; only
      the input’s type changes, for password managers), Se connecter, then the error under it (the button never moves), the forgotten-password
      note, FR | EN. The security behaviour is unchanged: server list before any send, throttle answers shown as
-     errors, the server sent only on a first login. -->
+     errors, the server sent only on a first login.
+     Audit 2026-12 §5: a first setup (no home claimed yet) says so in a framed block above the fields — the account
+     and the server chosen become the home's — with the server choice inside it; a returning user sees the
+     password route at once and the rarer answers (wrong account, changing server = a fresh install) behind « Aide »;
+     a refused account (`wrong_account`) says where to find the right one. A session that ended says so
+     (`?expired=1`); on a shared display (`devicePrefs.wallMode`) an ended session or a refused password first shows a
+     neutral « Écran déconnecté » with no server, account or simulator details, and the form only on « Se reconnecter ». -->
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
@@ -18,6 +24,7 @@
   import { tick } from 'svelte';
   import { fade, slide } from 'svelte/transition';
   import { auth } from '#lib/stores/auth.svelte.js';
+  import { devicePrefs } from '#lib/stores/devicePrefs.svelte.js';
 
   let email = $state('');
   let password = $state('');
@@ -28,6 +35,12 @@
   /** Which field the error is about, so it can be marked invalid and focused. */
   let invalid = $state<'email' | 'password' | 'both' | null>(null);
   let reauth = $derived(page.url.searchParams.get('reauth') === '1' || auth.reauth);
+  let expired = $derived(page.url.searchParams.get('expired') === '1');
+  /** A shared display whose session ended: neutral until someone asks to sign in again. */
+  let neutral = $state(devicePrefs.wallMode);
+  let sharedOut = $derived(neutral && (expired || reauth));
+  /** The refusal was the wrong Cozytouch account: say where the right one is written. */
+  let wrongAccount = $state(false);
   /** The password shown in clear: only the input's `type` changes (its name and autocomplete stay, for password managers). */
   let revealed = $state(false);
   /** A refusal (empty fields, a refused account) shakes the form once; never under reduced motion (app.css). */
@@ -85,6 +98,7 @@
     if (busy) return;
     error = null;
     invalid = null;
+    wrongAccount = false;
     // Never leave a password in clear behind a submit (nor hand a text field to a password manager).
     revealed = false;
     if (!email.trim() || !password) {
@@ -104,6 +118,7 @@
       await goto(safeNext(page.url.searchParams.get('next')), { replace: true });
     } catch (err) {
       error = () => errorText(err);
+      wrongAccount = err instanceof ApiError && err.code === 'wrong_account';
       // A refused account is about both fields (the password is the one to retype); a network or
       // server failure is about neither.
       invalid = err instanceof ApiError && (err.status === 401 || err.status === 403) ? 'both' : null;
@@ -121,6 +136,21 @@
 <svelte:head><title>{m.page.title(m.login.title)}</title></svelte:head>
 
 <main class="login">
+  {#if sharedOut}
+    <!-- A shared display: nothing about the home's account until someone chooses to sign in. -->
+    <section class="box shared" aria-labelledby="shared-title">
+      <div class="brand"><Wordmark size="lg" /></div>
+      <div class="head">
+        <h1 id="shared-title">{m.login.sharedTitle}</h1>
+        <p class="muted lead">{m.login.sharedBody}</p>
+      </div>
+      <button type="button" class="btn btn-primary btn-lg submit" onclick={async () => {
+        neutral = false;
+        await tick();
+        emailEl?.focus();
+      }}>{m.login.sharedAction}</button>
+    </section>
+  {:else}
   <form class="box" class:shake={shaking} bind:this={formEl} onsubmit={submit} onanimationend={(e) => e.target === formEl && (shaking = false)}
     novalidate>
     <div class="brand"><Wordmark size="lg" /></div>
@@ -128,11 +158,16 @@
       <h1>{m.login.title}</h1>
       <p class="muted lead">{experimental && chosen ? m.login.leadServer(chosen.name) : m.login.lead}</p>
     </div>
-    {#if reauth}<p class="note" role="status">{m.login.reauth}</p>{/if}
+    {#if reauth}<p class="note" role="status">{m.login.reauth}</p>
+    {:else if expired}<p class="note" role="status">{m.login.expired}</p>{/if}
 
     <!-- The server line holds one 20 px line from the first paint (skeleton, then the line): nothing moves
          when the list arrives. Opening « Changer » is the only thing that grows it. -->
-    <div class="server">
+    <div class="server" class:claim={claiming}>
+      {#if claiming}
+        <p class="claim-title"><Icon name="info" size={16} /><span>{m.login.claimTitle}</span></p>
+        <p class="claim-body">{m.login.claimBody}</p>
+      {/if}
       {#if listState === 'loading'}
         <div class="line"><span class="skeleton sk" aria-hidden="true"></span></div>
       {:else if listState === 'failed'}
@@ -201,19 +236,28 @@
          under the thumb); only the fine print below makes room. The fields say which is wrong (aria-invalid,
          aria-describedby) and the alert is announced. -->
     {#if error}<p class="error" id="login-error" role="alert" in:fade={{ duration: dur(T.state) }}><Icon name="alert" size={16} /><span>{error()}</span></p>{/if}
+    {#if error && wrongAccount}<p class="hint" in:fade={{ duration: dur(T.state) }}>{m.login.wrongAccountHelp}</p>{/if}
 
     <div class="fine">
       <!-- With the list: the first-sign-in sentence (no home yet), or how the server is changed (a claimed
            home). Only the fine print and the language switch are below it. -->
-      {#if claiming}<p>{m.login.firstClaim}</p>{:else if ready}<p>{m.login.serverFixed}</p>{/if}
       <p>{experimental && chosen ? m.login.forgotServer(chosen.name) : m.login.forgot}</p>
+      <!-- Simulator credentials only on the simulator (/auth/me says so), never on a real home. -->
       {#if auth.simulator}<p>{m.login.simulator}</p>{/if}
+      {#if ready && !claiming}
+        <details class="help">
+          <summary>{m.login.help}</summary>
+          {#if !(error && wrongAccount)}<p>{m.login.wrongAccountHelp}</p>{/if}
+          <p>{m.login.serverFixed}</p>
+        </details>
+      {/if}
     </div>
     <div class="lang">
       <Segmented options={LOCALES.map((l) => ({ value: l, label: LOCALE_SHORT[l], lang: l, ariaLabel: LOCALE_NAMES[l] }))}
         value={locale.current} label={m.settings.language} onchange={setLocale} />
     </div>
   </form>
+  {/if}
 </main>
 
 <style>
@@ -340,6 +384,57 @@
   }
   .failed p {
     margin: 0;
+  }
+  /* First setup: the server choice framed with what it binds, so it cannot be missed. */
+  .server.claim {
+    gap: 6px;
+    padding: 12px 14px;
+    border: 1px solid var(--field);
+    border-radius: var(--radius);
+    background: var(--s1);
+  }
+  .claim-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .claim-title :global(svg) {
+    flex: none;
+    color: var(--mu);
+  }
+  .claim-body {
+    margin: 0 0 4px;
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--mu);
+  }
+  .claim .name {
+    font-weight: 600;
+  }
+  .hint {
+    margin: -6px 0 0;
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--mu);
+  }
+  .help summary {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-block: -12px -8px;
+    color: var(--tx);
+    cursor: pointer;
+    text-decoration: underline dotted var(--fa) 1px;
+    text-underline-offset: 3px;
+  }
+  .help p {
+    margin: 6px 0 0;
+  }
+  .shared .submit {
+    margin-top: 8px;
   }
   .field {
     display: grid;

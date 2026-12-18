@@ -1204,9 +1204,16 @@ export const en: Messages = {
     change: 'Change',
     serverFixed: 'To change server, start from a fresh install (see the README).',
     show: 'Show password',
-    firstClaim: 'First sign-in: this account becomes the home’s account.',
     forgot: 'Forgot your password? Change it in the Cozytouch app.',
-    forgotServer: (name: string) => `Forgot your password? Change it in the ${name} app.`
+    forgotServer: (name: string) => `Forgot your password? Change it in the ${name} app.`,
+    claimTitle: 'First setup',
+    claimBody: 'The account and server chosen here become the home’s. Changing them later takes a fresh install.',
+    help: 'Help',
+    wrongAccountHelp: 'Use the account that set Kelvin up: its email is in Settings › Account on a device already signed in.',
+    expired: 'Your session has ended. Sign in again to carry on.',
+    sharedTitle: 'Screen signed out',
+    sharedBody: 'This screen’s session has ended. Someone in the household can sign it back in.',
+    sharedAction: 'Sign in again'
   },
   devices: {
     // Rooms and devices (UX batch 10)

@@ -55,8 +55,10 @@
   let bare = $derived(page.url.pathname === ROUTES.login);
 
   function toLogin() {
+    // A session this screen held has ended (not a first visit): the login says « session expirée ».
+    const expired = auth.loggedIn === true;
     auth.clearSession();
-    if (page.url.pathname !== ROUTES.login) void goto(loginHref(page.url), { replace: true });
+    if (page.url.pathname !== ROUTES.login) void goto(loginHref(page.url, false, expired), { replace: true });
   }
 
   // The static first-paint shell in app.html (a fixed overlay, so removing it moves nothing): it fades out over

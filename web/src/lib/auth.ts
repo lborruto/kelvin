@@ -21,12 +21,14 @@ export function safeNext(next: string | null | undefined): string {
   return c ? c.pathname + u.search + c.hash : u.pathname + u.search + u.hash;
 }
 
-/** The login URL that brings the user back to `current` (anchor included) afterwards. */
-export function loginHref(current: { pathname: string; search: string; hash?: string }, reauth = false): string {
+/** The login URL that brings the user back to `current` (anchor included) afterwards. `expired`: a session this
+ * screen held has ended (the login says so, neutrally on a shared display). */
+export function loginHref(current: { pathname: string; search: string; hash?: string }, reauth = false, expired = false): string {
   const hash = current.hash ?? '';
   const c = canonical(current.pathname, hash);
   const next = current.pathname === '/login' ? '/' : (c?.pathname ?? current.pathname) + current.search + (c?.hash ?? hash);
   const q = new URLSearchParams({ next });
   if (reauth) q.set('reauth', '1');
+  if (expired) q.set('expired', '1');
   return `/login?${q}`;
 }

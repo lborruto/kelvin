@@ -4,6 +4,7 @@ import { goto } from '$app/navigation';
 import { api, ApiError } from '#lib/api/client.js';
 import { applyLocale } from '#lib/i18n/index.js';
 import Page from './+page.svelte';
+import { devicePrefs } from '#lib/stores/devicePrefs.svelte.js';
 
 const url = { current: new URL('http://kelvin.test/login?next=%2Fschedule') };
 vi.mock('$app/state', () => ({
@@ -37,6 +38,7 @@ beforeEach(() => {
   url.current = new URL('http://kelvin.test/login?next=%2Fschedule');
   vi.mocked(api.me).mockResolvedValue({ email: null, logged_in: false, setup: true, simulator: false });
   vi.mocked(api.servers).mockResolvedValue(LIST);
+  devicePrefs.reset();
 });
 
 /** « Changer » opens the server choice (Batch 11): the select is not there before. */
@@ -182,10 +184,14 @@ describe('Login server', () => {
     vi.mocked(api.login).mockResolvedValue({ email: 'demo@kelvin.local', logged_in: true });
     render(Page);
     expect(await screen.findByText('Serveur : Thermor Cozytouch')).toBeInTheDocument();
-    expect(screen.getByText('Pour changer de serveur, repartez d’une installation neuve (voir le README).')).toBeInTheDocument();
+    // The rare answers (a fresh install to change server, the wrong account) wait behind « Aide ».
+    const help = screen.getByText('Aide').closest('details')!;
+    expect(help.open).toBe(false);
+    expect(help).toHaveTextContent('Pour changer de serveur, repartez d’une installation neuve (voir le README).');
+    expect(help).toHaveTextContent(/Utilisez le compte qui a installé Kelvin/);
+    expect(screen.queryByText('Première installation')).toBeNull();
     expect(screen.queryByRole('combobox', { name: 'Serveur' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Changer' })).toBeNull();
-    expect(screen.queryByText(/Première connexion/)).toBeNull();
     await fill('demo@kelvin.local', 'kelvin');
     expect(api.login).toHaveBeenCalledWith('demo@kelvin.local', 'kelvin', undefined);
   });
@@ -254,8 +260,45 @@ describe('Login, Batch 11', () => {
 
   it('says a first login claims the home, only while no home is claimed', async () => {
     render(Page);
-    expect(await screen.findByText('Première connexion : ce compte devient celui de la maison.')).toBeInTheDocument();
+    expect(await screen.findByText('Première installation')).toBeInTheDocument();
+    expect(screen.getByText(/deviennent ceux de la maison/)).toBeInTheDocument();
+    // The server choice sits inside that block, above the fields.
+    const block = screen.getByText('Première installation').closest('.server')!;
+    expect(block).toContainElement(screen.getByRole('button', { name: 'Changer' }));
+    expect(block.compareDocumentPosition(screen.getByLabelText('Email')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText('Mot de passe oublié ? Changez-le dans l’application Cozytouch.')).toBeInTheDocument();
+    expect(screen.queryByText('Aide')).toBeNull();
+  });
+
+  it('a wrong account says where the home’s account is written, without naming it', async () => {
+    vi.mocked(api.servers).mockResolvedValue({ ...LIST, current: 'sauter_cozytouch' });
+    vi.mocked(api.login).mockRejectedValue(new ApiError(403, 'x', 'wrong_account'));
+    render(Page);
+    await fill('autre@exemple.fr', 'x');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ce compte Cozytouch n’est pas celui de cette maison.');
+    expect(screen.getAllByText(/son email figure dans Réglages › Compte/).some((el) => !el.closest('details'))).toBe(true);
+  });
+
+  it('an ended session says so; simulator credentials only on the simulator', async () => {
+    url.current = new URL('http://kelvin.test/login?next=%2F&expired=1');
+    render(Page);
+    expect(await screen.findByText('Votre session a pris fin. Reconnectez-vous pour continuer.')).toBeInTheDocument();
+    expect(screen.queryByText(/demo@kelvin.local/)).toBeNull();
+  });
+
+  it('on a shared display, an ended session is neutral until someone signs in again', async () => {
+    vi.mocked(api.me).mockResolvedValue({ email: null, logged_in: false, setup: true, simulator: true });
+    devicePrefs.set({ wallMode: true });
+    url.current = new URL('http://kelvin.test/login?next=%2F&expired=1');
+    render(Page);
+    expect(screen.getByRole('heading', { name: 'Écran déconnecté' })).toBeInTheDocument();
+    await waitFor(() => expect(api.servers).toHaveBeenCalled());
+    expect(screen.queryByLabelText('Email')).toBeNull();
+    expect(screen.queryByText(/Serveur/)).toBeNull();
+    expect(screen.queryByText(/demo@kelvin.local/)).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Se reconnecter' }));
+    expect(screen.getByLabelText('Email')).toHaveFocus();
+    expect(await screen.findByText('Votre session a pris fin. Reconnectez-vous pour continuer.')).toBeInTheDocument();
   });
 
   it('the reveal button shows the password without renaming the field, and never across a submit', async () => {
@@ -333,7 +376,7 @@ describe('Login in English', () => {
     expect(await screen.findByText('Server: Sauter Cozytouch')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Change' })).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getByRole('button', { name: 'Show password' })).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByText('First sign-in: this account becomes the home’s account.')).toBeInTheDocument();
+    expect(screen.getByText('First setup')).toBeInTheDocument();
     expect(screen.getByText('Forgot your password? Change it in the Cozytouch app.')).toBeInTheDocument();
     await fireEvent.input(screen.getByLabelText('Email'), { target: { value: 'a@b.fr' } });
     await fireEvent.input(screen.getByLabelText('Password'), { target: { value: 'x' } });

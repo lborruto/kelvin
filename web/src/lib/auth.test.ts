@@ -31,6 +31,7 @@ describe('safeNext', () => {
 describe('loginHref', () => {
   it('carries the current page as next', () => {
     expect(loginHref({ pathname: '/schedule', search: '' })).toBe('/login?next=%2Fschedule');
+    expect(loginHref({ pathname: '/', search: '' }, false, true)).toBe('/login?next=%2F&expired=1');
     expect(loginHref({ pathname: '/', search: '' })).toBe('/login?next=%2F');
     expect(loginHref({ pathname: '/energy', search: '?p=1' }, true)).toBe('/login?next=%2Fenergy%3Fp%3D1&reauth=1');
   });

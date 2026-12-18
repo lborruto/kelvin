@@ -1246,9 +1246,17 @@ export const fr = {
     change: 'Changer',
     serverFixed: 'Pour changer de serveur, repartez d’une installation neuve (voir le README).',
     show: 'Afficher le mot de passe',
-    firstClaim: `Première connexion${NB}: ce compte devient celui de la maison.`,
     forgot: `Mot de passe oublié${NB}? Changez-le dans l’application Cozytouch.`,
-    forgotServer: (name: string) => `Mot de passe oublié${NB}? Changez-le dans l’application ${name}.`
+    forgotServer: (name: string) => `Mot de passe oublié${NB}? Changez-le dans l’application ${name}.`,
+    // Audit 2026-12 §5: first setup says what it binds; help holds the rare answers; a shared screen stays neutral.
+    claimTitle: 'Première installation',
+    claimBody: 'Le compte et le serveur choisis ici deviennent ceux de la maison. Les changer ensuite demande une installation neuve.',
+    help: 'Aide',
+    wrongAccountHelp: `Utilisez le compte qui a installé Kelvin${NB}: son email figure dans Réglages › Compte, sur un appareil déjà connecté.`,
+    expired: 'Votre session a pris fin. Reconnectez-vous pour continuer.',
+    sharedTitle: 'Écran déconnecté',
+    sharedBody: 'La session de cet écran a pris fin. Un membre du foyer peut la rouvrir.',
+    sharedAction: 'Se reconnecter'
   },
   devices: {
     // Pièces et appareils (UX batch 10)
