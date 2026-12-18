@@ -237,6 +237,10 @@ depends on.
   (`GET /api/auth/servers`). A stored password Cozytouch refuses stops every Overkiz call
   (`auth_rejected`); the pump tries it again only through `Gateway.retry_credentials` (after
   `AUTH_RETRY_FIRST_S`, then every `AUTH_RETRY_EVERY_S`), never poll after poll: an account can lock.
+  A session that ended on a screen that held it lands on `/login?expired=1` (`loginHref(…, expired)`); on a shared
+  display (`#lib/stores/devicePrefs` `wallMode`) the login shows no server, account or simulator details until
+  « Se reconnecter ». Per-device choices (language, détails techniques, the wall display's `wallMode`, `keepAwake`,
+  `wallRoomOrder`) live in localStorage only and sit in Réglages › « Cet appareil »; nothing keeps a session alive.
 - **Secrets:** the Cozytouch password and the MED API secret (V2 `client_secret`, stored as
   `token`) live only in env vars or `$KELVIN_DATA/account.json` (0600): never in logs, API
   responses, the DB or git. The secret is write-only; the PDL is never logged.
