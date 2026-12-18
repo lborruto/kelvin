@@ -948,16 +948,12 @@ export const en: Messages = {
     tempLabel: 'Away temperature',
     frost: 'frost protection from 7°C',
     during: 'while away',
-    consequence: (n: number, temp: string, t: string) =>
-      n === 1
-        ? `The room will go to ${temp} until ${t}, then back to its settings.`
-        : `The ${int(n)} rooms will go to ${temp} until ${t}, then back to their settings.`,
-    consequenceOpen: (n: number, temp: string) =>
-      n === 1
-        ? `The room will go to ${temp} until you’re back, then back to its settings.`
-        : `The ${int(n)} rooms will go to ${temp} until you’re back, then back to their settings.`,
-    offline: (names: string[], n: number) =>
-      n === 1 ? `${names[0]} is offline: it may not get the setting.` : `${list(names)} are offline: they may not get the setting.`,
+    scope: (n: number) => (n === 0 ? 'No room is answering right now' : `Setting requested for ${int(n)} ${plural(n, { one: 'room', other: 'rooms' })}`),
+    scopeOffline: (names: string[]) => `${list(names)} offline`,
+    scopePartial: (name: string, k: number, n: number) => `${name}: ${int(k)} of ${int(n)} ${plural(n, { one: 'radiator', other: 'radiators' })} offline`,
+    scopeOff: (names: string[], n: number) => (n === 1 ? `${names[0]} stays off` : `${list(names)} stay off`),
+    outcome: (temp: string, t: string) => `At ${temp} until ${t}, then each room goes back to its setting.`,
+    outcomeOpen: (temp: string) => `At ${temp} until you’re back, with no end date, then each room goes back to its setting.`,
     noRoom: 'No radiator takes a temperature: going away would change nothing.',
     allOff: 'Every room is off: going away would change nothing.',
     go: 'Go away',

@@ -2,7 +2,9 @@
      the layout and opened where the user is (sidebar « Partir… », Maison, phone, /home#away). A bottom sheet on a
      phone with « Partir » alone under the thumb (× and the grab bar close it), a 460 px dialog on desktop (Sheet, --pop). Three choices: « Demain 18:00 », « Jusqu’à mon
      retour » (no end date: only « Terminer » ends it) and a precise date, the temperature,
-     and the consequence written out before anything is sent. While an absence runs, the same sheet shows it
+     and the preview written out before anything is sent: its scope (« Consigne demandée pour 2 pièces · Chambre 2
+     hors ligne », a room with only some radiators reachable, a room that stays off), then the outcome (the end date, or
+     none). While an absence runs, the same sheet shows it
      with « Prolonger… » and « Terminer maintenant ». The send goes through the house command path (the
      sidebar's PendingTag shows « Envoi… »); a toast confirms with « Annuler l’absence ». -->
 <script lang="ts">
@@ -92,18 +94,37 @@
   let capable = $derived(house.rooms.filter((r) => house.roomRadiators(r.id).some(takes)));
   let rooms = $derived(capable.filter((r) => house.roomRadiators(r.id).some(heats)));
   let offline = $derived(rooms.filter((r) => house.roomRadiators(r.id).filter(heats).every((x) => x.reachable === false)));
+  // The preview says what is asked and of which rooms before anything is sent, never a promise for a room that
+  // cannot hear it (audit 2026-12-18 §2.3): « Consigne demandée pour 2 pièces · Chambre 2 hors ligne ·
+  // Chambre 1 : 1 radiateur sur 2 hors ligne · Bureau reste à l’arrêt ». The outcome (the temperature, the end date
+  // or none, then each room's own setting) is its own sentence.
+  let reached = $derived(rooms.filter((r) => !offline.includes(r)));
+  let partial = $derived(
+    reached
+      .map((r) => {
+        const hs = house.roomRadiators(r.id).filter(heats);
+        return { name: roomName(r), k: hs.filter((x) => x.reachable === false).length, n: hs.length };
+      })
+      .filter((x) => x.k > 0)
+  );
+  let stayOff = $derived(capable.filter((r) => !rooms.includes(r)));
+  let scope = $derived(rooms.length ? m.away.scope(reached.length) : null);
+  let scopeRest = $derived([
+    ...partial.map((x) => m.away.scopePartial(x.name, x.k, x.n)),
+    ...(stayOff.length ? [m.away.scopeOff(stayOff.map((r) => roomName(r)), stayOff.length)] : [])
+  ]);
+  let offlineText = $derived(offline.length && rooms.length ? m.away.scopeOffline(offline.map((r) => roomName(r))) : null);
   let consequence = $derived(
     !capable.length
       ? m.away.noRoom
       : !rooms.length
         ? m.away.allOff
         : openEnded
-          ? m.away.consequenceOpen(rooms.length, fmtTemp(temp))
+          ? m.away.outcomeOpen(fmtTemp(temp))
           : until === null
             ? null
-            : m.away.consequence(rooms.length, fmtTemp(temp), fmtDateTime(until))
+            : m.away.outcome(fmtTemp(temp), fmtDateTime(until))
   );
-  let offlineLine = $derived(offline.length && rooms.length ? m.away.offline(offline.map((r) => roomName(r)), offline.length) : null);
   // Another house-wide command on its way (« Tout éteindre », « Tout remettre en programme »): one at a time.
   let houseBusy = $derived(house.houseCommand?.status === 'sending' || house.houseCommand?.status === 'pending');
   let why = $derived(!house.online ? m.away.waiting : houseBusy ? m.away.busy : null);
@@ -197,8 +218,9 @@
         <p class="note">{m.away.frost}</p>
       </div>
       <div class="consequence" aria-live="polite">
+        {#if scope}<p class="scope">{scope}{#if offlineText}<span class="off">{' · '}<Icon name="plug-off" size={14} />{offlineText}</span>{/if}{#each scopeRest as x (x)}<span
+              >{' · '}{x}</span>{/each}</p>{/if}
         {#if consequence}<p>{consequence}</p>{/if}
-        {#if offlineLine}<p class="off"><Icon name="plug-off" size={15} /><span>{offlineLine}</span></p>{/if}
       </div>
       {#if error}<p class="error" role="alert">{error()}</p>{/if}
     {/if}
@@ -332,16 +354,15 @@
   .consequence:empty {
     display: none;
   }
-  .off {
-    display: flex;
-    align-items: flex-start;
-    gap: 8px;
+  /* The scope: what is asked and of which rooms; the outcome follows as its own sentence. */
+  .scope {
     color: var(--mu);
-    font-size: 13px;
+    font-size: 13.5px;
   }
   .off :global(svg) {
-    flex: none;
-    margin-top: 1px;
+    display: inline-block;
+    margin: 0 4px 0 0;
+    vertical-align: -2px;
   }
   .error {
     color: var(--bad);

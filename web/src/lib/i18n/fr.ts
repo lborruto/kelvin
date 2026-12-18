@@ -990,18 +990,14 @@ export const fr = {
     tempLabel: 'Température d’absence',
     frost: `hors-gel à partir de 7${NB}°C`,
     during: 'pendant l’absence',
-    consequence: (n: number, temp: string, t: string) =>
-      n === 1
-        ? `La pièce passera à ${temp} jusqu’à ${t}, puis reprendra son réglage.`
-        : `Les ${int(n)} pièces passeront à ${temp} jusqu’à ${t}, puis reprendront leur réglage.`,
-    consequenceOpen: (n: number, temp: string) =>
-      n === 1
-        ? `La pièce passera à ${temp} jusqu’à votre retour, puis reprendra son réglage.`
-        : `Les ${int(n)} pièces passeront à ${temp} jusqu’à votre retour, puis reprendront leur réglage.`,
-    offline: (names: string[], n: number) =>
-      n === 1
-        ? `${names[0]} est hors ligne${NB}: elle ne recevra peut-être pas la consigne.`
-        : `${list(names)} sont hors ligne${NB}: elles ne recevront peut-être pas la consigne.`,
+    // The preview before « Partir » (audit 2026-12-18 §2.3): its scope (what is asked, of which rooms, which ones
+    // are offline or stay off), then the outcome with the end date or none.
+    scope: (n: number) => (n === 0 ? 'Aucune pièce ne répond pour l’instant' : `Consigne demandée pour ${int(n)} ${plural(n, { one: 'pièce', other: 'pièces' })}`),
+    scopeOffline: (names: string[]) => `${list(names)} hors ligne`,
+    scopePartial: (name: string, k: number, n: number) => `${name}${NB}: ${int(k)} ${plural(k, { one: 'radiateur', other: 'radiateurs' })} sur ${int(n)} hors ligne`,
+    scopeOff: (names: string[], n: number) => (n === 1 ? `${names[0]} reste à l’arrêt` : `${list(names)} restent à l’arrêt`),
+    outcome: (temp: string, t: string) => `À ${temp} jusqu’à ${t}, puis chaque pièce reprend son réglage.`,
+    outcomeOpen: (temp: string) => `À ${temp} jusqu’à votre retour, sans date de fin, puis chaque pièce reprend son réglage.`,
     noRoom: `Aucun radiateur ne prend de consigne de température${NB}: une absence ne changerait rien.`,
     allOff: `Toutes les pièces sont à l’arrêt${NB}: une absence ne changerait rien.`,
     go: 'Partir',

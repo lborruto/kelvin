@@ -130,7 +130,9 @@ test('absence can be started from Maison and ended from its « Absence » row on
   await page.goto('/');
   await page.getByRole('button', { name: 'Partir…' }).filter({ visible: true }).first().click();
   const sheet = page.getByRole('dialog', { name: 'Partir en absence' });
-  await expect(sheet.getByText(/^Les \d+ pièces passeront à 12,0\s°C jusqu’à/)).toBeVisible();
+  // The preview's scope (audit 2026-12-18 §2.3): the rooms that hear it, the offline one apart; then the outcome.
+  await expect(sheet.locator('.scope')).toHaveText(/^Consigne demandée pour \d+ pièces?\s·\s.*Chambre 2 hors ligne/);
+  await expect(sheet.getByText(/^À 12,0\s°C jusqu’à .*, puis chaque pièce reprend son réglage\.$/)).toBeVisible();
   await sheet.getByRole('button', { name: 'Partir' }).click();
   await expect(sheet).toBeHidden();
   await expect(page.getByText(/^Absence jusqu’à .*\.$/).first()).toBeVisible(); // the toast
@@ -179,8 +181,8 @@ test('« Jusqu’à mon retour »: an absence with no end date, « Terminer » r
   await page.getByRole('button', { name: 'Partir…' }).filter({ visible: true }).first().click();
   const sheet = page.getByRole('dialog', { name: 'Partir en absence' });
   await sheet.getByRole('button', { name: 'Jusqu’à mon retour' }).click();
-  await expect(sheet.getByText(/^Les \d+ pièces passeront à 12,0\s°C jusqu’à votre retour, puis reprendront leur réglage\.$/)).toBeVisible();
-  await expect(sheet.getByText(/hors ligne\s: elle ne recevra peut-être pas la consigne\.$/)).toBeVisible();
+  await expect(sheet.getByText(/^À 12,0\s°C jusqu’à votre retour, sans date de fin, puis chaque pièce reprend son réglage\.$/)).toBeVisible();
+  await expect(sheet.locator('.scope')).toContainText('Chambre 2 hors ligne');
   await sheet.getByRole('button', { name: 'Partir' }).click();
   await expect(sheet).toBeHidden();
   await expect(page.getByText('Absence jusqu’à votre retour.').first()).toBeVisible(); // the toast
