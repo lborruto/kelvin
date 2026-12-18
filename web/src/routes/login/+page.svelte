@@ -246,7 +246,7 @@
       <!-- With the list: the first-sign-in sentence (no home yet), or how the server is changed (a claimed
            home). Only the fine print and the language switch are below it. -->
       <p>{experimental && chosen ? m.login.forgotServer(chosen.name) : m.login.forgot}</p>
-      <!-- Simulator credentials only on the simulator (/auth/me says so), never on a real home. -->
+      <!-- Simulator credentials only on the simulator (/auth/me says so), never on an installed home. -->
       {#if auth.simulator}<p>{m.login.simulator}</p>{/if}
       {#if ready && !claiming}
         <details class="help">
