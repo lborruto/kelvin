@@ -1101,6 +1101,7 @@ export const en: Messages = {
     fixNote: (date: string) => `Corrects past costs since ${date}.`,
     historyMeta: (n: number) => `${int(n)} ${plural(n, { one: 'row', other: 'rows' })}`,
     draft: 'draft',
+    draftRestored: 'Your unsaved changes are back.',
     sinceDate: (date: string) => `Since ${date}`,
     prefill: (kva: string, slots: string) => `Prefilled from your Enedis contract (${kva}${NB}kVA, off-peak ${slots}). Add your prices including tax.`,
     option: 'Tariff option',

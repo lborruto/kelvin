@@ -1141,6 +1141,7 @@ export const fr = {
     fixNote: (date: string) => `Corrige les coûts passés depuis le ${date}.`,
     historyMeta: (n: number) => `${int(n)} ${plural(n, { one: 'ligne', other: 'lignes' })}`,
     draft: 'brouillon',
+    draftRestored: 'Votre saisie non enregistrée est reprise.',
     sinceDate: (date: string) => `Depuis le ${date}`,
     prefill: (kva: string, slots: string) => `Prérempli d’après votre contrat Enedis (${kva}${NB}kVA, heures creuses ${slots}). Ajoutez vos prix TTC.`,
     option: 'Option tarifaire',

@@ -18,6 +18,7 @@ const TARIFF = {
 };
 
 beforeEach(() => {
+  sessionStorage.clear(); // the editor keeps its draft per tab
   vi.clearAllMocks();
   alerts.reset();
   alerts.list = [];

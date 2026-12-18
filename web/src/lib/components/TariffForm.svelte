@@ -2,6 +2,8 @@
   import { fade } from 'svelte/transition';
   import { dur, T } from '#lib/motion.js';
   import { untrack } from 'svelte';
+  import { holdReload } from '#lib/busy.js';
+  import { clearDraft, draftBase, loadDraft, saveDraft, type TariffDraftFields } from '#lib/tariffDraft.js';
   import { api } from '#lib/api/client.js';
   import type { SettingsView, Slot, TariffOption } from '#lib/api/types.js';
   import { fmtDateLong, fmtDay, fmtMonthLong, parisTodayIso, parseDecimal } from '#lib/format.js';
@@ -56,20 +58,50 @@
       tempo: { ...DEFAULT_TEMPO_HOURS, ...(t?.tempo_hours ?? {}) }
     };
   });
-  let option = $state<TariffOption>(init.option);
-  let kva = $state(init.kva);
-  let sub = $state(init.sub);
-  let rates = $state<Record<string, string>>(init.rates);
-  let validFrom = $state(init.from);
-  let hcFrom = $state(init.hcFrom);
+  // What the fields hold untouched (the server's tariff), and the draft kept from an earlier visit, if any.
+  const pristine: TariffDraftFields = JSON.parse(JSON.stringify({
+    option: init.option, kva: init.kva, sub: init.sub, rates: init.rates, validFrom: init.from, hcFrom: init.hcFrom,
+    variants: init.variants, seasonal: init.variants.length > 1, tempoStart: init.tempo.hc_start, tempoEnd: init.tempo.hc_end
+  }));
+  const base = untrack(() => draftBase(settings.tariff));
+  const kept = untrack(() => loadDraft(settings.tariff, mode)?.fields ?? null);
+  const start: TariffDraftFields = kept ? { ...pristine, ...kept, rates: { ...pristine.rates, ...kept.rates } } : pristine;
+  let option = $state<TariffOption>(start.option);
+  let kva = $state(start.kva);
+  let sub = $state(start.sub);
+  let rates = $state<Record<string, string>>(start.rates);
   const locked = untrack(() => mode === 'fix' && !!settings.tariff);
-  let variants = $state(init.variants);
-  let seasonal = $state(init.variants.length > 1);
-  let tempoStart = $state(init.tempo.hc_start);
-  let tempoEnd = $state(init.tempo.hc_end);
+  // A correction's dates are the row's own, whatever a draft says.
+  let validFrom = $state(locked ? init.from : start.validFrom);
+  let hcFrom = $state(locked ? init.hcFrom : start.hcFrom);
+  let variants = $state(start.variants);
+  let seasonal = $state(start.seasonal);
+  let tempoStart = $state(start.tempoStart);
+  let tempoEnd = $state(start.tempoEnd);
+  /** The fields came back from a draft (a note says so). */
+  const restored = !!kept;
   let prefilled = $state<number | null>(null);
   let contractFrom = $state(init.today);
   let busy = $state(false);
+  // The draft follows every change: kept (and the page held against an update reload) while it differs from the
+  // tariff, dropped as soon as it matches again, on save and on « Annuler ».
+  let done = false;
+  let fields = $derived<TariffDraftFields>({ option, kva, sub, rates: { ...rates }, validFrom, hcFrom, variants: $state.snapshot(variants), seasonal, tempoStart, tempoEnd });
+  let dirty = $derived(JSON.stringify(fields) !== JSON.stringify(pristine));
+  $effect(() => {
+    if (done) return;
+    if (dirty) saveDraft({ mode, base, fields });
+    else clearDraft();
+  });
+  $effect(() => {
+    if (!dirty) return;
+    const release = holdReload();
+    return release;
+  });
+  function finish() {
+    done = true;
+    clearDraft();
+  }
   let error = $state<(() => string) | null>(null);
   let saved = $state(false);
   let kvaOptions = $derived(KVA.includes(kva) ? KVA : [...KVA, kva].sort((a, b) => a - b));
@@ -94,6 +126,7 @@
     try {
       const res = await api.putTariffDoc(doc);
       saved = true;
+      finish();
       onsaved(res);
     } catch (e) {
       error = () => errorText(e);
@@ -101,6 +134,12 @@
       busy = false;
     }
   }
+
+  // A refusal is said under the fields, maybe below the screen: bring it into view (clear of the pinned bar).
+  let errorEl = $state<HTMLElement>();
+  $effect(() => {
+    if (error && errorEl) errorEl.scrollIntoView?.({ block: 'nearest', behavior: dur(T.move) ? 'smooth' : 'auto' });
+  });
 
   async function save(e: SubmitEvent) {
     e.preventDefault();
@@ -170,6 +209,7 @@
 </script>
 
 <form class="tariff" onsubmit={save} oninput={() => (saved = false)} onchange={() => (saved = false)} novalidate>
+  {#if restored}<p class="muted note" role="status">{m.tariff.draftRestored}</p>{/if}
   {#if !settings.tariff && settings.prefill}
     <p class="muted note">{m.tariff.prefill(String(settings.prefill.kva ?? '—'), settings.prefill.hc_slots.map((x) => `${x.start}–${x.end}`).join(', '))}</p>
   {/if}
@@ -228,11 +268,11 @@
     </fieldset>
   {/if}
 
-  {#if error}<p class="error" role="alert" in:fade={{ duration: dur(T.state) }}>{error()}</p>{/if}
+  {#if error}<p class="error" role="alert" bind:this={errorEl} in:fade={{ duration: dur(T.state) }}>{error()}</p>{/if}
   {#if saved}<p class="ok" role="status" in:fade={{ duration: dur(T.state) }}>{m.tariff.saved}</p>{/if}
   <div class="buttons">
     <button type="submit" class="btn btn-primary" aria-disabled={busy}>{busy ? m.tariff.saving : m.tariff.save}</button>
-    {#if oncancel}<button type="button" class="btn btn-ghost" onclick={() => oncancel?.()}>{m.common.cancel}</button>{/if}
+    {#if oncancel}<button type="button" class="btn btn-ghost" onclick={() => { finish(); oncancel?.(); }}>{m.common.cancel}</button>{/if}
   </div>
 </form>
 
@@ -293,6 +333,18 @@
       background: var(--s1);
       border-top: 1px solid var(--line);
       border-radius: 0 0 calc(var(--r-widget) - 1px) calc(var(--r-widget) - 1px);
+    }
+    /* Focus, a scroll to an error and « Ajouter une plage » land clear of the pinned bar as well as the tab bar
+       (64 px bar + its 8 px lift + 12 px air), as Programme's send bar does. */
+    :global(html:has(form.tariff .buttons)) {
+      scroll-padding-bottom: calc(var(--tabbar-h) + 84px + env(safe-area-inset-bottom));
+    }
+  }
+  /* A finger typing: the soft keyboard leaves little room, so the bar stops pinning while a field has focus and
+     sits at the form's end (its place in the flow: nothing else moves); it pins again when the field is left. */
+  @media (max-width: 1023px) and (pointer: coarse) {
+    .tariff:has(input:focus, select:focus) .buttons {
+      position: static;
     }
   }
   input[readonly] {
