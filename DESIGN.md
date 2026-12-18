@@ -216,7 +216,9 @@ Skeleton shimmer 1.4 s × 7, then stops. Reduced motion: nothing travels or scal
   160 ms and grow 360 ms (`kv-grow`), lines draw (`kv-draw`), meters and the tariff band fill (`kv-fill`), marks fade
   in last; 520 ms in all. Lists that arrive as lists use `stagger` (capped). A period or room change crosses the old
   marks out (150 ms) under the new ones; after ‹ › the new set arrives by its slide from that side alone, never also
-  growing. Maison's arrival plays once per app session: a later visit finds the screen in place.
+  growing. Maison's arrival (« Home arrival ») plays once per app session and reveals the rooms first, the energy
+  column after; a live update (a room back online, a new alert, a late energy part) never replays it: a later visit
+  finds the screen in place.
 - **A skeleton hands over by a cross-fade** where it stood (out of the flow, 150 ms; nothing moves): Énergie's board,
   Programme, Maison; the first-paint shell fades out over the app's own skeletons.
 - **Floating cards** (Menu, Fiche) grow from the corner nearest their trigger (`pop`) and leave by a fade; rows
@@ -328,7 +330,9 @@ hint », full width, never red, no temperature). `pending` dashes the status lin
   plain; `inert`.
 - **SummaryChip** (`.cat`): a 46 px s1 pill, a 30 px s2 disc, label 14/600 over value 12.5 muted (label and value
   are separate strings); `tone="cool"` for a running absence; `skeleton` keeps its size; `fiche` (Plan 14) makes the
-  pill a `Fig` that opens a Fiche (« Dehors 4,2 °C, détails »). A row of them: `.chip-row`
+  pill a `Fig` that opens a Fiche (« Dehors 4,2 °C, détails »). Values and actions look apart: a plain chip (a
+  read-only summary) is quiet, a hairline with a bare muted glyph and no surface; a link (`href`) keeps the s1 pill and
+  ends in a 13 px faint chevron; a button or Fiche keeps the s1 pill. A row of them: `.chip-row`
   (wraps on desktop, scrolls inside the page on a phone, edge to edge); Maison's row is one line at every width
   (« Maison » › Summary chips).
 - **Widget** (`.w`): s1, radius 22, 16 × 18; a heading label (12.5/600 muted; `strong` for list widgets) with an
@@ -424,16 +428,26 @@ was extended (optional props) rather than copied.
 The fixed tableau. `Tableau.svelte` draws it; a tile opens the room sheet over it (`/?sheet=<id>`), so the
 tableau stays mounted (links keep scroll and focus: `data-sveltekit-noscroll`, `-keepfocus`).
 - **Header:** h1 « Maison » (`.t-page`) and « vendredi 16 octobre · 18:42 » (`fmtWeekdayDate`, Paris). Desktop:
-  `HouseActions maison` (40 px pills in the mockup's order: Partir…, Tout éteindre, Tout remettre en programme;
-  « Tout éteindre » absent while everything is off). Phone: one row, the title then `HouseActions menu` (« Partir… »
-  as a labelled s2 pill with the away glyph; while an absence runs it reads « Absence » in cool on a cool tint, its
-  end in the name, and opens it; then ⋯, an action sheet with the two house commands), the date under them; a
-  command's PendingTag takes a row of its own under the date only while one is on its way.
+  `HouseActions maison`: « Partir… » (40 px pill), then « Actions maison », a labelled ghost Menu (house glyph) holding
+  the rarer house commands, Tout éteindre (absent while everything is off) and Tout remettre en programme. Phone: one
+  row, the title then `HouseActions menu` (« Partir… » as a labelled s2 pill with the away glyph, then ⋯ « Actions
+  maison », an action sheet with the two house commands), the date under them; a command's PendingTag takes a row of
+  its own under the date only while one is on its way. **One absence entry on Maison** (FRONTEND §1.3): « Partir… »
+  in the header while none runs; while one runs the header and the sidebar have none, and the « En ce moment » card
+  is the entry (« Prolonger… » opens the sheet, « Terminer l’absence » is the explicit return). The sidebar keeps
+  « Partir… » on every other route. **Both house commands confirm** in the one dialog, naming the rooms they change
+  (`houseScope`: the rooms whose radiators answer, take the command and are not already there; the offline ones on
+  their own line): « Tout éteindre ? » (danger button) and « Tout remettre en programme ? » (« Salon et Chambre 1
+  reprennent leur programme. », primary « Remettre en programme »; « Toutes les pièces suivent déjà leur programme. »
+  when none would change). « Tout est éteint »'s own « Tout remettre en programme » (the obvious way back) sends at once.
 - **Summary chips** (`.chip-row`, a group « Résumés »): Climat (range of the rooms that answer · « n en chauffe »
-  or « tout éteint »; the range only on the phone), the month's € (kWh without a tariff; absent without Linky),
-  Réseau (the next signal: EcoWatt orange/red today or tomorrow, else tomorrow's Tempo colour when Tempo is in
-  force, else « Rien à signaler »), Absence (« Partir… » opens the sheet; while one runs, « jusqu’à dim. 18:00 »
-  in cool). **Vacances** (school holidays) comes after Dehors, last of all, only while a holiday runs and at least
+  or « tout éteint »; the range only on the phone; a read-only value, so the quiet `plain` chip: a hairline, no
+  surface), the month's € (kWh without a tariff; absent without Linky; a skeleton pill holds its place until the
+  report answers), Réseau (the next signal: EcoWatt orange/red today or tomorrow, else tomorrow's Tempo colour when
+  Tempo is in force, else « Rien à signaler »). Links end in a small faint chevron. No Absence chip (one absence
+  entry, see Header). Where the row hides more past an edge (`data-more-end` / `-start`, kept by a scroll and
+  resize observer), that edge fades over 44 px with a 24 px s2 chevron disc at the screen's edge: a cut chip reads
+  as « more this way », the row still scrolls and nothing else moves. **Vacances** (school holidays) comes after Dehors, last of all, only while a holiday runs and at least
   one radiator follows its holiday programme: « Vacances · programme vacances jusqu’au 3 janv. », a link to Programme,
   glyph `school`, never orange (a programme is not heating); it comes and goes with the SSE `holidays` event, and
   from the end of the one-line row it moves no other chip. **Dehors** (Plan 14) **last of the standing chips**, only with a weather place: the current hour's outdoor °C,
@@ -445,26 +459,31 @@ tableau stays mounted (links keep scroll and focus: `data-sveltekit-noscroll`, `
   moves no other chip (`e2e/cls.spec.ts` « the weather reading arrives after the first frame »).
   The row is **one line of 46 px chips at every width** (scrolling inside the page when they overflow;
   4 px above and below hold the focus ring), so a chip's value or presence can never change the page's height.
-  **A new chip** either joins `ready` (its answer is awaited with the house, the alerts and the energy, and the
-  row draws in one frame) or, when its source may answer after the first frame, goes **last** in the row, so its
-  arrival moves no other chip (at 320 px it lands off screen).
-- **Notices** (stacked, 14 px apart): `AlertsWidget` (« Alertes · n », « Masquer tout », a glyph per kind, the
-  words and link from `alertText`, × per row; an offline radiator is never red), `AllOffBanner` (« Tout est
-  éteint », the offline rooms named calmly, primary « Tout remettre en programme »; no time: Kelvin does not know
-  when the house went off). **The alert rows never move the page:** the widget draws the alerts of the first
-  frame; one the server raises or resolves afterwards (an EcoWatt or Tempo signal published, a radiator going
-  offline) is announced (an info toast « 1 nouvelle alerte » with « Afficher »; « Mettre à jour » takes the place of
-  « Masquer tout » on the head line while the server's list differs) and drawn when the owner taps either, dismisses
-  a row or taps « Réessayer », and while the tab is hidden (CI 2026-10-17: an EcoWatt alert raised 1 s after the
-  first frame pushed the rooms 80 px down at 320 px, CLS 0.052; `e2e/cls.spec.ts` « an alert arrives after the
-  first frame »). On a phone (`compact`) the widget is folded to one card, « Alertes · 2 › » over a one-line muted
-  peek of every alert's words, so the rooms stay in the first screen; a tap anywhere on the card unfolds the rows
-  (a grid-row disclosure, `aria-expanded`). It starts unfolded when an alert must be fixed (its head then in bad),
-  never for calm ones; « Masquer tout » shows only unfolded; pressing the folded card scales it to 0.97. A row or
-  notice the owner's tap adds or removes fades, then closes its row (`collapse`), and arrives the other way round.
+  **A new chip** either holds its place with a skeleton pill until its answer (the month), or, when its source may
+  answer after the first frame, goes **last** in the row, so its arrival moves no other chip (at 320 px it lands off
+  screen).
+- **Alert summary** (`AlertSummary`, FRONTEND §1.2 / TABLET §4): first in the notice stack, **one line that always
+  exists** (s1, radius 16, ≥ 44 px, 14 px text on one line; it grows only with the text size), so what the server
+  raises or resolves changes its words in place and never moves a room. With alerts: the glyph, the most urgent alert
+  in a few words (`alertShort`: « Chambre 2 hors ligne », « EcoWatt orange demain », « Tempo rouge demain »), « · +n »
+  for the others, a chevron; bad only for what must be fixed (`mustFix`), never for an offline radiator. Order
+  (`byPriority`): must fix, offline radiator, warning, the rest; newest first. Its name says it all (« 2 alertes :
+  Chambre 2 hors ligne, et 1 autre »). A tap (`aria-expanded`) opens the rows (`AlertsWidget`: « Alertes · n »,
+  « Masquer tout », full words, links, ×) in a `--pop` card **over** the page under the line (fade `--t-state` /
+  `--t-exit`, scrolling past 60 vh), so opening it moves nothing either; Escape (focus back to the line), a tap
+  outside or the last alert leaving closes it. While the list loads: « 2 alertes » and a skeleton line; a failed
+  load: « Alertes indisponibles » + « Réessayer ». With none: how current the house is, calm (hairline, muted):
+  « Aucune alerte · relevé à 18:53 » (Cozytouch's last answer, `house.readingAt`), « Actualisation… · relevé de
+  18:08 » while a stream back from sleep waits for its snapshot (`house.verifying`), « Hors connexion · relevé de
+  18:08 », « Cozytouch injoignable · relevé de … ». A new alert is said once to screen readers through the announcer
+  (« Nouvelle alerte : Chambre 2 hors ligne »), never again, never for a resolution; the first frame's list is the
+  baseline. No toast. A wall view reuses the line as it is.
+- **Notices** (stacked, 14 px apart, under the summary): `AllOffBanner` (« Tout est éteint », the offline rooms named
+  calmly, primary « Tout remettre en programme »; no time: Kelvin does not know when the house went off). A notice
+  the owner's tap adds or removes fades, then closes its row (`collapse`), and arrives the other way round.
   `NowWidget` (« En ce moment », moved here from
   Réglages): each running override is its own s1 card (radius 22), rising in and fading out: the absence
-  (« Absence · 12,0 °C jusqu’à dim. 18:00 », the rooms, « Terminer ») cool-tinted with a cool edge and a cool-tinted
+  (« Absence · 12,0 °C jusqu’à dim. 18:00 », the rooms, a hairline « Prolonger… » and « Terminer l’absence ») cool-tinted with a cool edge and a cool-tinted
   disc; each chauffe temporaire with its rooms and end, a heat glyph, « Arrêter ». On a narrow phone the button
   wraps to the next line, at its end.
 - **Desktop board:** room columns (2 × 254, rows of two; Cozytouch order), « Énergie et réseau » (the rest, ≥ 320:
@@ -477,8 +496,10 @@ tableau stays mounted (links keep scroll and focus: `data-sveltekit-noscroll`, `
   section named by the room): `MaisonRoom` (RoomTile `widget` with its name, −/+ and today's MiniSpark), then one
   IconTile row « Chauffe temporaire » (« Lancer… » opens the sheet with the form unfolded, `?boost=1`; its end in heat
   while one runs; the room's only « Chauffer maintenant… » on the board) and, only for a room of two or more
-  radiators, « Radiateurs » (« 2 en chauffe · baie 19,7° · entrée 19,5° », heat disc while one heats). The room
-  columns of a row end level (a column's last tile takes the height left). No Programme or Fenêtre tile (the state
+  radiators, « Radiateurs » (« 2 en chauffe · baie 19,7° · entrée 19,5° », heat disc while one heats). A column is a
+  three-row subgrid of the room grid: the two rooms of a row share rows, so their widgets (names, readings, −/+) and
+  their « Chauffe temporaire » tiles sit level, every tile at its natural height, any surplus under the shorter
+  column (never stretching a shortcut). No Programme or Fenêtre tile (the state
   line and « Programme d’aujourd’hui » say the next change; an open window is the room's state). A tile a room cannot
   use is absent.
 - **Phone:** chips scrolling edge to edge, the notices, « Pièces » + « 1 en chauffe · 1 hors ligne », RoomTiles in
@@ -508,12 +529,19 @@ tableau stays mounted (links keep scroll and focus: `data-sveltekit-noscroll`, `
 - **Programme d’aujourd’hui:** one `DayBar` per room with a programme (the `--in` well, comfort blocks in heat,
   the hours inside a wide block on desktop, the ink now marker; dimmed « en pause » outside Programme or during an
   absence; an offline room's last known day, faint, « dernier connu »), « → Éco 23:00 » beside it.
-- **Loading:** the skeleton of this layout (chips, columns, energy column, programme) until the house, the alerts
-  (when there are some) and the energy answers are in; then everything in one frame, the skeleton fading out under
-  it. If the house has not loaded (the stream failed, or 10 s), a Notice « Kelvin ne répond pas » (« Impossible de
-  charger la maison. Réessayez dans un instant. », « Réessayer » reloads) replaces the skeleton at its height
-  (`maison.loadFailed`, `loadFailedHint`). Maison's arrival plays once per app session; a later visit finds the
-  screen in place.
+- **Loading** (FRONTEND §1.1): the skeleton of this layout (chips, columns, energy column, programme) until the
+  **house** is in; then the chips, the alert summary and the rooms with their −/+, the skeleton fading out under them.
+  Each energy part keeps its own skeleton at its final shape until it answers (`dashboardEnergy`: tariff → Maintenant,
+  month → the bill, its chip and Hier), then fades in over it (`--t-state`); a part that failed with nothing to show
+  says so in its place (a Notice « Facture du mois indisponible » / « Tarif indisponible », « Les pièces restent
+  pilotables. », « Réessayer » asking that part alone); a failed refresh keeps the figures. Only a missing house
+  gives the whole-page Notice « Kelvin ne répond pas » (« Impossible de charger la maison. Réessayez dans un
+  instant. », « Réessayer » reloads), at the skeleton's height, when the stream failed or after 10 s
+  (`maison.loadFailed`, `loadFailedHint`). While Maison is open the energy parts refresh on their own once 30 min old
+  (`dashboardEnergy.watch`: every 5 min and on return to the tab), in place, never reloading the house. Maison's
+  arrival plays once per app session (rooms first, the energy column 112 ms later); once it has played (`settled`,
+  after `--t-focal`) nothing that mounts later rises again (a room back online, a notice, a late energy part, which
+  only fades in); a later visit finds the screen in place.
 
 ### Room sheet (`?sheet=<id>` over any page, `lib/components/room/`)
 `RoomSheet` is a `Sheet` (`tone="modal"`, 920 px, ≤ 820 px tall; phone: full height from 56 px), a **shell overlay**
