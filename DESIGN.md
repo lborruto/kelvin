@@ -924,12 +924,14 @@ button.
 ### Login
 Outside the shell, one 360 px column (full width with 16 px gutters on a phone): `Wordmark size="lg"` (ink K disc),
 « Connexion » 30/700, the 14 px lead, the server line « Serveur : Sauter Cozytouch · Changer » (13.5; skeleton until
-the list is read; « Changer » only before a home is claimed; a first setup frames it in an s1 block edged by
-`--field` under « Première installation » and « Le compte et le serveur choisis ici deviennent ceux de la maison… »), Email and Mot de passe as 44 px fields under 13 px
+the list is read; « Changer » only before a home is claimed), Email and Mot de passe as 44 px fields under 13 px
 captions, the eye as a 34 px s3 disc inside the field (`aria-pressed`, constant name, reset to hidden on every
 submit; only `type` changes, for password managers), « Se connecter » (`.btn-lg` primary), then the error in 13.5 px
 bad with the alert glyph under it, never above, so the button stays where the thumb is between rest, busy and
-refused (a `wrong_account` refusal adds where the home's account is written, never which it is); the 12 px fine
+refused (a `wrong_account` refusal adds where the home's account is written, never which it is); on a first setup an s1
+block edged by `--field` under the button, « Première installation » over « Ce compte et le serveur Sauter Cozytouch
+deviennent ceux de la maison… » (it follows the choice; it arrives with the list, so only the fine print and the
+language switch are below it); the 12 px fine
 print (the forgotten-password route; « Simulateur : … » only when `/auth/me` says simulator; on a claimed home a
 closed « Aide » with the wrong-account answer and changing server = a fresh install), then FR | EN. A session that
 ended reads « Votre session a pris fin… » (`?expired=1`, set by the layout when a held session gets a 401); on a shared
