@@ -166,7 +166,11 @@ depends on.
   `schema_version` setting.
 - **Bounded work:** API windows are bounded (`_check_span`, `_check_days`: 4 × 366 days at
   most, 62 for hourly radiator buckets, `422 Période invalide.` otherwise), readings stream in pages (`PAGE_ROWS`), and loops
-  that delete or migrate work in fixed batches.
+  that delete or migrate work in fixed batches. Reads of many rows (`Recorder._bulk`,
+  `Recorder.activity_samples`) use the tuple reader `Database.rows` and unpack columns by
+  position: `Database.query` builds a dict per row inside the shared database lock, which every
+  other reader (session checks, the energy snapshot) waits on. The global row factory stays
+  `sqlite3.Row`.
 - **Restore order:** a restore sets the previous target first, then the mode, then (a radiator going
   back to programme) its previous Confort, in one action: the device reports only the states a command
   names, so without it the override's setpoint stayed the room's Confort in Kelvin. In

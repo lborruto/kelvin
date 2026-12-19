@@ -248,7 +248,9 @@ def test_preflight_refuses_the_simulator_on_a_real_homes_data(tmp_path):
     with pytest.raises(serve.ConfigError) as e:
         serve.preflight(_settings(tmp_path))
     assert "simulator" in str(e.value) and "KELVIN_VOLUME" in str(e.value)
-    serve.preflight(Settings(_env_file=None, kelvin_data=data))  # a real start: fine
+    # a real start: fine. kelvin_fake explicit, so a shell KELVIN_FAKE=1 cannot turn it into a
+    # simulator start
+    serve.preflight(Settings(_env_file=None, kelvin_data=data, kelvin_fake=False))
     db = Database(data / "kelvin.db")
     db.set_setting(SIM_DB_KEY, True)
     db.close()
