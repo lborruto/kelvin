@@ -24,7 +24,7 @@ vi.mock('#lib/today.svelte.js', async () => {
   const { Today } = await vi.importActual<typeof import('#lib/today.svelte.js')>('#lib/today.svelte.js');
   return { today: new Today(() => day.t) };
 });
-vi.mock('#lib/stores/history.svelte.js', () => ({ history: { data: {}, load: vi.fn() } }));
+vi.mock('#lib/stores/history.svelte.js', () => ({ history: { data: {}, load: vi.fn(), hold: vi.fn(() => () => {}) } }));
 const report = {
   linky: true, tariff: true, last_day: '2026-10-12', from: '2026-09-01', to: '2026-11-01',
   period: { from: '2026-10-01', to: '2026-11-01', eur: 100.22, energy_eur: 80, subscription_eur: 20.22, kwh: 300.4 },
@@ -771,5 +771,22 @@ describe('Maison: the bill across a month end (CODE §1)', () => {
     expect(screen.getByRole('button', { name: 'Augmenter Chambre 1 · Confort' })).toBeInTheDocument();
     expect(seen(container.querySelector('.as'))).toMatch(/^1 alerte$/);
     expect(container.querySelector('.phone-energy .skeleton')).not.toBeNull();
+  });
+});
+
+describe('Maison room history keys (CODE §2, §3b)', () => {
+  it('each online room loads and holds the room sheet’s own day key: radiators sorted, step 900', async () => {
+    const { history } = await import('#lib/stores/history.svelte.js');
+    const { historyKey } = await import('#lib/cacheKeys.js');
+    vi.mocked(history.load).mockClear();
+    vi.mocked(history.hold).mockClear();
+    media.desktop.matches = true;
+    load([room('salon', 'Salon', ['b', 'a'])], [rad('a', 'salon'), rad('b', 'salon')]);
+    render(Tableau);
+    await settle();
+    const [key, ids, start, , step] = vi.mocked(history.load).mock.lastCall!;
+    expect(key).toBe(historyKey({ room: 'salon', window: 'day', anchor: start, step: 900, radiators: ['a', 'b'] }));
+    expect([ids, step]).toEqual([['b', 'a'], 900]);
+    expect(vi.mocked(history.hold).mock.calls.map((c) => c[0])).toContain(key);
   });
 });

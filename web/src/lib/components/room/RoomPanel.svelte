@@ -20,7 +20,7 @@
   import { fade } from 'svelte/transition';
   import { retry, run } from '#lib/actions.js';
   import { api } from '#lib/api/client.js';
-  import { activityKey } from '#lib/activity.js';
+  import { activityKey, dutyHouse, dutyKey as cacheDutyKey, historyKey, roomEnergyKey, rollingWindow } from '#lib/cacheKeys.js';
   import { boostEndMs } from '#lib/away.js';
   import { capsOf, isReadOnly, roomControls, roomRange } from '#lib/capabilities.js';
   import { fmtDayShort, fmtEurExact, fmtKwhExact, fmtPct, fmtTemp, fmtTempShort, fmtTime, fmtW } from '#lib/format.js';
@@ -149,16 +149,31 @@
   // The chart's window and its data (history, window/presence runs, today's share of time heating).
   let end = $derived(range === 'day' ? addParisDays(parisMidnight(now), 1) : now);
   let start = $derived(range === 'day' ? parisMidnight(now) : now - RANGES[range].days * 86_400_000);
-  let key = $derived(`${roomId}|${range}|${range === 'day' ? start : Math.floor(now / 3_600_000)}`);
-  let actKey = $derived(activityKey(roomId, start, Math.min(end, now)));
-  let dutyKey = $derived(`today|${parisMidnight(now)}|${Math.floor(now / 900_000)}`);
+  // Every key comes from `#lib/cacheKeys` (CODE §2): the room's radiators are part of it, so a radiator moved in or
+  // out is asked at once, while a rename or a reorder keeps the cache; Maison's day key is this one.
+  let memberIds = $derived(room?.radiator_ids ?? []);
+  let key = $derived(
+    historyKey({ room: roomId, window: range, anchor: range === 'day' ? start : Math.floor(now / 3_600_000), step: RANGES[range].step, radiators: memberIds })
+  );
+  // Runs: today from Paris midnight to now, 7 j / 30 j a fixed-duration window ending at the 5-minute bucket of now
+  // (both ends move together): one key, and one request, per 5 minutes however often the clock ticks (CODE §3a).
+  let actKey = $derived(activityKey(roomId, range, start, now, memberIds));
+  let actWindow = $derived(range === 'day' ? { start, end: Math.min(end, now) } : rollingWindow(now, RANGES[range].days));
+  // Today's duty is one answer for the house, weighted by each radiator's power: only the day range shows it.
+  let dutyHouseKey = $derived(dutyHouse(house.rooms, (id) => house.radiators[id]?.power_w));
+  let dutyKey = $derived(cacheDutyKey(parisMidnight(now), now, dutyHouseKey));
   $effect(() => {
     if (!room || readonly) return;
-    const [id, a, z] = [roomId, Math.floor(start / 1000), Math.floor(Math.min(end, now) / 1000)];
+    const [id, a, z] = [roomId, Math.floor(actWindow.start / 1000), Math.floor(actWindow.end / 1000)];
     roomActivity.load(actKey, () => api.roomActivity(id, a, z));
+    if (range !== 'day') return;
     const since = Math.floor(parisMidnight(now) / 1000);
     roomsDuty.load(dutyKey, () => api.roomsDuty(since));
   });
+  // What this sheet shows stays cached while it is open, whatever else is asked meanwhile.
+  $effect(() => roomActivity.hold(actKey));
+  $effect(() => (range === 'day' ? roomsDuty.hold(dutyKey) : undefined));
+  $effect(() => history.hold(key));
   let activity = $derived(roomActivity.data[actKey]?.value ?? null);
   let dutyEntry = $derived(roomsDuty.data[dutyKey]);
   let duty = $derived<number | null | 'loading' | undefined>(
@@ -168,11 +183,13 @@
     if (room) history.load(key, room.radiator_ids, start, Math.min(end, now), RANGES[range].step);
   });
   // Plan 14: the outdoor hours of the chart's window (one request per window, like the history); none without a place.
-  let wkey = $derived(`out|${range}|${range === 'day' ? start : Math.floor(now / 3_600_000)}`);
+  // Weather follows the place only (`weather.placeChanged`), never the radiators.
+  let wkey = $derived(`out|${range}#${range === 'day' ? start : Math.floor(now / 3_600_000)}`);
   $effect(() => {
     // Read again each minute (`now`): a window older than 10 min is asked again, up to now.
     if (weather.on) weather.hourly(wkey, start, Math.min(end, now), undefined, now);
   });
+  $effect(() => weather.hold(wkey));
   let outdoorEntry = $derived(weather.on ? weather.entries[wkey] : undefined);
   let outdoorPoints = $derived(outdoorEntry?.points ?? []);
   // The lane draws a line from two published hours of the window on; the legend names it only then.
@@ -191,10 +208,11 @@
   let ecoNow = $derived(comfortNow != null && deltaNow != null ? comfortNow - deltaNow : null);
 
   // Offline: the last reading with its time, up to when the radiators went offline.
-  let lastKey = $derived(`${roomId}|last|${Math.floor(now / 3_600_000)}`);
+  let lastKey = $derived(historyKey({ room: roomId, window: 'last', anchor: Math.floor(now / 3_600_000), step: 900, radiators: memberIds }));
   $effect(() => {
     if (room && offline) history.load(lastKey, room.radiator_ids, now - 7 * 86_400_000, now, 900);
   });
+  $effect(() => (offline ? history.hold(lastKey) : undefined));
   let lastReading = $derived.by(() => {
     if (!offline || !status) return null;
     const cut = status.since != null ? status.since + 60_000 : Infinity;
@@ -285,12 +303,13 @@
 
   // This month so far (today included), the room's kWh and € (the sum of its radiators' Par pièce cents).
   let dayOfMonth = $derived(Number(parisTodayIso(now).slice(8, 10)));
-  let monthKey = $derived(`${roomId}|${dayOfMonth}|${Math.floor(now / 1_800_000)}`);
+  let monthKey = $derived(roomEnergyKey(roomId, dayOfMonth, now, memberIds));
   $effect(() => {
     if (!room || readonly) return;
     const [id, d] = [roomId, dayOfMonth];
     roomEnergy.load(monthKey, () => api.roomEnergy(id, d));
   });
+  $effect(() => roomEnergy.hold(monthKey));
   let month = $derived(roomEnergy.data[monthKey]?.value ?? null);
   let monthProv = $derived(provenance('radiator-meter', month && (month.interpolated || month.apportioned) ? { nature: 'estimated' } : {}, now));
 
