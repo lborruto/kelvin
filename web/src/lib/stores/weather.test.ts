@@ -59,3 +59,31 @@ describe('WeatherStore hourly cache', () => {
     expect(s.entries).toEqual({});
   });
 });
+
+describe('WeatherStore retention and retries (CODE §3b)', () => {
+  it('keeps two windows per series, retries a failed window after a backoff, and drops late answers for retired windows', async () => {
+    const s = new WeatherStore();
+    s.random = () => 1;
+    s.apply(VIEW);
+    let late: (v: unknown) => void = () => {};
+    s.hourly('out|week#0', 0, H, vi.fn(() => new Promise((r) => (late = r))) as never, 0);
+    const ok = vi.fn().mockResolvedValue(answer([0]));
+    s.hourly('out|week#1', 0, H, ok, 0);
+    s.hourly('out|week#2', 0, H, ok, 0);
+    late(answer([0]));
+    await flush();
+    expect(Object.keys(s.entries).sort()).toEqual(['out|week#1', 'out|week#2']);
+    const failing = vi.fn().mockRejectedValue(new Error('x'));
+    s.hourly('out|day#0', 0, H, failing, 0);
+    await flush();
+    expect(s.entries['out|day#0'].status).toBe('error');
+    s.hourly('out|day#0', 0, H, failing, 29_000);
+    expect(failing).toHaveBeenCalledTimes(1);
+    s.hourly('out|day#0', 0, H, failing, 30_000);
+    expect(failing).toHaveBeenCalledTimes(2);
+    for (let i = 0; i < 40; i++) s.hourly(`energy|2026-11-${i}`, 0, H, ok, 0);
+    await flush();
+    expect(s.sizes.keys).toBeLessThanOrEqual(16 * 2);
+    expect(s.sizes.entries).toBe(s.sizes.keys);
+  });
+});
