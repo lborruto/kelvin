@@ -18,7 +18,7 @@ const media = vi.hoisted(() => ({ desktop: { matches: false } }));
 vi.mock('#lib/media.svelte.js', () => media);
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('#lib/today.svelte.js', () => ({ today: { iso: '2026-10-13' } }));
-vi.mock('#lib/stores/history.svelte.js', () => ({ history: { data: {}, load: vi.fn() } }));
+vi.mock('#lib/stores/history.svelte.js', () => ({ history: { data: {}, load: vi.fn(), hold: vi.fn(() => () => {}) } }));
 const report = {
   linky: true, tariff: true, last_day: '2026-10-12', from: '2026-09-01', to: '2026-11-01',
   period: { eur: 100.22, energy_eur: 80, subscription_eur: 20.22, kwh: 300.4 },
@@ -682,5 +682,22 @@ describe('Maison « Demain »: tomorrow’s heating cost (Plan 15)', () => {
     const fig = within(tomorrow()).getByRole('button', { name: '—, détails' });
     await fireEvent.click(fig);
     expect(await screen.findByText('pas assez de jours de chauffage pour l’instant')).toBeInTheDocument();
+  });
+});
+
+describe('Maison room history keys (CODE §2, §3b)', () => {
+  it('each online room loads and holds the room sheet’s own day key: radiators sorted, step 900', async () => {
+    const { history } = await import('#lib/stores/history.svelte.js');
+    const { historyKey } = await import('#lib/cacheKeys.js');
+    vi.mocked(history.load).mockClear();
+    vi.mocked(history.hold).mockClear();
+    media.desktop.matches = true;
+    load([room('salon', 'Salon', ['b', 'a'])], [rad('a', 'salon'), rad('b', 'salon')]);
+    render(Tableau);
+    await settle();
+    const [key, ids, start, , step] = vi.mocked(history.load).mock.lastCall!;
+    expect(key).toBe(historyKey({ room: 'salon', window: 'day', anchor: start, step: 900, radiators: ['a', 'b'] }));
+    expect([ids, step]).toEqual([['b', 'a'], 900]);
+    expect(vi.mocked(history.hold).mock.calls.map((c) => c[0])).toContain(key);
   });
 });

@@ -17,6 +17,7 @@
   import { untrack } from 'svelte';
   import { fade } from 'svelte/transition';
   import type { Room } from '#lib/api/types.js';
+  import { historyKey } from '#lib/cacheKeys.js';
   import { roomControls } from '#lib/capabilities.js';
   import { fmtEurHero, fmtKwhHero, fmtTime, fmtWeekdayDate, monthTitle } from '#lib/format.js';
   import { m } from '#lib/i18n/index.js';
@@ -120,10 +121,18 @@
     })
   );
   let c = $derived(climate(facts));
-  const key = (id: string) => `${id}|day|${start}`;
+  // The day sparkline of each online room (desktop only), under the room sheet's own day key (`#lib/cacheKeys`), so
+  // the sheet opened over Maison reuses the request. Each room's day series keeps today and yesterday at most
+  // (`#lib/stores/retention`), and the keys drawn here are held while Maison shows them.
+  const key = (r: Room) => historyKey({ room: r.id, window: 'day', anchor: start, step: 900, radiators: r.radiator_ids });
+  let shown = $derived(desktop.matches ? groups.on.map(key) : []);
   $effect(() => {
     if (!desktop.matches) return;
-    for (const r of groups.on) history.load(key(r.id), r.radiator_ids, start, Math.min(end, now), 900);
+    for (const r of groups.on) history.load(key(r), r.radiator_ids, start, Math.min(end, now), 900);
+  });
+  $effect(() => {
+    const release = shown.map((k) => history.hold(k));
+    return () => release.forEach((f) => f());
   });
 
   // The rooms draw as soon as the house is known (FRONTEND §1.1): the alert summary is one line whatever it says, and
@@ -354,7 +363,7 @@
         <div class="rooms">
           <div class="areah rooms-h"><h2>{m.nav.roomsHead}</h2><span>{m.maison.roomsSummary(c.heating, c.offline, c.allOff)}</span></div>
           {#each groups.on as room (room.id)}
-            <MaisonColumn {room} {now} points={history.data[key(room.id)] ?? []} {start} {end} />
+            <MaisonColumn {room} {now} points={history.data[key(room)] ?? []} {start} {end} />
           {/each}
         </div>
         <!-- Offline rooms (switched off at the mains: normal here): one calm full-width row each under the rooms, as on
