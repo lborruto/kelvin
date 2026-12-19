@@ -243,7 +243,11 @@ depends on.
   `AUTH_RETRY_FIRST_S`, then every `AUTH_RETRY_EVERY_S`), never poll after poll: an account can lock.
   A session that ended on a screen that held it lands on `/login?expired=1` (`loginHref(…, expired)`); on a shared
   display (`#lib/stores/devicePrefs` `wallMode`) the login shows no server, account or simulator details until
-  « Se reconnecter ». Per-device choices (language, détails techniques, the wall display's `wallMode`, `keepAwake`,
+  « Se reconnecter ». `auth.refresh()` belongs to a session generation (moved by `login` and `clearSession`):
+  an answer that predates one resolves `undefined` and changes nothing, and callers that redirect on it (the root
+  layout's stream check, the login page) act only on the current generation; concurrent checks share one
+  `/auth/me`. The live stream (`#lib/stores/stream`) ignores every event and error of a source that is no longer
+  current or after teardown. Per-device choices (language, détails techniques, the wall display's `wallMode`, `keepAwake`,
   `wallNight`, `wallRoomOrder`) live in localStorage only and sit in Réglages › « Cet appareil »; nothing keeps a session alive.
 - **« Écran maison » (wall display, `dashboard/WallView`, DESIGN « Écran maison »):** opt-in per device, never
   chosen by width or user agent; it replaces Maison's tableau on `/` only and always shows « Quitter l’écran
@@ -398,7 +402,9 @@ depends on.
   confirmée »), never a toast per tap; setpoint controls send once,
   1,5 s after the last tap or release, dashed until then, and flush on close (`#lib/send`); a −/+ step comes on the
   release, never on the touch (a scroll starting on −/+, `pointercancel`, changes nothing). Maison is `lib/components/dashboard/` (words in `#lib/dashboard`, energy
-  answers in `#lib/stores/dashboardEnergy`). The room sheet (`lib/components/room/`) is a shell overlay in the root
+  answers in `#lib/stores/dashboardEnergy`: each part is keyed by its period, read through `get(part, todayIso)`, an
+  answer for an older period dropped; a failed same-period refresh keeps the last good value with `okAt`/`stale`,
+  never 0; failed parts back off 30 s → 30 min with jitter; fresh or in-flight parts are never asked again). The room sheet (`lib/components/room/`) is a shell overlay in the root
   layout driven by `?sheet=<id>` on any route: it opens over the page the user is on, which stays mounted (scroll and
   state kept); a reload reopens it, Back closes it, closing returns focus to its opener, and it loads its own data
   (never through Maison). A floating card (Fiche, Menu) opened inside an open modal is portalled into it.

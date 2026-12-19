@@ -109,16 +109,20 @@
     if (bare) return;
     let stop: (() => void) | null = null;
     let cancelled = false;
-    // false → the login screen; null (Kelvin unreachable) → the offline shell and its banner.
+    // false → the login screen; null (Kelvin unreachable) → the offline shell and its banner; undefined → the
+    // answer predates a login or logout (CODE §4), which already moved the screen: act on nothing.
     void auth.refresh().then((ok) => {
-      if (cancelled) return;
+      if (cancelled || ok === undefined) return;
       if (ok === false) return toLogin();
       stop = connectStream(house, {
         onError: () => {
           // Read before the refresh: its answer already says « logged out », and the session this screen held must
           // still land on « session expirée » (a wall display then shows its neutral reconnect).
           const held = auth.loggedIn === true;
+          const gen = auth.generation;
           void auth.refresh().then((still) => {
+            // The stream was torn down, or the session changed meanwhile: this answer is about another session.
+            if (cancelled || still === undefined || auth.generation !== gen) return;
             if (still === false) toLogin(held);
           });
         }

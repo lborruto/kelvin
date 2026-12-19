@@ -190,10 +190,21 @@
       }
     };
   }
-  let month = $derived(energy.month && energy.month.linky ? energy.month : null);
+  // Each energy part only under the period it answers for (CODE §1): December's report is never drawn under
+  // January's title, even in the frame before the new day's `load` runs.
+  let eMonth = $derived(energy.get('month', today.iso));
+  let eYesterday = $derived(energy.get('yesterday', today.iso));
+  let eCurve = $derived(energy.get('curve', today.iso));
+  let month = $derived(eMonth && eMonth.linky ? eMonth : null);
+  /** The bill's last good reading kept while its refresh fails: said with its age. */
+  let monthAsOf = $derived(energy.stale.month ? energy.okAt.month : null);
   let span = $derived(monthSpan(today.iso));
   let monthValue = $derived(
-    month ? (month.tariff && month.period.eur != null ? fmtEurHero(month.period.eur) : fmtKwhHero(month.period.kwh)) : ''
+    !month || month.period?.from !== span.from
+      ? '—'
+      : month.tariff && month.period.eur != null
+        ? fmtEurHero(month.period.eur)
+        : fmtKwhHero(month.period.kwh)
   );
 
   let alertList = $derived(alerts.list);
@@ -231,7 +242,7 @@
   <div class="chipwrap">
   <div class="chip-row chips" role="group" aria-label={m.maison.chips} use:edges>
     <SummaryChip icon="flame" label={m.maison.climate} value={climateText(c, compact)} />
-    {#if energy.month === undefined}<SummaryChip icon="euro" label="" skeleton width={130} />
+    {#if eMonth === undefined}<SummaryChip icon="euro" label="" skeleton width={130} />
     {:else if month}<SummaryChip icon="euro" label={monthTitle(span.from)} value={monthValue} href={ROUTES.energy} />{/if}
     <SummaryChip icon="alert" label={m.maison.grid} value={gridNextText(gridNext(grid.view, today.iso))} href={ROUTES.energy} />
     <!-- Plan 14: only with a place; its words are built here so a language switch rewords the Fiche. Last: its first
@@ -277,22 +288,22 @@
     {:else}<div class="late" in:fade={{ duration: dur(T.state) }}><MaintenantCard tariff={energy.tariff ?? null} grid={grid.view} {now} /></div>{/if}
     <div class="pair">
       <!-- As tall as « Demain » beside it, so the bill arriving never changes the row. -->
-      {#if energy.month === undefined}<Skeleton h="100%" shape="widget" />
+      {#if eMonth === undefined}<Skeleton h="100%" shape="widget" />
       {:else if energy.failed.month}{@render missing('month', m.maison.energyMissing.month, 'span2')}
-      {:else if month}<div class="late" in:fade={{ duration: dur(T.state) }}><BillWidget report={month} todayIso={today.iso} {now} compact /></div>{/if}
+      {:else if month}<div class="late" in:fade={{ duration: dur(T.state) }}><BillWidget report={month} todayIso={today.iso} {now} asOf={monthAsOf} compact /></div>{/if}
       <TomorrowWidget grid={grid.view} todayIso={today.iso} compact forecast={energy.forecast} weatherOn={weather.on} />
     </div>
   {:else}
     <div class="egrid">
-      {#if energy.month === undefined}<div class="span2"><Skeleton h={143} shape="widget" /></div>
+      {#if eMonth === undefined}<div class="span2"><Skeleton h={143} shape="widget" /></div>
       {:else if energy.failed.month}{@render missing('month', m.maison.energyMissing.month, 'span2')}
-      {:else if month}<div class="late span2" in:fade={{ duration: dur(T.state) }}><BillWidget report={month} todayIso={today.iso} {now} span={2} /></div>{/if}
+      {:else if month}<div class="late span2" in:fade={{ duration: dur(T.state) }}><BillWidget report={month} todayIso={today.iso} {now} asOf={monthAsOf} span={2} /></div>{/if}
       {#if energy.tariff === undefined}<div class="span2"><Skeleton h={161} shape="widget" /></div>
       {:else if energy.failed.tariff}{@render missing('tariff', m.maison.energyMissing.tariff, 'span2')}
       {:else}<div class="late span2" in:fade={{ duration: dur(T.state) }}><MaintenantCard tariff={energy.tariff ?? null} grid={grid.view} {now} span={2} /></div>{/if}
       <TomorrowWidget grid={grid.view} todayIso={today.iso} forecast={energy.forecast} weatherOn={weather.on} />
-      {#if energy.month === undefined}<Skeleton h="100%" shape="widget" />
-      {:else if month}<YesterdayWidget report={energy.yesterday} curve={energy.curve} {now} />{/if}
+      {#if eMonth === undefined}<Skeleton h="100%" shape="widget" />
+      {:else if month}<YesterdayWidget report={eYesterday} curve={eCurve} {now} />{/if}
     </div>
   {/if}
 {/snippet}

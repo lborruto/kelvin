@@ -272,3 +272,122 @@ describe('alerts over the stream', () => {
     expect(seen).toEqual([{ active: 2, highest: 'bad' }, { active: 1, highest: 'warn' }]);
   });
 });
+
+describe('a retired source says nothing (CODE §4)', () => {
+  const rad = (id: string, temperature: number) => ({ id, room_id: 'r', name: id, temperature, reachable: true });
+  const house = (t: number) => ({ rooms: [{ id: 'r', name: 'Salon', radiator_ids: ['a'] }], radiators: [rad('a', t)] });
+  const cmd = (status: string) => ({
+    id: 'p1', label: 'Salon', radiator_ids: ['a'], status, error: null, created_at: 1, expected: { a: { target: 21 } }
+  });
+
+  function harness() {
+    FakeES.all = [];
+    const timers: Array<{ fn: () => void; ms: number; cancelled?: boolean }> = [];
+    const onError = vi.fn();
+    const onGrid = vi.fn();
+    const doc = new EventTarget() as EventTarget & { visibilityState: string };
+    doc.visibilityState = 'visible';
+    let clock = 0;
+    const store = new HouseStore();
+    store.clock = () => clock;
+    const stop = connectStream(store, {
+      EventSourceImpl: FakeES as unknown as typeof EventSource,
+      schedule: (fn, ms) => { timers.push({ fn, ms }); return timers.length - 1; },
+      cancel: (h) => { if (timers[h as number]) timers[h as number].cancelled = true; },
+      doc: doc as unknown as Document,
+      onError,
+      onGrid,
+      onAlerts: () => {},
+      onWeather: () => {},
+      onHolidays: () => {},
+      now: () => clock
+    });
+    const live = () => timers.filter((t) => !t.cancelled);
+    return { store, timers, live, onError, onGrid, doc, stop, tick: (ms: number) => (clock += ms) };
+  }
+
+  it('A replaced by B: A’s late data, ping and error change nothing; B stays authoritative with one watchdog', () => {
+    const h = harness();
+    const a = FakeES.all[0];
+    a.emit('snapshot', { ...snapshot, house: house(18) });
+    // The tab comes back after a long sleep: a fresh source B replaces A.
+    h.doc.visibilityState = 'hidden';
+    h.doc.dispatchEvent(new Event('visibilitychange'));
+    h.tick(60_000);
+    h.doc.visibilityState = 'visible';
+    h.doc.dispatchEvent(new Event('visibilitychange'));
+    const b = FakeES.all[1];
+    expect(FakeES.all).toHaveLength(2);
+    h.tick(1_000);
+    b.emit('snapshot', { ...snapshot, house: house(21) });
+    expect(h.store.radiators.a.temperature).toBe(21);
+    const heard = h.store.dataAt;
+    const watchdogs = h.live().filter((t) => t.ms === 45_000).length;
+    h.tick(1_000);
+    a.emit('house', house(18));
+    a.emit('grid', { tempo: null });
+    a.emit('ping', {});
+    a.onerror!();
+    expect(h.store.radiators.a.temperature).toBe(21);
+    expect(h.onGrid).not.toHaveBeenCalled();
+    expect(h.store.dataAt).toBe(heard); // freshness untouched
+    expect(h.store.connection).toBe('open');
+    expect(h.onError).not.toHaveBeenCalled(); // no spurious auth check
+    expect(h.live().filter((t) => t.ms === 1000)).toHaveLength(0); // no retry scheduled
+    expect(h.live().filter((t) => t.ms === 45_000)).toHaveLength(watchdogs);
+    expect(FakeES.all).toHaveLength(2);
+    // B's own events still count.
+    b.emit('house', house(22));
+    expect(h.store.radiators.a.temperature).toBe(22);
+  });
+
+  it('after teardown, nothing from any source applies, asks auth or reconnects', () => {
+    const h = harness();
+    const a = FakeES.all[0];
+    a.emit('snapshot', { ...snapshot, house: house(18) });
+    h.stop();
+    const before = h.timers.length;
+    a.emit('house', house(30));
+    a.emit('ping', {});
+    a.onerror!();
+    expect(h.store.radiators.a.temperature).toBe(18);
+    expect(h.onError).not.toHaveBeenCalled();
+    expect(h.timers).toHaveLength(before);
+    expect(FakeES.all).toHaveLength(1);
+  });
+
+  it('a source dropped when the browser went offline: its error schedules nothing more', () => {
+    const win = new EventTarget();
+    FakeES.all = [];
+    const timers: number[] = [];
+    const onError = vi.fn();
+    connectStream(new HouseStore(), {
+      EventSourceImpl: FakeES as unknown as typeof EventSource,
+      schedule: (_fn, ms) => timers.push(ms),
+      cancel: () => {},
+      doc: new EventTarget() as unknown as Document,
+      win: win as unknown as Window,
+      onError
+    });
+    win.dispatchEvent(new Event('offline'));
+    const n = timers.length;
+    FakeES.all[0].onerror!();
+    expect(timers).toHaveLength(n);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it('a genuine failure of B still reconnects, and the new snapshot reconciles the pending command', () => {
+    const h = harness();
+    FakeES.all[0].emit('snapshot', { ...snapshot, house: house(18) });
+    h.store.applyPending(cmd('pending') as never);
+    // B fails for real: the app re-checks auth, a retry is scheduled.
+    FakeES.all[0].onerror!();
+    expect(h.onError).toHaveBeenCalledTimes(1);
+    expect(h.store.connection).toBe('reconnecting');
+    h.live().filter((t) => t.ms === 1000).at(-1)!.fn();
+    const c = FakeES.all[1];
+    c.emit('snapshot', { ...snapshot, house: house(18), pending: [], recent: [cmd('confirmed')] });
+    expect(h.store.connection).toBe('open');
+    expect(h.store.pending.p1.status).toBe('confirmed');
+  });
+});

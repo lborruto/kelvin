@@ -1752,6 +1752,7 @@ export const en: Messages = {
     energyMissingHint: 'The rooms stay controllable.',
     houseMenu: 'Home actions',
     billTitle: (month: string, day: number) => `${month}, to the ${ordinal(day)}`,
+    billAsOf: (ago: string) => `updated ${ago}`,
     billSub: 'standing charge included',
     billEnd: (eur: string) => `≈${NB}${eur} by month end`,
     billDays: (n: number, of: number) => `Linky: ${int(n)} / ${int(of)} days`,
