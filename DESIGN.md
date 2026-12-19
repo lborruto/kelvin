@@ -555,11 +555,17 @@ tableau stays mounted (links keep scroll and focus: `data-sveltekit-noscroll`, `
   Each energy part keeps its own skeleton at its final shape until it answers (`dashboardEnergy`: tariff → Maintenant,
   month → the bill, its chip and Hier), then fades in over it (`--t-state`); a part that failed with nothing to show
   says so in its place (a Notice « Facture du mois indisponible » / « Tarif indisponible », « Les pièces restent
-  pilotables. », « Réessayer » asking that part alone); a failed refresh keeps the figures. Only a missing house
+  pilotables. », « Réessayer » asking that part alone); a failed refresh of the same period keeps the figures, and
+  the bill then says their age in its aside (« actualisé il y a 2 h »; the phone's half card on a muted line under
+  the figure), never 0. Every part is bound to its period (the month, the day): at a month's turn the old bill goes
+  at once to the skeleton (December's € never under « Janvier »), and the bill draws its amount only when its report
+  is the title's month, else « — ». Only a missing house
   gives the whole-page Notice « Kelvin ne répond pas » (« Impossible de charger la maison. Réessayez dans un
   instant. », « Réessayer » reloads), at the skeleton's height, when the stream failed or after 10 s
-  (`maison.loadFailed`, `loadFailedHint`). While Maison is open the energy parts refresh on their own once 30 min old
-  (`dashboardEnergy.watch`: every 5 min and on return to the tab), in place, never reloading the house. Maison's
+  (`maison.loadFailed`, `loadFailedHint`). While Maison is open the energy parts refresh on their own, in place, never
+  reloading the house (`dashboardEnergy.watch`: one timer for the next part due, and on return to the tab): the month
+  and the tariff once 30 min old (the month at once on a new day), yesterday's report and curve until they answer
+  complete, a failed part after a backoff (30 s doubling to 30 min, ±25 %). Maison's
   arrival plays once per app session (rooms first, the energy column 112 ms later); once it has played (`settled`,
   after `--t-focal`) nothing that mounts later rises again (a room back online, a notice, a late energy part, which
   only fades in); a later visit finds the screen in place.
