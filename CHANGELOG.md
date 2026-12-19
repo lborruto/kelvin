@@ -3,6 +3,18 @@
 What changes from one release to the next, in plain words. Versions follow
 [Semantic Versioning](https://semver.org/); the image for each one is tagged with its number.
 
+## 0.8.1
+
+- **The month's bill never shows under the wrong month.** At the turn of a month the old
+  figure goes at once; if a refresh fails, the last figure stays with its age (« actualisé il y
+  a 2 h »), and Kelvin tries again a little later by itself.
+- **Moving a radiator to another room updates that room's history straight away.**
+- **Lighter on a tablet left open for weeks.** Room charts ask far less often (a 7- or 30-day
+  chart five times less) and Kelvin keeps only recent chart data in memory.
+- **No more surprises after signing in or out.** A late answer from before can no longer sign
+  you back in or out, or replace newer live data.
+- **Faster room charts on the server.** Activity and heating time are read about 40 % faster.
+
 ## 0.8.0
 
 - **Maison shows your rooms first.** Rooms and their − and + appear as soon as the house is
