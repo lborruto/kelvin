@@ -87,10 +87,15 @@
   $effect(loadServers);
 
   $effect(() => {
+    let gone = false;
+    const gen = auth.generation;
     void auth.refresh().then((ok) => {
+      // An answer that predates a login or logout here (CODE §4), or a page already left, redirects nowhere.
+      if (gone || auth.generation !== gen) return;
       // A refused Cozytouch password keeps the session: the form stays, it is why the banner sent here.
       if (ok === true && !auth.reauth) void goto(safeNext(page.url.searchParams.get('next')), { replace: true });
     });
+    return () => (gone = true);
   });
 
   async function submit(e: SubmitEvent) {

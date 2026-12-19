@@ -1,5 +1,6 @@
 import { api } from '#lib/api/client.js';
 import type { HistoryPoint } from '#lib/api/types.js';
+import { Retention, retryAt } from './retention.js';
 
 /** One radiator's bucket, as the room chart's inspector reads it. */
 export interface StripRadiator {
@@ -69,18 +70,35 @@ export function averageByTs(rows: HistoryPoint[]): StripPoint[] {
     });
 }
 
+/**
+ * Room histories, keyed by `#lib/cacheKeys` `historyKey` (room, logical window, step, radiators): Maison's
+ * sparkline, the room chart and the offline last reading share entries and in-flight requests through it. A key is
+ * asked again after `maxAgeMs`; a failed one only after a capped, jittered backoff. Bounded by `Retention` (current
+ * and previous key per series, at most `maxSeries` series, held keys kept); values, timestamps, in-flight requests
+ * and retry state leave together, and a late answer for a dropped key, a reset session or a superseded request
+ * writes nothing.
+ */
 export class HistoryCache {
   data = $state<Record<string, StripPoint[]>>({});
   #inflight = new Map<string, Promise<void>>();
   #stamp = new Map<string, number>();
+  #failures = new Map<string, { n: number; until: number }>();
   /** Bumped by reset(): a fetch started before it must not write into the next session. */
   #gen = 0;
+  #keep: Retention;
   fetcher: Fetcher;
   now: () => number;
+  random: () => number;
 
-  constructor(fetcher: Fetcher = api.history, now: () => number = () => Date.now()) {
+  constructor(
+    fetcher: Fetcher = api.history,
+    now: () => number = () => Date.now(),
+    opts: { random?: () => number; perSeries?: number; maxSeries?: number } = {}
+  ) {
     this.fetcher = fetcher;
     this.now = now;
+    this.random = opts.random ?? Math.random;
+    this.#keep = new Retention((k) => this.#drop(k), opts);
   }
 
   reset(): void {
@@ -88,28 +106,61 @@ export class HistoryCache {
     this.data = {};
     this.#inflight.clear();
     this.#stamp.clear();
+    this.#failures.clear();
+    this.#keep.clear();
+  }
+
+  /** Keep `key` while a mounted reader shows it; returns the release (an `$effect` cleanup). */
+  hold(key: string): () => void {
+    return this.#keep.hold(key);
+  }
+
+  get sizes(): { values: number; stamps: number; inflight: number; failures: number; keys: number } {
+    return {
+      values: Object.keys(this.data).length,
+      stamps: this.#stamp.size,
+      inflight: this.#inflight.size,
+      failures: this.#failures.size,
+      keys: this.#keep.size
+    };
   }
 
   load(key: string, radiatorIds: string[], startMs: number, endMs: number, stepSec: number, maxAgeMs = 300_000): Promise<void> {
+    this.#keep.touch(key);
+    const now = this.now();
     const at = this.#stamp.get(key);
-    if (at !== undefined && this.now() - at < maxAgeMs) return Promise.resolve();
+    if (at !== undefined && now - at < maxAgeMs) return Promise.resolve();
     const running = this.#inflight.get(key);
     if (running) return running;
+    const failed = this.#failures.get(key);
+    if (failed && now < failed.until) return Promise.resolve();
     const gen = this.#gen;
-    const p = this.fetcher(radiatorIds, Math.floor(startMs / 1000), Math.floor(endMs / 1000), stepSec)
+    const current = () => gen === this.#gen && this.#inflight.get(key) === p && this.#keep.retained(key);
+    const p: Promise<void> = this.fetcher(radiatorIds, Math.floor(startMs / 1000), Math.floor(endMs / 1000), stepSec)
       .then((rows) => {
-        if (gen !== this.#gen) return;
+        if (!current()) return;
         this.data[key] = averageByTs(rows);
         this.#stamp.set(key, this.now());
+        this.#failures.delete(key);
       })
       .catch(() => {
-        /* the strip simply stays empty; the banner reports connectivity */
+        // The strip keeps what it showed (or stays empty); the banner reports connectivity.
+        if (!current()) return;
+        const n = (this.#failures.get(key)?.n ?? 0) + 1;
+        this.#failures.set(key, { n, until: retryAt(this.now(), n, this.random) });
       })
       .finally(() => {
-        if (gen === this.#gen) this.#inflight.delete(key);
+        if (this.#inflight.get(key) === p) this.#inflight.delete(key);
       });
     this.#inflight.set(key, p);
     return p;
+  }
+
+  #drop(key: string): void {
+    if (key in this.data) delete this.data[key];
+    this.#stamp.delete(key);
+    this.#inflight.delete(key);
+    this.#failures.delete(key);
   }
 }
 

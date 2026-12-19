@@ -719,3 +719,95 @@ def test_m2_radiator_energy_says_whether_a_bucket_is_covered_whole(env):
         ("2026-10-12", True),
         ("2026-10-13", False),
     ]
+
+
+# --- activity_samples: tuple reader (CODE.md item 5) -------------------------------------------
+
+_ACT_COLS = "ts, radiator_id, working_rate, window_open, occupied"
+
+
+def _seed_activity(db, rows):
+    db.executemany(f"INSERT INTO samples ({_ACT_COLS}) VALUES (?,?,?,?,?)", rows)
+
+
+def _activity_by_dicts(db, ids, start, end):
+    """The previous dict-per-row reader, kept as the reference the tuple reader must equal."""
+    out = {rid: [] for rid in ids}
+    if not ids or end <= start:
+        return out
+    marks = ",".join("?" * len(ids))
+    for r in db.query(
+        f"SELECT radiator_id, ts, window_open, occupied, working_rate FROM samples"
+        f" WHERE radiator_id IN ({marks}) AND ts >= ? AND ts < ? ORDER BY radiator_id, ts",
+        (*ids, int(start), int(end)),
+    ):
+        out[r["radiator_id"]].append((r["ts"], r["window_open"], r["occupied"], r["working_rate"]))
+    return out
+
+
+def test_activity_samples_with_no_ids_or_an_empty_window_reads_nothing(env):
+    db, _, _, rec = env
+    _seed_activity(db, [(1000, "a", 10.0, 0, 1)])
+    assert rec.activity_samples([], 0, 5000) == {}
+    assert rec.activity_samples(["a"], 1000, 1000) == {"a": []}
+    assert rec.activity_samples(["a"], 2000, 1000) == {"a": []}
+
+
+def test_activity_samples_keeps_an_empty_group_for_a_radiator_without_samples(env):
+    db, _, _, rec = env
+    _seed_activity(db, [(1000, "a", 10.0, 0, 1)])
+    assert rec.activity_samples(["a", "ghost"], 0, 5000) == {
+        "a": [(1000, 0, 1, 10.0)],
+        "ghost": [],
+    }
+
+
+def test_activity_samples_includes_the_start_and_excludes_the_end(env):
+    db, _, _, rec = env
+    _seed_activity(db, [(t, "a", 1.0, 0, 0) for t in (699, 700, 1000, 1299, 1300)])
+    assert [s[0] for s in rec.activity_samples(["a"], 700, 1300)["a"]] == [700, 1000, 1299]
+
+
+def test_activity_samples_keeps_nulls_and_time_order_per_radiator(env):
+    db, _, _, rec = env
+    _seed_activity(
+        db,
+        [
+            (1600, "b", None, 1, None),
+            (1000, "a", 50.0, None, 1),
+            (1300, "b", 0.0, 0, 0),
+            (1300, "a", None, 1, None),
+            (1000, "other", 9.0, 1, 1),
+        ],
+    )
+    got = rec.activity_samples(["b", "a"], 0, 5000)
+    assert got == {
+        "b": [(1300, 0, 0, 0.0), (1600, 1, None, None)],
+        "a": [(1000, None, 1, 50.0), (1300, 1, None, None)],
+    }
+    assert list(got) == ["b", "a"]  # groups in the caller's order, as before
+
+
+def test_activity_samples_equals_the_dict_reader_on_a_generated_month(env):
+    db, _, _, rec = env
+    start = 1_764_547_200
+    _seed_activity(
+        db,
+        [
+            (
+                start + k * 300,
+                rid,
+                None if k % 211 == 0 else float(k % 100),
+                None if k % 307 == 0 else int((k + i) % 97 < 3),
+                None if k % 501 == 0 else (k // 12) % 2,
+            )
+            for i, rid in enumerate(("r1", "r2", "r3"))
+            for k in range(8640)
+        ],
+    )
+    for ids, a, z in [
+        (["r1", "r2"], start, start + 8640 * 300),
+        (["r3", "missing", "r1"], start + 12_345, start + 7 * 86_400),
+        (["r2"], start + 300, start + 301),
+    ]:
+        assert rec.activity_samples(ids, a, z) == _activity_by_dicts(db, ids, a, z)

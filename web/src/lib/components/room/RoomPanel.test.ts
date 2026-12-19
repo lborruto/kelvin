@@ -20,7 +20,7 @@ vi.mock('#lib/api/client.js', () => ({
   ApiError: class extends Error {}
 }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
-vi.mock('#lib/stores/history.svelte.js', () => ({ history: { data: {}, load: vi.fn() } }));
+vi.mock('#lib/stores/history.svelte.js', () => ({ history: { data: {}, load: vi.fn(), hold: vi.fn(() => () => {}) } }));
 
 const base = {
   room_id: 'salon', model: 'HEKLA P', power_w: 1500, temperature: 19.5, mode: 'program' as const, target: 20,
@@ -60,6 +60,53 @@ describe('RoomPanel history period', () => {
     expect(screen.getByRole('radio', { name: '24\u00a0h' })).toHaveAttribute('aria-checked', 'true');
     await fireEvent.keyDown(screen.getByRole('radio', { name: '24\u00a0h' }), { key: 'ArrowRight' });
     expect(screen.getByRole('radio', { name: '7\u00a0j' })).toHaveAttribute('aria-checked', 'true');
+  });
+});
+
+describe('RoomPanel data keys (CODE §2, §3a)', () => {
+  const snap = (name: string, ids: string[]) =>
+    house.applySnapshot({
+      house: {
+        rooms: [{ id: 'salon', name, radiator_ids: ids, temperature: 20, mode: 'mixed', target: 20, comfort: 20, eco: 17,
+          effective_setpoint: 17, heating_level: 'eco', window_open: false, occupied: false, presence: true }],
+        radiators: [a, b]
+      },
+      pending: [], overrides: [], status: { connected: true, last_ok_at: 1, last_error: null }
+    } as never);
+  beforeEach(async () => {
+    const { resetRoomData } = await import('#lib/stores/roomdata.svelte.js');
+    resetRoomData();
+    vi.mocked(api.roomsDuty).mockClear();
+    vi.mocked(api.roomActivity).mockClear();
+  });
+
+  it('duty is asked on the day range only; 7 j asks a 7-day window ending on a 5-minute bucket', async () => {
+    render(RoomPanel, { roomId: 'salon' });
+    expect(api.roomsDuty).toHaveBeenCalledTimes(1);
+    await fireEvent.click(screen.getByRole('radio', { name: '7\u00a0j' }));
+    flushSync();
+    expect(api.roomsDuty).toHaveBeenCalledTimes(1);
+    const [, start, end] = vi.mocked(api.roomActivity).mock.lastCall!;
+    expect(end - start).toBe(7 * 86_400);
+    expect(end % 300).toBe(0);
+    expect(end * 1000).toBeLessThanOrEqual(Date.now());
+  });
+
+  it('a radiator moving out asks its history at once; a rename or a reorder does not', async () => {
+    const { history } = await import('#lib/stores/history.svelte.js');
+    const loads = vi.mocked(history.load);
+    loads.mockClear();
+    render(RoomPanel, { roomId: 'salon' });
+    const keys = () => new Set(loads.mock.calls.map((c) => c[0]));
+    const before = keys();
+    snap('Séjour', ['b', 'a']);
+    flushSync();
+    expect(keys()).toEqual(before);
+    snap('Séjour', ['a']);
+    flushSync();
+    const added = [...keys()].filter((k) => !before.has(k));
+    expect(added).toHaveLength(1);
+    expect(loads.mock.lastCall![1]).toEqual(['a']);
   });
 });
 
@@ -495,7 +542,8 @@ describe('the room panel, in order', () => {
     const { history } = await import('#lib/stores/history.svelte.js');
     const { parisMidnight } = await import('#lib/time.js');
     const since = Date.parse('2026-10-13T10:32:00Z');
-    const day = `salon|day|${parisMidnight(now)}`;
+    const { historyKey } = await import('#lib/cacheKeys.js');
+    const day = historyKey({ room: 'salon', window: 'day', anchor: parisMidnight(now), step: 900, radiators: ['a'] });
     (history.data as Record<string, unknown>)[day] = [
       { t: since - 600_000, v: 20, s: null }, { t: since + 3_600_000, v: 25, s: null }
     ];

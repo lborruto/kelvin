@@ -166,7 +166,11 @@ depends on.
   `schema_version` setting.
 - **Bounded work:** API windows are bounded (`_check_span`, `_check_days`: 4 × 366 days at
   most, 62 for hourly radiator buckets, `422 Période invalide.` otherwise), readings stream in pages (`PAGE_ROWS`), and loops
-  that delete or migrate work in fixed batches.
+  that delete or migrate work in fixed batches. Reads of many rows (`Recorder._bulk`,
+  `Recorder.activity_samples`) use the tuple reader `Database.rows` and unpack columns by
+  position: `Database.query` builds a dict per row inside the shared database lock, which every
+  other reader (session checks, the energy snapshot) waits on. The global row factory stays
+  `sqlite3.Row`.
 - **Restore order:** a restore sets the previous target first, then the mode, then (a radiator going
   back to programme) its previous Confort, in one action: the device reports only the states a command
   names, so without it the override's setpoint stayed the room's Confort in Kelvin. In
@@ -239,7 +243,11 @@ depends on.
   `AUTH_RETRY_FIRST_S`, then every `AUTH_RETRY_EVERY_S`), never poll after poll: an account can lock.
   A session that ended on a screen that held it lands on `/login?expired=1` (`loginHref(…, expired)`); on a shared
   display (`#lib/stores/devicePrefs` `wallMode`) the login shows no server, account or simulator details until
-  « Se reconnecter ». Per-device choices (language, détails techniques, the wall display's `wallMode`, `keepAwake`,
+  « Se reconnecter ». `auth.refresh()` belongs to a session generation (moved by `login` and `clearSession`):
+  an answer that predates one resolves `undefined` and changes nothing, and callers that redirect on it (the root
+  layout's stream check, the login page) act only on the current generation; concurrent checks share one
+  `/auth/me`. The live stream (`#lib/stores/stream`) ignores every event and error of a source that is no longer
+  current or after teardown. Per-device choices (language, détails techniques, the wall display's `wallMode`, `keepAwake`,
   `wallNight`, `wallRoomOrder`) live in localStorage only and sit in Réglages › « Cet appareil »; nothing keeps a session alive.
 - **« Écran maison » (wall display, `dashboard/WallView`, DESIGN « Écran maison »):** opt-in per device, never
   chosen by width or user agent; it replaces Maison's tableau on `/` only and always shows « Quitter l’écran
@@ -394,7 +402,9 @@ depends on.
   confirmée »), never a toast per tap; setpoint controls send once,
   1,5 s after the last tap or release, dashed until then, and flush on close (`#lib/send`); a −/+ step comes on the
   release, never on the touch (a scroll starting on −/+, `pointercancel`, changes nothing). Maison is `lib/components/dashboard/` (words in `#lib/dashboard`, energy
-  answers in `#lib/stores/dashboardEnergy`). The room sheet (`lib/components/room/`) is a shell overlay in the root
+  answers in `#lib/stores/dashboardEnergy`: each part is keyed by its period, read through `get(part, todayIso)`, an
+  answer for an older period dropped; a failed same-period refresh keeps the last good value with `okAt`/`stale`,
+  never 0; failed parts back off 30 s → 30 min with jitter; fresh or in-flight parts are never asked again). The room sheet (`lib/components/room/`) is a shell overlay in the root
   layout driven by `?sheet=<id>` on any route: it opens over the page the user is on, which stays mounted (scroll and
   state kept); a reload reopens it, Back closes it, closing returns focus to its opener, and it loads its own data
   (never through Maison). A floating card (Fiche, Menu) opened inside an open modal is portalled into it.
@@ -421,6 +431,20 @@ depends on.
   consequence, estimated vs measured). A backend error text changes in `errors.py` and `fr.ts` together
   (`codes.test.ts`); `labels.py` text is the Overkiz execution label pinned by the Sauter golden fixture, so
   a pending label is reworded on the web only (`REWORDED` in `codes.test.ts`).
+- **Client caches** (`#lib/stores/history`, `roomdata`, `weather`; a wall tablet goes weeks without a reload): every
+  room-cache key comes from `#lib/cacheKeys` and reads `<series>#<variant>`. A history key holds the room, the logical
+  window (`day`, `week`, `month`, `last`), its anchor (Paris midnight or the bucket of now), the step and the sorted
+  unique radiator ids, so a radiator move is a new key (asked at once) and a rename or reorder is not; Maison, the
+  room chart and the offline last reading build it there and share one request. Activity, room energy and duty keys
+  carry the radiators too (duty also each radiator's `power_w`); weather follows the place only. A rolling 7 j / 30 j
+  activity window ends at the 5-minute bucket of now and starts its fixed duration before it (today starts at Paris
+  midnight): one request per 5 minutes, not per tick; duty is asked on the day range only. Each cache keeps the
+  current and previous key per series, at most 64 series (weather 16), and every key a mounted reader holds
+  (`hold(key)` from an `$effect`, its release the cleanup): at most 2 × 64 values per cache plus held keys, and
+  never more timestamps, retry states or requests than keys (the 30-day acceptance run: `web/src/lib/stores/retention.test.ts`).
+  A value leaves with its timestamp, request and retry state; an answer for a dropped key, a reset session (logout),
+  an older place or a superseded request writes nothing. A failed background read waits `retryAt` (30 s doubling to
+  10 min, jittered) before the next try; never use it for heating writes.
 - **« Détails techniques »** (`#lib/stores/detail.svelte.ts`, `<html data-detail>` before first paint) only
   moves L1/L2 content up one depth (open `detail` disclosures, live power via `livePower`, inline radiator
   facts via `detailFacts`); it never changes a format, adds a panel or shifts the page.

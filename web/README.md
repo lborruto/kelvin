@@ -51,6 +51,11 @@ Weather pieces (Plan 14): `settings/PlaceSearch` (an APG combobox over `POST /ap
 `#lib/stores/weather.svelte.ts` (the snapshot's and SSE's `weather`, the hourly cache per window and
 place) and the words in `#lib/weather.ts`. Nothing about weather shows without a place.
 
+Room data caches: `#lib/cacheKeys` builds every key of the room history, activity, room energy and duty caches
+(`#lib/stores/history.svelte.ts`, `#lib/stores/roomdata.svelte.ts`) from the room, the window, the step and the
+radiators; `#lib/stores/retention.ts` bounds them (current and previous key per series, held keys kept) and spaces
+out retries of failed reads. CLAUDE.md « Client caches » has the rules.
+
 School holidays: `settings/HolidaysPanel` (Réglages › Vacances scolaires: the zone, the upcoming holidays,
 the calendar's source), the store `#lib/stores/holidays.svelte.ts` (the snapshot's and SSE's `holidays`:
 which radiators run their holiday programme, which have one) and the words and rules in `#lib/holidays.ts`

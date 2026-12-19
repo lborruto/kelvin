@@ -8,7 +8,7 @@ import BillWidget from './BillWidget.svelte';
 const report = (last: string | null) =>
   ({
     linky: true, tariff: true, last_day: last, buckets: [], projection: null,
-    period: { kwh: 412.6, eur: 131.87, energy_eur: 120, subscription_eur: 11.87 }
+    period: { from: '2026-12-01', to: '2027-01-01', kwh: 412.6, eur: 131.87, energy_eur: 120, subscription_eur: 11.87 }
   }) as unknown as EnergyReport;
 const NOW = Date.parse('2026-12-18T10:00:00Z');
 

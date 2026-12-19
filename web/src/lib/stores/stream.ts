@@ -75,10 +75,11 @@ export function connectStream(store: HouseStore, opts: StreamOptions = {}): () =
 
   function listen(source: EventSource, name: string, apply: (data: never) => void) {
     source.addEventListener(name, (e) => {
-      if (es === source) {
-        arm(source);
-        heardAt = now();
-      }
+      // A retired source (replaced, gone offline, or the whole stream torn down) says nothing any more: its late
+      // events would undo the current source's snapshot (CODE §4).
+      if (closed || es !== source) return;
+      arm(source);
+      heardAt = now();
       store.heard();
       apply(JSON.parse((e as MessageEvent).data) as never);
     });
@@ -86,11 +87,11 @@ export function connectStream(store: HouseStore, opts: StreamOptions = {}): () =
 
   function fail(source: EventSource) {
     source.close();
-    if (es === source) {
-      es = null;
-      disarm();
-    }
-    if (closed) return;
+    // Only the current source's failure counts: a retired one's error must not ask auth again nor schedule a retry
+    // over the current connection (CODE §4).
+    if (closed || es !== source) return;
+    es = null;
+    disarm();
     opts.onError?.();
     store.connection = 'reconnecting';
     if (timer) cancel(timer);

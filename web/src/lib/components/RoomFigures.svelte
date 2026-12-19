@@ -1,10 +1,12 @@
 <script lang="ts">
   import { api } from '#lib/api/client.js';
+  import { roomEnergyKey } from '#lib/cacheKeys.js';
   import { addDays, spanLabel } from '#lib/energy.js';
   import { fmtEurExact, fmtHours, fmtKwhExact, fmtPct, fmtPct1, matchParts } from '#lib/format.js';
   import { m } from '#lib/i18n/index.js';
   import { ROUTES } from '#lib/paths.js';
   import { provenance } from '#lib/provenance.js';
+  import { house } from '#lib/stores/house.svelte.js';
   import { roomEnergy } from '#lib/stores/roomdata.svelte.js';
   import { weather } from '#lib/stores/weather.svelte.js';
   import { roomRows, roomValue, roomWhy, thinText } from '#lib/weatherCost.js';
@@ -24,11 +26,13 @@
   }
   let { roomId, days, now, rangeLabel, duty }: Props = $props();
   // Half-hour figures cannot change faster than their half-hours: one key per half-hour of now.
-  let key = $derived(`${roomId}|${days}|${Math.floor(now / 1_800_000)}`);
+  // The room's radiators are part of the key (`#lib/cacheKeys`): a radiator moved in or out is asked at once.
+  let key = $derived(roomEnergyKey(roomId, days, now, house.room(roomId)?.radiator_ids ?? []));
   $effect(() => {
     const [id, d] = [roomId, days];
     roomEnergy.load(key, () => api.roomEnergy(id, d));
   });
+  $effect(() => roomEnergy.hold(key));
   let entry = $derived(roomEnergy.data[key]);
   let v = $derived(entry?.value ?? null);
   let est = $derived(!!v && (v.interpolated || v.apportioned));
