@@ -1829,6 +1829,7 @@ export const fr = {
     energyMissingHint: 'Les pièces restent pilotables.',
     houseMenu: 'Actions maison',
     billTitle: (month: string, day: number) => `${month}, jusqu’au ${day === 1 ? '1er' : int(day)}`,
+    billAsOf: (ago: string) => `actualisé ${ago}`,
     billSub: 'abonnement inclus',
     billEnd: (eur: string) => `≈${NB}${eur} fin du mois`,
     billDays: (n: number, of: number) => `Linky${NB}: ${int(n)} / ${int(of)} jours`,

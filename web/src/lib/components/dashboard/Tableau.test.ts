@@ -9,6 +9,7 @@ import { announcer } from '#lib/stores/announcer.svelte.js';
 import { dashboardEnergy } from '#lib/stores/dashboardEnergy.svelte.js';
 import { holidays } from '#lib/stores/holidays.svelte.js';
 import { weather } from '#lib/stores/weather.svelte.js';
+import { today } from '#lib/today.svelte.js';
 import { VIEW } from '#lib/weather.fixture.js';
 import { FORECAST, HIDDEN, forecastView } from '#lib/weatherModel.fixture.js';
 import Tableau from './Tableau.svelte';
@@ -17,11 +18,16 @@ const NB = ' ';
 const media = vi.hoisted(() => ({ desktop: { matches: false } }));
 vi.mock('#lib/media.svelte.js', () => media);
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
-vi.mock('#lib/today.svelte.js', () => ({ today: { iso: '2026-10-13' } }));
+// The real Paris day, on a clock the tests move (a month turning over, CODE §1).
+const day = vi.hoisted(() => ({ t: Date.parse('2026-10-13T11:48:00Z') }));
+vi.mock('#lib/today.svelte.js', async () => {
+  const { Today } = await vi.importActual<typeof import('#lib/today.svelte.js')>('#lib/today.svelte.js');
+  return { today: new Today(() => day.t) };
+});
 vi.mock('#lib/stores/history.svelte.js', () => ({ history: { data: {}, load: vi.fn() } }));
 const report = {
   linky: true, tariff: true, last_day: '2026-10-12', from: '2026-09-01', to: '2026-11-01',
-  period: { eur: 100.22, energy_eur: 80, subscription_eur: 20.22, kwh: 300.4 },
+  period: { from: '2026-10-01', to: '2026-11-01', eur: 100.22, energy_eur: 80, subscription_eur: 20.22, kwh: 300.4 },
   total: { kwh: 38.2, eur: 10.22 },
   buckets: [{ key: '2026-09', eur: 118.4, kwh: 410 }, { key: '2026-10', eur: 100.22, kwh: 300.4 }],
   projection: { month: { key: '2026-10', kwh: 640, eur: 194.8 } }
@@ -77,6 +83,8 @@ const standard = () =>
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(NOW);
+  day.t = NOW;
+  today.check();
   applyLocale('fr');
   media.desktop.matches = false;
   for (const f of Object.values(api)) f.mockReset();
@@ -682,5 +690,86 @@ describe('Maison « Demain »: tomorrow’s heating cost (Plan 15)', () => {
     const fig = within(tomorrow()).getByRole('button', { name: '—, détails' });
     await fireEvent.click(fig);
     expect(await screen.findByText('pas assez de jours de chauffage pour l’instant')).toBeInTheDocument();
+  });
+});
+
+describe('Maison: the bill across a month end (CODE §1)', () => {
+  const dec = { ...report, last_day: '2026-12-30', from: '2026-11-01', to: '2027-01-01',
+    period: { ...report.period, from: '2026-12-01', to: '2027-01-01', eur: 42, energy_eur: 30, subscription_eur: 12 },
+    buckets: [{ key: '2026-12', eur: 42, kwh: 120 }], projection: null };
+  const jan = { ...report, last_day: null, from: '2026-12-01', to: '2027-02-01',
+    period: { ...report.period, from: '2027-01-01', to: '2027-02-01', eur: 0.31, energy_eur: 0, subscription_eur: 0.31 },
+    buckets: [{ key: '2026-12', eur: 42, kwh: 120 }], projection: null };
+  const shown = (c: HTMLElement) => seen(c.querySelector('.phone-energy')) + ' ' + seen(c.querySelector('.chips'));
+
+  it('December’s €42 never appears under January: delayed, failed, then recovered without navigating', async () => {
+    const T0 = Date.parse('2026-12-31T22:50:00Z');
+    vi.setSystemTime(T0);
+    day.t = T0;
+    today.check();
+    api.energyReport.mockImplementation((_f: string, _t: string, g: string) => Promise.resolve(g === 'month' ? dec : report));
+    standard();
+    const { container } = render(Tableau);
+    await settle();
+    expect(container.querySelector('.bill')).toHaveTextContent('Décembre, jusqu’au 30');
+    expect(shown(container)).toMatch(/42/);
+    // Midnight in Paris; January's report held.
+    let answer!: { ok: (v: unknown) => void; ko: (e: unknown) => void };
+    api.energyReport.mockImplementation((_f: string, _t: string, g: string) =>
+      g === 'month' ? new Promise((ok, ko) => (answer = { ok, ko })) : Promise.resolve(report)
+    );
+    day.t = Date.parse('2026-12-31T23:00:30Z');
+    vi.setSystemTime(day.t);
+    today.check();
+    flushSync();
+    expect(shown(container)).not.toMatch(/42/);
+    expect(container.querySelector('.bill')).toBeNull(); // a skeleton holds its place
+    await settle();
+    expect(shown(container)).not.toMatch(/42/);
+    answer.ko(new Error('down'));
+    await settle();
+    expect(screen.getByText('Facture du mois indisponible')).toBeInTheDocument();
+    expect(shown(container)).not.toMatch(/42/);
+    api.energyReport.mockImplementation((_f: string, _t: string, g: string) => Promise.resolve(g === 'month' ? jan : report));
+    await fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
+    await settle();
+    expect(container.querySelector('.bill')).toHaveTextContent('Janvier');
+    expect(seen(container.querySelector('.bill .big'))).toMatch(/^0,31/);
+    // December's bucket is last month's line, named as December's.
+    expect(container.querySelector('.bill')).not.toHaveTextContent(/Janvier.*42/);
+  });
+
+  it('a failed refresh keeps the bill with its age, never zero', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    vi.setSystemTime(NOW);
+    media.desktop.matches = true;
+    standard();
+    const { container } = render(Tableau);
+    await settle();
+    api.energyReport.mockRejectedValue(new Error('down'));
+    vi.setSystemTime(NOW + 2 * 3_600_000);
+    day.t = NOW + 2 * 3_600_000;
+    dashboardEnergy.load(today.iso);
+    await settle();
+    vi.advanceTimersByTime(30_000); // Maison's own clock ticks
+    flushSync();
+    expect(seen(container.querySelector('.bill .big'))).toMatch(/^100/);
+    expect(container.querySelector('.bill')).toHaveTextContent('actualisé il y a 2 h');
+  });
+
+  it('report and alert details held 15 s: rooms and their controls stay, no whole-page error', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    vi.setSystemTime(NOW);
+    api.energyReport.mockReturnValue(new Promise(() => {}));
+    api.alerts.mockReturnValue(new Promise(() => {}));
+    standard();
+    alerts.applySummary({ active: 1, highest: 'warn' });
+    const { container } = render(Tableau);
+    await vi.advanceTimersByTimeAsync(15_000);
+    flushSync();
+    expect(screen.queryByText('Kelvin ne répond pas')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Augmenter Chambre 1 · Confort' })).toBeInTheDocument();
+    expect(seen(container.querySelector('.as'))).toMatch(/^1 alerte$/);
+    expect(container.querySelector('.phone-energy .skeleton')).not.toBeNull();
   });
 });
