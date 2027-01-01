@@ -47,7 +47,8 @@
     min-width: 0;
     padding: 16px 18px;
     border-radius: var(--r-widget);
-    background: var(--s1);
+    background: var(--sheen) var(--s1);
+    box-shadow: var(--card-edge);
     overflow: hidden;
   }
   .w.sm {

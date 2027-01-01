@@ -4,8 +4,7 @@ import { addDays, parisAt, parisDay } from './clock';
 test.describe.configure({ mode: 'serial' });
 
 const H = { 'X-Kelvin': '1' };
-// Maison says the grid signals in its Réseau chip, « Demain » and the « Maintenant » card (Tempo only when Tempo is in force).
-const chips = (page: Page) => page.getByRole('group', { name: 'Résumés' });
+// Maison says today's grid signals in the « Maintenant » card and tomorrow's in « Demain » (Tempo only when Tempo is in force).
 const daysAgo = (n: number) => addDays(parisDay(Date.now()), -n);
 
 interface TariffView {
@@ -58,7 +57,6 @@ test('an HC/HP home sees EcoWatt and no Tempo colour', async ({ page }) => {
   const orange = grid.ecowatt.days.find((d) => d.level === 2)!.date;
   await page.clock.setFixedTime(parisAt(addDays(orange, -1), 12));
   await page.goto('/');
-  await expect(chips(page)).toContainText('EcoWatt orange demain');
   await expect(page.getByRole('region', { name: 'Demain' })).toContainText('EcoWatt orange');
   await expect(page.getByRole('main')).not.toContainText(/Tempo|Bleu|Blanc|Rouge/);
   await page.goto('/energy');
@@ -151,5 +149,5 @@ test('in English', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('kelvin-locale', 'en'));
   await page.goto('/');
   await expect(page.getByRole('region', { name: 'Now' })).toContainText(/Tempo (Blue|White|Red) day|today’s Tempo colour isn’t known yet/);
-  await expect(page.getByRole('group', { name: 'Summary' })).toContainText('EcoWatt orange tomorrow');
+  await expect(page.getByRole('region', { name: 'Tomorrow' })).toContainText('EcoWatt orange');
 });

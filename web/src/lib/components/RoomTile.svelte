@@ -1,18 +1,19 @@
-<!-- A room on the Maison tableau (spec §3 « RoomTile » / « RoomWidget », §4 « Tile gestures »). Two layouts:
-     `tile` (phone, 2 columns: a 36 px glyph disc and the 26 px reading on top, the name, one status line, then
-     the compact −/+) and `widget` (desktop column: the glyph, the name and a 32 px reading, the status, the
-     −/+ and the mini sparkline). Tapping the tile body opens the room sheet (one link stretched over it, named
-     by `ariaLabel`); the −/+ and any action sit above that link and act directly. The glyph disc is heat only
-     while the room heats. Variants: `off` (no stepper: `note` « La pièce ne chauffe pas. »), `absence` (cool,
-     no stepper), `readonly` (no control, the chip), `offline` (the calm full-width variant: plug, faint name,
-     « Hors ligne depuis 04:07 », the hint; never red, no temperature). The screen composes the status words
-     (`roomStatus`) and the control (`primarySetpoint` + Stepper); the tile only lays them out. The reading rolls
-     to its new value (`Tick`), never on first render. Heat lives: while the room heats, the disc carries an aura
-     (a soft glow that breathes and one ring that leaves it), fading in and out with the state; nothing else loops.
+<!-- A room on the Maison tableau (spec §3 « RoomTile », §4 « Tile gestures »). Two layouts:
+     `card` (phone and desktop): one full-width card per room. Top row: the glyph disc, the name over the state words,
+     then the measured reading, named « dans la pièce ». Under it one row: the −/+ (or the note that replaces it)
+     and, right, the room's one action (`action`: « Chauffer… »). `spark` adds today's sparkline (desktop). The top
+     row keeps its height whatever the state says, so the −/+ never moves under a finger. Tapping the card opens the
+     room sheet (one link stretched over it, named by `ariaLabel`); the −/+ and the action sit above that link and act
+     directly. Variants: `off` (the `note` « La pièce ne chauffe pas. » in the −/+'s place), `absence` (cool, no −/+),
+     `readonly` (no control, the chip), `offline` (the calm one-line variant: plug, faint name, « Hors ligne depuis
+     04:07 », the hint; never red, no temperature). The screen composes the status words (`roomStatus`) and the
+     control (`primarySetpoint` + Stepper); the card only lays them out. The reading rolls to its new value (`Tick`),
+     never on first render. While the room heats its flame is lit: filled, in heat, moving a little like a flame does;
+     nothing else loops.
      `wall` (« Écran maison », TABLET §2): one box per room in a stable grid, the same places for every state: the
      name (two lines) with the glyph, the measured reading (48 px) « dans la pièce », the state words (two lines
      held), the −/+ (or a note), then one line under it (`foot`: « Confort à 21,0 °C dès 06:15 », or the command's
-     tag). Calm at rest: the disc turns heat once (one colour transition) and stays still, with words; no aura loops.
+     tag). Calm at rest: the flame lights up once (one colour transition) and stays still, with words; nothing loops.
      Offline keeps its box and place (plug, faint name, « Hors ligne depuis … », no reading, no −/+). -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
@@ -38,18 +39,20 @@
     heating?: boolean;
     glyph?: IconName;
     variant?: 'normal' | 'off' | 'absence' | 'readonly' | 'offline';
-    layout?: 'tile' | 'widget' | 'wall';
+    layout?: 'card' | 'wall';
     /** Wall layout: the line under the control (the Éco « Confort à … dès … »), held empty so nothing moves. */
     foot?: string;
-    /** Replaces the control (« Ne chauffe pas », « jusqu’à dim. 18:00 »). */
+    /** Replaces the control (« La pièce ne chauffe pas. », « jusqu’à dim. 18:00 »). */
     note?: string;
     /** Offline: the second sentence (« Radiateur hors tension ou hors de portée »). */
     hint?: string;
     /** The chip of a read-only room (« Lecture seule »). */
     chip?: string;
-    /** The −/+ (a Stepper, `size="sm"` on tiles, `block`). */
+    /** The −/+ (a Stepper, `block`). */
     control?: Snippet;
-    /** Under the control (widget): the MiniSpark. */
+    /** Card: the room's one action, right of the −/+ or the note (« Chauffer… »). */
+    action?: Snippet;
+    /** Card, last: the MiniSpark. */
     spark?: Snippet;
     /** A PendingTag (sending, confirmed, failed with Réessayer), above the link. */
     tag?: Snippet;
@@ -60,14 +63,16 @@
   }
   let {
     name, href, ariaLabel, reading, lead = '', tone = 'tx', rest = '', pending = false, heating = false, glyph,
-    variant = 'normal', layout = 'tile', note, hint, chip, control, spark, tag, readingCaption, foot, class: cls = ''
+    variant = 'normal', layout = 'card', note, hint, chip, control, action, spark, tag, readingCaption, foot, class: cls = ''
   }: Props = $props();
+  // The dot stays at the end of the words before it: a wrapped state line never starts with « · ».
+  const NB = '\u00a0';
   let icon = $derived<IconName>(glyph ?? (variant === 'off' ? 'power' : variant === 'absence' ? 'away' : variant === 'offline' ? 'plug-off' : 'flame'));
   let disc = $derived(heating && variant === 'normal' ? 'heat' : variant === 'absence' ? 'cool' : '');
 </script>
 
 {#if layout === 'wall'}
-  <article class="rt wall {variant} {cls}" class:heat={disc === 'heat'}>
+  <article class="rt wall {variant} {cls}">
     <div class="wtop">
       <a class="cover n" {href} aria-label={ariaLabel}>{name}</a>
       <span class="ti {disc}" aria-hidden="true"><Icon name={icon} size={22} /></span>
@@ -78,7 +83,7 @@
     {:else}
       <span class="wt num" aria-hidden="true"><Tick text={fmtTempShort(reading)} value={reading} />{#if readingCaption}<small class="rc">{readingCaption}</small>{/if}</span>
       <span class="ws sw" aria-hidden="true">{#key `${lead}|${rest}`}<span class="s" class:pending in:fade={{ duration: dur(T.state) }}
-            out:fade={{ duration: dur(T.state) }}>{#if tone === 'warm'}<Icon name="flame" size={16} />{/if}<span class="lead {tone}">{lead}</span>{#if rest}<span class="sep">{' · '}</span>{rest}{/if}</span>{/key}</span>
+            out:fade={{ duration: dur(T.state) }}>{#if tone === 'warm'}<Icon name="flame" size={16} />{/if}<span class="lead {tone}">{lead}</span>{#if rest}<span class="sep">{`${NB}· `}</span>{rest}{/if}</span>{/key}</span>
     {/if}
     {#if chip}<span class="chip solid above">{chip}</span>{/if}
     <div class="wctl">
@@ -88,33 +93,37 @@
     <div class="wfoot">{#if tag}<div class="above">{@render tag()}</div>{:else if foot}<p>{foot}</p>{/if}</div>
   </article>
 {:else if variant === 'offline'}
-  <article class="rt offline {layout} {cls}">
+  <article class="rt offline card {cls}">
     <span class="ti" aria-hidden="true"><Icon name="plug-off" size={18} /></span>
-    <div class="tx">
+    <div class="who">
       <a class="cover n" {href} aria-label={ariaLabel}>{name}</a>
-      <span class="s faint">{lead}{#if hint}<span class="sep">{' · '}</span><span class="hint">{hint}</span>{/if}</span>
+      <span class="s faint">{lead}{#if hint}<span class="sep">{`${NB}· `}</span><span class="hint">{hint}</span>{/if}</span>
       {#if tag}<div class="above">{@render tag()}</div>{/if}
     </div>
   </article>
 {:else}
-  <article class="rt {layout} {variant} {cls}" class:has-ctl={!!control && variant === 'normal'}>
+  <article class="rt card {variant} {cls}">
     <div class="top">
-      <span class="ti {disc}" aria-hidden="true"><span class="aura"></span><Icon name={icon} size={layout === 'widget' ? 18 : 17} /></span>
-      {#if layout === 'widget'}<a class="cover n" {href} aria-label={ariaLabel}>{name}</a>{/if}
-      <span class="t num" class:t-widget={layout === 'widget'} aria-hidden="true"><Tick text={fmtTempShort(reading)} value={reading} />{#if readingCaption}<small
+      <span class="ti {disc}" aria-hidden="true"><Icon name={icon} size={disc === 'heat' ? 22 : 20} /></span>
+      <div class="who">
+        <a class="cover n" {href} aria-label={ariaLabel}>{name}</a>
+        <!-- New state words (« Éco… » → « En chauffe… ») cross-fade in place over the old ones; never on first render. -->
+        <span class="sw" aria-hidden="true">{#key `${lead}|${rest}`}<span class="s" class:pending in:fade={{ duration: dur(T.state) }}
+              out:fade={{ duration: dur(T.state) }}><span class="lead {tone}">{lead}</span>{#if rest}<span class="sep">{`${NB}· `}</span>{rest}{/if}</span>{/key}</span>
+      </div>
+      <span class="t num" aria-hidden="true"><Tick text={fmtTempShort(reading)} value={reading} />{#if readingCaption}<small
           class="rc">{readingCaption}</small>{/if}</span>
-    </div>
-    <div class="mid">
-      {#if layout === 'tile'}<a class="cover n" {href} aria-label={ariaLabel}>{name}</a>{/if}
-      <!-- New state words (« Éco… » → « En chauffe… ») cross-fade in place over the old ones; never on first render. -->
-      <span class="sw" aria-hidden="true">{#key `${lead}|${rest}`}<span class="s" class:pending in:fade={{ duration: dur(T.state) }}
-            out:fade={{ duration: dur(T.state) }}><span class="lead {tone}">{lead}</span>{#if rest}<span class="sep">{' · '}</span>{rest}{/if}</span>{/key}</span>
     </div>
     {#if chip}<span class="chip solid above">{chip}</span>{/if}
     <!-- Only a normal room takes −/+: off, absence and read-only never render a control, even if one is passed
          (a command that cannot work is absent). Offline renders neither control nor note. -->
-    {#if control && variant === 'normal'}<div class="ctl above">{@render control()}</div>
-    {:else if note}<p class="note-line">{note}</p>{/if}
+    {#if (control && variant === 'normal') || note}
+      <div class="row">
+        {#if control && variant === 'normal'}<div class="ctl above">{@render control()}</div>
+        {:else}<p class="note-line">{note}</p>{/if}
+        {#if action}<div class="act above">{@render action()}</div>{/if}
+      </div>
+    {/if}
     {#if tag}<div class="above">{@render tag()}</div>{/if}
     {#if spark}<div class="spark">{@render spark()}</div>{/if}
   </article>
@@ -125,19 +134,15 @@
     position: relative;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 12px;
     min-width: 0;
-    padding: 12px;
-    border-radius: var(--r-tile);
-    background: var(--s1);
+    padding: 14px 16px 16px 14px;
+    border-radius: var(--r-widget);
+    background: var(--sheen) var(--s1);
+    box-shadow: var(--card-edge);
     transition:
       background-color var(--t-state) ease,
       transform var(--t-state) var(--ease-out);
-  }
-  .rt.widget {
-    gap: 0;
-    padding: 16px;
-    border-radius: var(--r-widget);
   }
   @media (hover: hover) {
     .rt:has(.cover:hover) {
@@ -180,21 +185,26 @@
     position: relative;
     z-index: 1;
   }
+  /* The top row: 56 px whatever the state says (a name and two lines of state words), so the −/+ under it keeps its
+     place when a command's cue (« En attente du radiateur ») takes the state line. */
   .top {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 10px;
-  }
-  .widget .top {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
+    gap: 12px;
+    min-height: 56px;
+  }
+  .who {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
   }
   .ti {
     display: grid;
     place-items: center;
     flex: none;
-    width: 36px;
-    height: 36px;
+    width: 46px;
+    height: 46px;
     border-radius: 50%;
     background: var(--s2);
     color: var(--mu);
@@ -203,91 +213,46 @@
       background-color var(--t-focal) var(--ease-out),
       color var(--t-focal) var(--ease-out);
   }
-  .ti > :global(svg) {
-    position: relative;
+  /* Heat at work: the flame is filled and sways a little from its base (transform only, a few per cent). Never on a
+     room that is not heating; still under reduced motion and on the wall display. */
+  .ti.heat {
+    color: var(--heat);
   }
-  /* Heat at work (the room sheet's aura in small): a glow behind the disc that breathes and one ring leaving it.
-     Opacity and scale only, on pseudo-elements; the wrapper fades with the state. Never on a room that is not
-     heating; under reduced motion a still glow remains. */
-  .aura {
-    position: absolute;
-    inset: 0;
-    border-radius: 50%;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity var(--t-focal) var(--ease-out);
+  .ti.heat > :global(svg) {
+    fill: currentColor;
+    transform-origin: 50% 88%;
   }
-  .aura::before,
-  .aura::after {
-    content: '';
-    position: absolute;
-    border-radius: 50%;
+  .card .ti.heat > :global(svg) {
+    animation: tile-flame 2.8s ease-in-out infinite;
   }
-  /* The ember and the ring keep their place in the breath while the aura fades out (paused, never reset), so a room
-     stopping to heat fades over --t-focal instead of popping to a still glow first. */
-  .aura::before {
-    inset: -10px;
-    animation: kv-ember 3.6s ease-in-out infinite paused;
-    background: radial-gradient(closest-side, color-mix(in srgb, var(--heat) 55%, transparent) 55%, transparent);
-  }
-  .aura::after {
-    inset: 0;
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--heat) 70%, transparent);
-    opacity: 0;
-    animation: rt-ring 3.6s var(--ease-out) infinite paused;
-  }
-  .ti.heat .aura {
-    opacity: 1;
-  }
-  .ti.heat .aura::before,
-  .ti.heat .aura::after {
-    animation-play-state: running;
-  }
-  @keyframes rt-ring {
-    0% {
-      opacity: 0.7;
-      transform: scale(1);
-    }
-    70%,
+  @keyframes tile-flame {
+    0%,
     100% {
-      opacity: 0;
-      transform: scale(1.55);
+      transform: none;
+    }
+    30% {
+      transform: scale(0.96, 1.07) rotate(-1.5deg);
+    }
+    62% {
+      transform: scale(1.03, 0.96) rotate(1.5deg);
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .aura::before {
-      animation: none;
-      opacity: 0.7;
-    }
-    .aura::after {
+    .card .ti.heat > :global(svg) {
       animation: none;
     }
-  }
-  .widget .ti {
-    width: 40px;
-    height: 40px;
-  }
-  .ti.heat {
-    background: var(--heat);
-    color: var(--heat-ink);
   }
   .ti.cool {
     color: var(--cool);
   }
+  /* The measured value named where it stands, right-aligned with its word. */
   .t {
-    font-size: 26px;
+    display: grid;
+    justify-items: end;
+    font-size: 32px;
     font-weight: 600;
     letter-spacing: -0.03em;
     line-height: 1;
-  }
-  .t.t-widget {
-    margin-left: auto;
-    font-size: 32px;
-  }
-  /* « dans la pièce » under the reading: the measured value named where it stands (right-aligned with it). */
-  .t:has(.rc) {
-    display: grid;
-    justify-items: end;
   }
   .rc {
     margin-top: 3px;
@@ -298,45 +263,26 @@
     line-height: 1.2;
     white-space: nowrap;
   }
-  /* A tile with −/+ keeps two lines for its state words: the command's cue (« Envoi dans un instant », « En attente
-     du radiateur », « Consigne confirmée ») takes the state line's place and never moves the control. */
-  .tile.has-ctl .sw {
-    min-height: calc(2 * 1.3 * 12.5px);
-  }
-  .widget .n {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-weight: 600;
-  }
-  .mid {
-    display: grid;
-    min-width: 0;
-  }
-  /* A long name (« Chambre des enfants ») and a long state (« En chauffe · Confort à 06:15 ») take a second line on
-     a phone tile rather than losing their end; the control sits at the tile's foot, so the −/+ of a row stay level. */
-  .tile .n {
+  /* A long name (« Chambre des enfants ») and a long state (« En chauffe · Confort à 21,0° dès 06:15 ») take a second
+     line on a phone rather than losing their end. */
+  .card .n {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     line-clamp: 2;
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 600;
     line-height: 1.2;
     overflow: hidden;
     overflow-wrap: anywhere;
   }
-  .tile .s {
+  .card .s {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     line-clamp: 2;
     white-space: normal;
-  }
-  .tile .ctl,
-  .tile .note-line {
-    margin-top: auto;
+    text-wrap: balance;
   }
   /* The state words' cell: the leaving and the arriving words share it while they cross-fade. */
   .sw {
@@ -353,12 +299,8 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     color: var(--mu);
-    font-size: 12.5px;
-    line-height: 1.3;
-  }
-  .widget .s {
-    margin-top: 6px;
     font-size: 13px;
+    line-height: 1.3;
   }
   .s.pending {
     text-decoration: underline dashed var(--mu);
@@ -379,27 +321,26 @@
   .lead.tx {
     color: var(--mu);
   }
-  .ctl {
-    min-width: 0;
-  }
-  .widget .ctl,
-  .widget .note-line {
-    margin-top: 14px;
-  }
-  .note-line {
+  /* The −/+ takes the width, the action its own. */
+  .row {
     display: flex;
     align-items: center;
-    height: 40px;
+    gap: 8px;
+    min-height: 44px;
+  }
+  .ctl,
+  .note-line {
+    flex: 1;
+    min-width: 0;
+  }
+  .act {
+    flex: none;
+  }
+  .note-line {
     margin: 0;
     color: var(--mu);
-    font-size: 12.5px;
-  }
-  .widget .note-line {
-    height: 44px;
     font-size: 13px;
-  }
-  .spark {
-    margin-top: 12px;
+    line-height: 1.3;
   }
   .chip {
     align-self: flex-start;
@@ -409,24 +350,12 @@
     flex-direction: row;
     align-items: center;
     gap: 12px;
-    min-height: 64px;
-    padding: 14px;
+    padding: 10px 16px 10px 14px;
     background: transparent;
     box-shadow: inset 0 0 0 1px var(--line);
   }
-  .rt.offline.widget {
-    flex-direction: column;
-    align-items: flex-start;
-    padding: 16px;
-  }
   .offline .ti {
-    width: 40px;
-    height: 40px;
     color: var(--fa);
-  }
-  .offline .tx {
-    display: grid;
-    min-width: 0;
   }
   .offline .n {
     color: var(--fa);
@@ -474,10 +403,7 @@
     width: 44px;
     height: 44px;
   }
-  /* Calm at rest: the disc's colour changes once (its own transition) and the flame stays still. */
-  .wall .aura {
-    display: none;
-  }
+  /* Calm at rest: the flame lights up once and stays still. */
   .wt {
     display: flex;
     align-items: baseline;
@@ -521,7 +447,6 @@
     min-width: 0;
   }
   .wall .note-line {
-    height: auto;
     font-size: 16px;
   }
   .wfoot {

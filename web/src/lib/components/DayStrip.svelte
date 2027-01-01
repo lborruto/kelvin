@@ -181,7 +181,8 @@
     background: repeating-linear-gradient(135deg, var(--field) 0 1.5px, transparent 1.5px 4px), var(--in);
   }
   .mini.locked .blk {
-    background: color-mix(in srgb, var(--heat) 50%, var(--s1));
+    background: transparent;
+    box-shadow: inset 0 0 0 1.5px var(--heat);
   }
   /* Unsent edits: the dashed signature around the day's picture. */
   .mini.ed {

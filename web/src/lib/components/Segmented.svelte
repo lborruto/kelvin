@@ -92,7 +92,7 @@
      Each segment's hit area reaches 44 px (.hit). A view choice: arrows select (the Command Keyboard Rule). */
   .seg {
     /* Raised and touchable: a top highlight, a tight contact shadow and a soft one below. Never a halo. */
-    --seg-face: linear-gradient(#404047, var(--s3));
+    --seg-face: linear-gradient(#424246, var(--s3));
     --seg-raise: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 1px 1px rgba(0, 0, 0, 0.4), 0 4px 10px -3px rgba(0, 0, 0, 0.65);
     position: relative;
     display: inline-flex;

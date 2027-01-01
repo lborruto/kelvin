@@ -906,7 +906,8 @@
     gap: 12px 18px;
     margin-bottom: var(--gap-w);
     padding: 18px;
-    background: var(--s1);
+    background: var(--sheen) var(--s1);
+    box-shadow: var(--card-edge);
     border-radius: var(--r-widget);
   }
   .invite .glyph {
@@ -1024,7 +1025,8 @@
   .panels > :global(.panel) {
     padding: 16px 18px;
     border-radius: var(--r-widget);
-    background: var(--s1);
+    background: var(--sheen) var(--s1);
+    box-shadow: var(--card-edge);
   }
   .panels > :global(.panel) :global(h2) {
     font-size: 15px;
@@ -1103,7 +1105,8 @@
     align-content: start;
     gap: 12px;
     padding: 16px 18px;
-    background: var(--s1);
+    background: var(--sheen) var(--s1);
+    box-shadow: var(--card-edge);
   }
   /* As tall as the real Résumé on a phone (282 px with the outdoor line); beside the bars it takes the row's height. */
   @container board (max-width: 639px) {
@@ -1191,7 +1194,8 @@
     min-width: 0;
     padding: 16px 18px;
     border-radius: var(--r-widget);
-    background: var(--s1);
+    background: var(--sheen) var(--s1);
+    box-shadow: var(--card-edge);
   }
   .cards > :global(.panel) :global(h3) {
     font-size: var(--fs-label);
@@ -1255,7 +1259,8 @@
   .where-wrap > :global(.panel) {
     padding: 18px 20px;
     border-radius: var(--r-widget);
-    background: var(--s1);
+    background: var(--sheen) var(--s1);
+    box-shadow: var(--card-edge);
   }
   .where-wrap :global(.panel h2) {
     font-size: 15px;

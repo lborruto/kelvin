@@ -146,7 +146,8 @@
     padding: 10px 14px;
     border: 0;
     border-radius: 16px;
-    background: var(--s1);
+    background: var(--sheen) var(--s1);
+    box-shadow: var(--card-edge);
     color: var(--tx);
     font: inherit;
     font-size: 14px;

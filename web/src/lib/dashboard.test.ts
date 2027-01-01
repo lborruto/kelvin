@@ -5,7 +5,7 @@ import {
   freshnessText,
   houseFreshness,
   houseScope,
-  climate, climateText, ecowattTomorrow, gridNext, gridNextText, monthSpan, nextLevelText, radiatorsText, segsText,
+  climate, climateRange, ecowattTomorrow, gridToday, gridTodayText, monthSpan, nextLevelText, segsText,
   tileLine, todaySegs, type RoomFacts
 } from './dashboard';
 import type { RoomStatus } from './status';
@@ -23,48 +23,42 @@ const rad = (extra: Partial<Radiator>): Radiator => ({ id: 'a', name: 'R', tempe
 
 beforeEach(() => applyLocale('fr'));
 
-describe('climate (the Climat chip)', () => {
+describe('climate (beside « Pièces »)', () => {
   it('the range of the rooms that answer and how many heat', () => {
     const c = climate([facts({ reading: 19.6, heating: true }), facts({ reading: 19.1 }), facts({ reading: 15, offline: true })]);
     expect(c).toMatchObject({ lo: 19.1, hi: 19.6, heating: 1, offline: 1, allOff: false });
-    expect(climateText(c)).toBe('19,1–19,6° · 1 en chauffe');
-    expect(climateText(c, true)).toBe('19,1–19,6°');
+    expect(climateRange(c)).toBe('19,1–19,6°');
   });
   it('« tout éteint » when every room Kelvin drives and that answers is off', () => {
     const rooms = [facts({ off: true, reading: 19.4 }), facts({ off: true, reading: 19 }), facts({ offline: true }), facts({ controllable: false, reading: 19.2 })];
     expect(climate(rooms).allOff).toBe(true);
-    expect(climateText(climate(rooms))).toBe('19,0–19,4° · tout éteint');
     expect(climate([facts({ off: true }), facts()]).allOff).toBe(false);
     expect(climate([facts({ offline: true, off: true })]).allOff).toBe(false);
   });
-  it('no reading is « — », never 0; one reading is one figure', () => {
-    expect(climateText(climate([facts({ reading: null })]))).toBe('—');
-    expect(climateText(climate([facts({ reading: 20 })]), true)).toBe('20,0°');
+  it('no reading is no figure, never 0; one reading is one figure', () => {
+    expect(climateRange(climate([facts({ reading: null })]))).toBeNull();
+    expect(climateRange(climate([facts({ reading: 20 })]))).toBe('20,0°');
   });
   it('in English', () => {
     applyLocale('en');
-    expect(climateText(climate([facts({ reading: 19.6, heating: true }), facts({ reading: 19.1 })]))).toBe('19.1–19.6° · 1 heating');
+    expect(climateRange(climate([facts({ reading: 19.6, heating: true }), facts({ reading: 19.1 })]))).toBe('19.1–19.6°');
   });
 });
 
 describe('tileLine (what a room tile says)', () => {
-  it('Programme heating: desktop « En chauffe · Confort jusqu’à 23:00 », phone « En chauffe · → 23:00 »', () => {
-    expect(tileLine(st('comfort'), true, undefined, PROG, NOW, false)).toEqual({ lead: 'En chauffe', tone: 'warm', rest: 'Confort jusqu’à 23:00' });
-    expect(tileLine(st('comfort'), true, undefined, PROG, NOW, true)).toEqual({ lead: 'En chauffe', tone: 'warm', rest: '→ 23:00' });
-  });
-  it('Programme idle: « Confort jusqu’à 23:00 », phone « Confort → 23:00 »; heat colour only while heating', () => {
-    expect(tileLine(st('comfort'), false, undefined, PROG, NOW, false)).toEqual({ lead: 'Confort jusqu’à 23:00', tone: 'tx', rest: '' });
-    expect(tileLine(st('comfort'), false, undefined, PROG, NOW, true)).toEqual({ lead: 'Confort → 23:00', tone: 'tx', rest: '' });
+  it('Programme heating: « En chauffe · Confort jusqu’à 23:00 »; idle: « Confort jusqu’à 23:00 »; heat colour only while heating', () => {
+    expect(tileLine(st('comfort'), true, undefined, PROG, NOW)).toEqual({ lead: 'En chauffe', tone: 'warm', rest: 'Confort jusqu’à 23:00' });
+    expect(tileLine(st('comfort'), false, undefined, PROG, NOW)).toEqual({ lead: 'Confort jusqu’à 23:00', tone: 'tx', rest: '' });
   });
   it('absence: cool with its temperature; boost: warm with its end', () => {
     const away: Override = { id: 'o', kind: 'away', room_id: null, radiator_ids: ['a'], temperature: 12, ends_at: NOW / 1000 + 3600, restoring: false };
-    expect(tileLine(st('away', { lead: 'Absence', tone: 'cool' }), false, away, PROG, NOW, true)).toEqual({ lead: 'Absence', tone: 'cool', rest: `12,0${NB}°C` });
+    expect(tileLine(st('away', { lead: 'Absence', tone: 'cool' }), false, away, PROG, NOW)).toEqual({ lead: 'Absence', tone: 'cool', rest: `12,0${NB}°C` });
     const boost: Override = { ...away, kind: 'boost', temperature: 22, ends_at: Date.parse('2026-10-16T20:42:00+02:00') / 1000 };
-    expect(tileLine(st('boost', { lead: 'Chauffe temporaire', tone: 'warm' }), true, boost, PROG, NOW, true)).toEqual({ lead: 'Chauffe temp.', tone: 'warm', rest: '→ 20:42' });
+    expect(tileLine(st('boost', { lead: 'Chauffe temporaire', rest: 'jusqu’à 20:42', tone: 'warm' }), true, boost, PROG, NOW)).toEqual({ lead: 'Chauffe temporaire', tone: 'warm', rest: 'jusqu’à 20:42' });
   });
   it('off and window never take the heat colour', () => {
-    expect(tileLine(st('off', { lead: 'Arrêt', rest: '', tone: 'muted' }), true, undefined, PROG, NOW, true)).toEqual({ lead: 'Arrêt', tone: 'muted', rest: '' });
-    expect(tileLine(st('window', { lead: 'Fenêtre ouverte', rest: '', tone: 'bad' }), true, undefined, PROG, NOW, true).tone).toBe('bad');
+    expect(tileLine(st('off', { lead: 'Arrêt', rest: '', tone: 'muted' }), true, undefined, PROG, NOW)).toEqual({ lead: 'Arrêt', tone: 'muted', rest: '' });
+    expect(tileLine(st('window', { lead: 'Fenêtre ouverte', rest: '', tone: 'bad' }), true, undefined, PROG, NOW).tone).toBe('bad');
   });
 });
 
@@ -76,15 +70,6 @@ describe('programme words', () => {
   });
 });
 
-describe('the Radiateurs tile', () => {
-  it('heating count, then each radiator by its short name and reading', () => {
-    const rads = [rad({ name: 'Salon baie', temperature: 19.7, working_rate: 40 }), rad({ id: 'b', name: 'Salon entrée', temperature: 19.5, working_rate: 10 })];
-    expect(radiatorsText(rads, 'Salon', false)).toBe('2 en chauffe · baie 19,7° · entrée 19,5°');
-    expect(radiatorsText(rads, 'Salon', true)).toBe('2 à l’arrêt');
-    expect(radiatorsText([rad({ name: 'Salon', temperature: 19.7 })], 'Salon', false)).toContain('Salon 19,7°');
-  });
-});
-
 describe('grid signals', () => {
   const view = (extra: Partial<GridView> = {}): GridView => ({
     tempo: null,
@@ -92,17 +77,11 @@ describe('grid signals', () => {
     source: 'MED',
     ...extra
   });
-  it('the Réseau chip says EcoWatt orange tomorrow; « Rien à signaler » otherwise', () => {
-    expect(gridNextText(gridNext(view(), '2026-10-16'))).toBe('EcoWatt orange demain');
-    expect(gridNextText(gridNext(view({ ecowatt: { days: [], fetched_at: null } }), '2026-10-16'))).toBe('Rien à signaler');
-  });
-  it('today’s EcoWatt says its hours (it is happening now)', () => {
+  it('« Réseau » says today’s EcoWatt with its hours; tomorrow’s is « Demain »’s, so « Rien à signaler » today', () => {
     const today = view({ ecowatt: { days: [{ date: '2026-10-16', level: 3, hours: [{ start: '08:00', end: '10:00', level: 3 }] }], fetched_at: 1 } });
-    expect(gridNextText(gridNext(today, '2026-10-16'))).toBe('EcoWatt rouge aujourd’hui · 08:00–10:00');
-  });
-  it('Tempo only when the backend sends it (Tempo in force)', () => {
-    const tempo = { today: { date: '2026-10-16', colour: 'blue' as const }, tomorrow: { date: '2026-10-17', colour: 'white' as const, expected_at: null }, fetched_at: 1 };
-    expect(gridNextText(gridNext(view({ tempo, ecowatt: { days: [], fetched_at: null } }), '2026-10-16'))).toBe('Tempo Blanc demain');
+    expect(gridTodayText(gridToday(today, '2026-10-16'))).toBe('EcoWatt rouge · 08:00–10:00');
+    expect(gridTodayText(gridToday(view(), '2026-10-16'))).toBe('Rien à signaler');
+    expect(gridTodayText(gridToday(null, '2026-10-16'))).toBe('Rien à signaler');
   });
   it('tomorrow’s EcoWatt with its hours; null when not published', () => {
     expect(ecowattTomorrow(view(), '2026-10-16')).toEqual({ level: 2, hours: '18:00–20:00' });

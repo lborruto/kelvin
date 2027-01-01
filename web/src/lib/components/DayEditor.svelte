@@ -236,7 +236,8 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     padding: 18px;
-    background: var(--s1);
+    background: var(--sheen) var(--s1);
+    box-shadow: var(--card-edge);
     border-radius: var(--r-widget);
     min-width: 0;
   }

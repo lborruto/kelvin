@@ -1,9 +1,8 @@
 /**
- * Maison, the dashboard at « / » (Tableau spec §4): the words and figures its chips, tiles and widgets show,
+ * Maison, the dashboard at « / » (Tableau spec §4): the words and figures its cards and widgets show,
  * as pure functions of the house, so the screen only lays them out. Messages are read when called (i18n).
  */
-import type { GridView, Override, Radiator, TempoColour, WeekProgram } from './api/types';
-import { boostEndMs } from './away';
+import type { GridView, Override, Radiator, WeekProgram } from './api/types';
 import { capsOf } from './capabilities';
 import { addDays } from './energy';
 import { fmtTemp, fmtTempShort, fmtTime } from './format';
@@ -11,7 +10,6 @@ import { stripLines } from './grid';
 import { m } from './i18n';
 import { daySegs, fromMin, nextChange, type Seg } from './program';
 import type { RoomStatus, Tone } from './status';
-import { radiatorTitle } from './setup';
 import { parisParts } from './time';
 
 /** One room as the summaries count it. */
@@ -51,12 +49,10 @@ export function climate(rooms: RoomFacts[]): Climate {
   };
 }
 
-/** « 19,1–19,6° · 1 en chauffe », « 19,0–19,4° · tout éteint », « — » with no reading. */
-export function climateText(c: Climate, compact = false): string {
-  const range =
-    c.lo == null || c.hi == null ? '—' : c.lo === c.hi ? fmtTempShort(c.hi) : m.maison.climateRange(fmtTemp(c.lo, false), fmtTempShort(c.hi));
-  if (c.allOff) return m.maison.climateAllOff(range);
-  return compact ? range : m.maison.climateHeating(range, c.heating);
+/** The rooms' readings as one figure: « 19,1–19,6° », « 20,0° »; null with no reading. */
+export function climateRange(c: Climate): string | null {
+  if (c.lo == null || c.hi == null) return null;
+  return c.lo === c.hi ? fmtTempShort(c.hi) : m.maison.climateRange(fmtTemp(c.lo, false), fmtTempShort(c.hi));
 }
 
 /** The status line of a tile: `lead` (in its tone) then `rest`, short on the phone tile. */
@@ -66,22 +62,14 @@ export interface TileLine {
   rest: string;
 }
 
-/** What a tile says (Tableau §4 mockups): desktop « En chauffe · Confort jusqu’à 23:00 » or « Confort jusqu’à 23:30 »;
- * phone « En chauffe · → 23:00 » or « Confort → 23:30 ». Absence is cool with its temperature, a boost warm. */
-export function tileLine(status: RoomStatus, heating: boolean, override: Override | undefined, program: WeekProgram | null, now: number, compact: boolean): TileLine {
+/** What a room's card says: « En chauffe · Confort jusqu’à 23:00 », « Confort jusqu’à 23:30 ». Absence is cool with its
+ * temperature, a boost warm with its end. */
+export function tileLine(status: RoomStatus, heating: boolean, override: Override | undefined, program: WeekProgram | null, now: number): TileLine {
   const prog = status.kind === 'comfort' || status.kind === 'eco';
-  const change = prog && program ? nextChange(program, now) : null;
   if (status.kind === 'away' && override?.kind === 'away' && !override.restoring)
     return { lead: status.lead, tone: 'cool', rest: fmtTemp(override.temperature) };
-  if (status.kind === 'boost' && override?.kind === 'boost' && !override.restoring)
-    return compact
-      ? { lead: m.kit.boostShort, tone: 'warm', rest: m.maison.arrowAt(fmtTime(boostEndMs(override))) }
-      : { lead: status.lead, tone: 'warm', rest: status.rest };
-  if (prog) {
-    const level = status.kind === 'comfort' ? m.level.comfort : m.level.eco;
-    if (heating) return { lead: m.room.heatingNow, tone: 'warm', rest: compact && change ? m.maison.arrowAt(fmtTime(change.atMs)) : status.rest };
-    return { lead: compact && change ? m.maison.nextAt(level, fmtTime(change.atMs)) : status.rest, tone: 'tx', rest: '' };
-  }
+  if (status.kind === 'boost' && override?.kind === 'boost' && !override.restoring) return { lead: status.lead, tone: 'warm', rest: status.rest };
+  if (prog) return heating ? { lead: m.room.heatingNow, tone: 'warm', rest: status.rest } : { lead: status.rest, tone: 'tx', rest: '' };
   if (heating && status.kind !== 'off' && status.kind !== 'window') return { lead: m.room.heatingNow, tone: 'warm', rest: status.text };
   return { lead: status.lead, tone: status.tone, rest: status.rest };
 }
@@ -93,47 +81,16 @@ export function nextLevelText(program: WeekProgram | null, now: number): string 
   return m.maison.arrowLevel(c.to === 'comfort' ? m.level.comfort : m.level.eco, fmtTime(c.atMs));
 }
 
-/** A radiator's name without the room's name in front (« Salon baie » in Salon → « baie »). */
-function shortName(name: string, room: string): string {
-  const n = name.trim();
-  return n.toLowerCase().startsWith(`${room.toLowerCase()} `) && n.length > room.length + 1 ? n.slice(room.length + 1) : n;
+/** The Réseau line of « Maintenant »: today's EcoWatt when it is orange or red, with its hours; null when the grid asks
+ * nothing today (« Rien à signaler »). Tomorrow's signal is « Demain »'s. */
+export function gridToday(view: GridView | null, todayIso: string): { level: 2 | 3; hours: string | null } | null {
+  const e = stripLines(view, todayIso)?.ecowatt.find((x) => x.when === 'today');
+  return e ? { level: e.level, hours: e.hours } : null;
 }
 
-/** The Radiateurs tile: « 2 en chauffe · baie 19,7° · entrée 19,5° », « 2 à l’arrêt ». */
-export function radiatorsText(rads: Radiator[], room: string, off: boolean): string {
-  const live = rads.filter((r) => r.reachable !== false);
-  if (off) return m.maison.radiatorsOff(live.length);
-  const heating = live.filter((r) => (r.working_rate ?? 0) > 0).length;
-  const head = heating ? m.maison.radiatorsHeating(heating) : m.maison.radiatorsIdle;
-  const down = rads.length - live.length;
-  // A radiator still under its device default (« Radiateur », its model) is said by its reading alone.
-  return [
-    head,
-    ...live.map((r) => (radiatorTitle(r) === r.name ? `${shortName(r.name, room)} ${fmtTempShort(r.temperature)}` : fmtTempShort(r.temperature))),
-    down ? m.status.someOffline(down, rads.length) : null
-  ]
-    .filter(Boolean)
-    .join(' · ');
-}
-
-/** The Réseau chip's value: the next grid signal worth saying (EcoWatt orange/red today or tomorrow, else
- * tomorrow's Tempo colour when Tempo is in force), or null (« Rien à signaler »). */
-export type GridNext = { kind: 'ecowatt'; level: 2 | 3; tomorrow: boolean; hours: string | null } | { kind: 'tempo'; colour: TempoColour } | null;
-
-export function gridNext(view: GridView | null, todayIso: string): GridNext {
-  const lines = stripLines(view, todayIso);
-  if (!lines) return null;
-  const e = lines.ecowatt[0];
-  if (e) return { kind: 'ecowatt', level: e.level, tomorrow: e.when === 'tomorrow', hours: e.hours };
-  const c = lines.tempo?.tomorrow;
-  return c ? { kind: 'tempo', colour: c } : null;
-}
-
-export function gridNextText(g: GridNext): string {
-  if (!g) return m.maison.gridCalm;
-  // Today's signal says its hours (it is happening now); tomorrow's are in « Demain ».
-  if (g.kind === 'ecowatt' && !g.tomorrow && g.hours) return m.maison.gridEcowattHours(g.level, g.hours);
-  return g.kind === 'ecowatt' ? m.maison.gridEcowatt(g.level, g.tomorrow) : m.maison.gridTempo(m.grid.colour[g.colour]);
+/** « EcoWatt orange · 18:00–20:00 », « Rien à signaler ». */
+export function gridTodayText(g: ReturnType<typeof gridToday>): string {
+  return g ? [m.maison.ecowatt(g.level), g.hours].filter(Boolean).join(' · ') : m.maison.gridCalm;
 }
 
 /** Tomorrow's EcoWatt day (any level) from the grid view; null when it is not published. */

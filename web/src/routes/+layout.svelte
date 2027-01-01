@@ -272,7 +272,7 @@
   /* Phone: the 16 px gutter, clear of the tab bar. Desktop: 28 × 32 (spec §1). */
   /* viewport-fit=cover: a landscape iPhone puts its notch and rounded corners in the side insets. */
   main {
-    padding: 12px max(var(--gutter), env(safe-area-inset-right)) calc(var(--tabbar-h) + 28px + env(safe-area-inset-bottom))
+    padding: 12px max(var(--gutter), env(safe-area-inset-right)) calc(var(--tabbar-h) + 25px + env(safe-area-inset-bottom))
       max(var(--gutter), env(safe-area-inset-left));
     max-width: 1480px;
     min-width: 0;

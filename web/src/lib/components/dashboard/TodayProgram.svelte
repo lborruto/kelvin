@@ -1,13 +1,18 @@
 <!-- « Programme d’aujourd’hui » (Tableau §4): one day bar per room with a programme, the now marker and what comes
      next (« → Éco 23:00 »). A room not in Programme shows its day dimmed « en pause »; an offline room its last
-     known day, faint, « dernier connu ». Desktop: a widget spanning the room columns; phone: a grouped list. -->
+     known day, faint, « dernier connu ». While a school holiday runs and a radiator follows its holiday programme, a
+     line says so and until when, where its coming and going with the SSE moves nothing: in the title's row on a
+     desktop, last on a phone (never heat, it is a programme). Desktop: a widget spanning the room columns; phone: a
+     grouped list. -->
 <script lang="ts">
   import type { Room } from '#lib/api/types.js';
   import { m } from '#lib/i18n/index.js';
   import { nextLevelText, segsText, todaySegs } from '#lib/dashboard.js';
+  import { chipValue } from '#lib/holidays.js';
   import { ROUTES } from '#lib/paths.js';
   import { roomName } from '#lib/setup.js';
   import { isOffline, sharedProgram } from '#lib/status.js';
+  import { holidays } from '#lib/stores/holidays.svelte.js';
   import { house } from '#lib/stores/house.svelte.js';
   import { parisMinuteOfDay } from '#lib/time.js';
   import { capsOf } from '#lib/capabilities.js';
@@ -47,7 +52,12 @@
       .sort((a, b) => Number(a.offline) - Number(b.offline))
   );
   let minute = $derived(parisMinuteOfDay(now));
+  let holiday = $derived(chipValue(holidays.view));
 </script>
+
+{#snippet holidayLine()}
+  {#if holiday}<p class="hol"><Icon name="school" size={16} /><span>{m.holidays.chip}{' · '}{holiday}</span></p>{/if}
+{/snippet}
 
 {#if rows.length}
   <section class="tp" class:phone aria-labelledby="{uid}-h">
@@ -60,10 +70,11 @@
             <DayBar segs={r.segs} label={r.label} ghost={r.ghost} now={r.offline ? null : minute} height={18} />
           </div>
         {/each}
+        {@render holidayLine()}
       </div>
     {:else}
       <div class="w">
-        <div class="head"><h2 id="{uid}-h">{m.maison.todayProgram}</h2><a class="lnk" href={ROUTES.schedule}>{m.nav.schedule}<Icon name="chevron" size={13} /></a></div>
+        <div class="head"><h2 id="{uid}-h">{m.maison.todayProgram}</h2>{@render holidayLine()}<a class="lnk" href={ROUTES.schedule}>{m.nav.schedule}<Icon name="chevron" size={13} /></a></div>
         {#each rows as r (r.room.id)}
           <div class="drow">
             <span class="n" class:faint={r.offline}>{r.name}</span>
@@ -80,7 +91,8 @@
   .w {
     padding: 14px 18px;
     border-radius: var(--r-widget);
-    background: var(--s1);
+    background: var(--sheen) var(--s1);
+    box-shadow: var(--card-edge);
   }
   .head {
     display: flex;
@@ -123,6 +135,30 @@
   }
   .faint {
     color: var(--fa);
+  }
+  .hol {
+    display: flex;
+    gap: 8px;
+    margin: 6px 0 4px;
+    color: var(--mu);
+    font-size: 13.5px;
+    line-height: 1.35;
+  }
+  .hol > :global(svg) {
+    flex: none;
+    margin-top: 1px;
+  }
+  /* Desktop: in the title's row, which is there anyway: from 1024 to 1411 px the energy cards are under this one. */
+  .head .hol {
+    flex: 1;
+    min-width: 0;
+    margin: 0 14px;
+    line-height: 18px;
+  }
+  .head .hol > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .go {
     display: inline-grid;

@@ -31,18 +31,18 @@
   /* Surfaces */
   --ground: #050506;
   --bg: #0b0b0d;
-  --s1: #1b1b1f;
-  --s2: #2a2a2f;
-  --s3: #35353b;
+  --s1: #1b1b1d;
+  --s2: #2a2a2d;
+  --s3: #363639;
   --in: #08080a;
-  --line: #26262b;
+  --line: #29292c;
   /* Field and well edges: ≥ 3:1 against every surface a control sits on (WCAG 1.4.11; the spec's #4a4a52
      read 1.6–2.3:1, owner ruling 2026-10-16). */
   --field: #76767e;
   --side: #111113;
-  --sheet: #1c1c1f;
-  --modal: #151518;
-  --pop: #232328;
+  --sheet: #1a1a1c;
+  --modal: #161617;
+  --pop: #232326;
   /* Ink */
   --tx: #f5f5f7;
   --mu: #a1a1a8;
@@ -85,13 +85,13 @@
   /* Radii (spec §1) */
   --r-pill: 99px;
   --r-sheet: 28px;
-  --r-widget: 22px;
-  --r-tile: 20px;
+  --r-widget: 24px;
+  --r-tile: 24px;
   --r-pop: 18px;
-  --r-group: 16px;
+  --r-group: 18px;
   --r-menu: 14px;
   --r-input: 12px;
-  --r-seg: 10px;
+  --r-seg: 12px;
   --r-chip: 6px;
   /* The legacy panel radius (old components): a grouped surface. */
   --radius: var(--r-group);
@@ -104,7 +104,7 @@
   --side-w: 220px;
   /* The sidebar as a rail, 1024–1279 px. */
   --rail-w: 88px;
-  --tabbar-h: 64px;
+  --tabbar-h: 74px;
 
   /* Type (Geist, tabular figures everywhere) */
   --font: 'Geist Variable', 'Geist Fallback', 'Geist Fallback DejaVu', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -144,8 +144,15 @@
   --t-touch-delay: 60ms;
 
   /* Depth: what is raised and touchable (a sliding thumb, a knob, a toast) carries one offset shadow and a lit face. */
+  /* A surface that holds content (widget, tile, grouped list): a faint light from above and a hairline, so it reads as
+     one solid thing on the near-black ground. Neutral: heat is the only warm colour. */
+  --sheen: linear-gradient(rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0) 65%);
+  --card-edge: inset 0 0 0 1px rgba(255, 255, 255, 0.035), inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  /* A comfort block that heats nothing now (a paused programme, an offline room's last known one): neutral, never a
+     dimmed orange, which reads as brown and as heat. */
+  --idle: color-mix(in srgb, var(--tx) 34%, var(--in));
   --shadow-raised: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 1px 1px rgba(0, 0, 0, 0.4), 0 4px 10px -3px rgba(0, 0, 0, 0.65);
-  --face-raised: linear-gradient(#404047, var(--s3));
+  --face-raised: linear-gradient(#424246, var(--s3));
 
   /* The off-peak hatch (45°, ground at 40 %, 1 px every 4 px) laid over an --hc fill. */
   --hc-hatch: repeating-linear-gradient(45deg, color-mix(in srgb, var(--bg) 40%, transparent) 0 1px, transparent 1px 4px);
@@ -417,7 +424,8 @@ h1[tabindex='-1']:focus {
   margin: 0;
   padding: 0 16px;
   list-style: none;
-  background: var(--s1);
+  background: var(--sheen) var(--s1);
+  box-shadow: var(--card-edge);
   border-radius: var(--r-group);
 }
 .grp > .li {
@@ -476,25 +484,6 @@ h1[tabindex='-1']:focus {
   font-size: 13px;
   white-space: nowrap;
 }
-/* The summary chips' row: wraps on desktop; on a phone it scrolls sideways inside the page, edge to edge
-   (the page itself never scrolls sideways). */
-.chip-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-@media (max-width: 1023px) {
-  .chip-row {
-    flex-wrap: nowrap;
-    gap: 8px;
-    margin: 0 calc(-1 * var(--gutter));
-    padding: 0 var(--gutter);
-    overflow-x: auto;
-    scrollbar-width: none;
-    scroll-padding-inline: var(--gutter);
-  }
-}
-
 /* ---- Buttons (spec §3, decision 2): one system. Pills on --s2; the primary is ink, never orange. ----
    Painted at --btn-h (40), .btn-sm 34, .btn-lg 52; the ::before keeps a 44 px hit area. */
 .btn {
@@ -727,19 +716,6 @@ h1[tabindex='-1']:focus {
     transform: translateY(8px);
   }
 }
-/* Heat at work: the ember of a heating disc breathes. Opacity only, on a pseudo-element; slow and quiet. */
-@keyframes kv-ember {
-  0%,
-  100% {
-    opacity: 0.35;
-    transform: scale(0.92);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.12);
-  }
-}
-
 /* Page changes: the chrome stays still, the page fades out quickly and settles in. A named element found on one
    side only (a Réglages card title other than the one opened, which morphs into the sub-page's h1) is part of the
    page: it leaves or arrives with it, never on its own. */

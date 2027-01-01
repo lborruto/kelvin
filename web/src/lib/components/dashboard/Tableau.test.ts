@@ -132,18 +132,19 @@ describe('Maison before the house is known', () => {
 });
 
 describe('Maison on the phone', () => {
-  it('chips, then two-column room tiles (offline last, calm), then Énergie and today’s programme', async () => {
+  it('the house’s climate beside « Pièces », one card per room (offline last, calm), then Énergie and today’s programme', async () => {
     standard();
     const { container } = render(Tableau);
     await settle();
-    const chips = screen.getByRole('group', { name: 'Résumés' });
-    expect(chips).toHaveTextContent('Climat');
-    expect(chips).toHaveTextContent('19,1–19,6°');
-    expect(chips).toHaveTextContent(`Octobre 100,22 €`);
-    expect(chips).toHaveTextContent('Réseau Rien à signaler');
-    // One absence entry on Maison (the header's « Partir… »): no chip for it.
-    expect(chips).not.toHaveTextContent('Absence');
-    expect(screen.getByText('1 en chauffe · 1 hors ligne')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Pièces' })).toHaveTextContent('19,1–19,6° · 1 en chauffe · 1 hors ligne');
+    // Every figure the summary chips held has one place: the month in its card, the grid in « Maintenant ».
+    expect(container.querySelector('.bill')).toHaveTextContent('100,22 €');
+    expect(screen.getByRole('region', { name: 'Maintenant' })).toHaveTextContent('Réseau Rien à signaler');
+    // « Chauffer… » on each room that can: its name starts with the word on the button and says the room.
+    expect(screen.getAllByRole('link', { name: /^Chauffer…/ }).map((a) => [a.getAttribute('aria-label'), a.getAttribute('href')])).toEqual([
+      ['Chauffer… · Chauffe temporaire · Salon', '/?sheet=salon&boost=1'],
+      ['Chauffer… · Chauffe temporaire · Chambre 1', '/?sheet=ch1&boost=1']
+    ]);
     const links = screen.getAllByRole('link', { name: /^(Salon|Chambre)/ }).map((a) => a.getAttribute('aria-label'));
     expect(links).toEqual([
       expect.stringMatching(/^Salon, 19,6\s°C, Programme · Éco jusqu’à 17:30, consigne 17,0\s°C, En chauffe$/),
@@ -220,15 +221,16 @@ describe('Maison on the phone', () => {
     await settle();
     expect(screen.getByText('Tout est éteint')).toBeInTheDocument();
     expect(screen.getByText('Chambre 2 est hors ligne : elle ne l’a peut-être pas reçu.')).toBeInTheDocument();
-    expect(screen.getByText('Ne chauffe pas')).toBeInTheDocument();
+    expect(screen.getByText('La pièce ne chauffe pas.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Chauffer… · Chauffe temporaire · Salon' })).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: /^Salon · / })).toBeNull();
     expect(document.querySelector('.lead.warm')).toBeNull();
-    expect(screen.getByText('tout éteint · 1 hors ligne')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Pièces' })).toHaveTextContent('tout éteint · 1 hors ligne');
     await fireEvent.click(screen.getAllByRole('button', { name: 'Tout remettre en programme' }).at(-1)!);
     expect(api.houseProgram).toHaveBeenCalled();
   });
 
-  it('an absence running: the chip and the widget say it in cool, tiles show no −/+, « Terminer » ends it', async () => {
+  it('an absence running: the card and the widget say it in cool, no −/+ and no « Chauffer… », « Terminer » ends it', async () => {
     const away = { id: 'o', kind: 'away', room_id: null, radiator_ids: ['a', 'd'], temperature: 12, ends_at: Date.parse('2026-10-18T16:00:00Z') / 1000, restoring: false };
     load([room('salon', 'Salon', ['a']), room('ch2', 'Chambre 2', ['d'])], [rad('a', 'salon'), rad('d', 'ch2', { reachable: false })], [away]);
     const { container } = render(Tableau);
@@ -236,6 +238,7 @@ describe('Maison on the phone', () => {
     expect(screen.getAllByText(/jusqu’à dim\. 18:00/).length).toBeGreaterThan(0);
     expect(container.querySelector('.rt.absence')).toHaveTextContent(`Absence · 12,0 °C`);
     expect(screen.queryByRole('group', { name: /^Salon · / })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^Chauffer…/ })).toBeNull();
     expect(screen.getByText('toutes les pièces · Chambre 2 hors ligne')).toBeInTheDocument();
     await fireEvent.click(screen.getByRole('button', { name: 'Terminer l’absence' }));
     expect(api.cancelOverride).toHaveBeenCalledWith('o');
@@ -417,8 +420,8 @@ describe('Maison on the phone', () => {
     expect(container.querySelector('.maison')).not.toHaveAttribute('data-sveltekit-noscroll');
     const tile = screen.getByRole('link', { name: /^Salon,/ });
     expect(tile.closest('[data-sveltekit-noscroll]')).not.toBeNull();
-    expect(screen.getByRole('link', { name: /^Chauffe temporaire · .* · Salon$/ }).closest('[data-sveltekit-noscroll]')).not.toBeNull();
-    for (const name of [/^Radiateurs · .* · Salon$/, /^Programme$/, /^Énergie/]) {
+    expect(screen.getByRole('link', { name: 'Chauffer… · Chauffe temporaire · Salon' }).closest('[data-sveltekit-noscroll]')).not.toBeNull();
+    for (const name of [/^Programme$/, /^Énergie/]) {
       for (const a of screen.getAllByRole('link', { name })) expect(a.closest('[data-sveltekit-noscroll]')).toBeNull();
     }
   });
@@ -428,11 +431,12 @@ describe('Maison on the phone', () => {
     grid.apply({ tempo: null, ecowatt: { days: [{ date: '2026-10-14', level: 2, hours: [{ start: '18:00', end: '20:00', level: 2 }] }], fetched_at: 1 }, source: 'MED' });
     const { container } = render(Tableau);
     await settle();
-    expect(screen.getByRole('group', { name: 'Résumés' })).toHaveTextContent('EcoWatt orange demain');
+    expect(screen.getByRole('region', { name: 'Demain' })).toHaveTextContent('EcoWatt orange');
+    expect(screen.getByRole('region', { name: 'Maintenant' })).toHaveTextContent('Réseau Rien à signaler');
     expect(container.textContent).not.toMatch(/Tempo/);
   });
 
-  it('no Linky: no month chip and no bill', async () => {
+  it('no Linky: no bill', async () => {
     api.energyReport.mockResolvedValue({ ...report, linky: false });
     standard();
     render(Tableau);
@@ -445,24 +449,20 @@ describe('Maison on the phone', () => {
 describe('Maison on desktop', () => {
   beforeEach(() => (media.desktop.matches = true));
 
-  it('the header actions, one column per room that answers, the offline column, energy and today’s programme', async () => {
+  it('the header actions, one card per room that answers, the offline rows, energy and today’s programme', async () => {
     standard();
     const { container } = render(Tableau);
     await settle();
     expect(screen.getAllByRole('button', { name: 'Actions maison' }).length).toBeGreaterThan(0);
     const heads = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
-    // One « Pièces » head over the columns (each widget names its room); the offline rows under them keep a
-    // visually hidden « Hors ligne » heading.
+    // One « Pièces » head over the cards (each names its room); the offline rows under them keep a visually hidden
+    // « Hors ligne » heading.
     expect(heads).toEqual(['Pièces', 'Hors ligne · 1', 'Programme d’aujourd’hui', 'Énergie et réseau']);
-    const salon = screen.getByRole('region', { name: 'Salon' });
-    expect(within(salon).getByRole('link', { name: /^Chauffe temporaire · Lancer… · Salon$/ })).toHaveAttribute('href', '/?sheet=salon&boost=1');
-    expect(within(salon).getByRole('link', { name: /^Radiateurs · 2 en chauffe · baie 19,7° · entrée 19,5° · Salon$/ })).toBeInTheDocument();
-    // Not drawn: the Programme tile (the state line and « Programme d’aujourd’hui » say it) and « Fenêtre · Fermée »;
-    // one radiator: no Radiateurs tile (the widget's reading is that radiator's).
-    expect(within(salon).queryByRole('link', { name: /^Programme · / })).toBeNull();
-    const ch1 = screen.getByRole('region', { name: 'Chambre 1' });
-    expect(within(ch1).queryByRole('link', { name: /^Fenêtre · / })).toBeNull();
-    expect(within(ch1).queryByRole('link', { name: /^Radiateurs · / })).toBeNull();
+    const cards = [...container.querySelectorAll('.rooms article.rt')] as HTMLElement[];
+    expect(cards.map((c) => c.querySelector('.n')?.textContent)).toEqual(['Salon', 'Chambre 1']);
+    // The phone's card, with today's sparkline.
+    expect(cards.every((c) => c.querySelector('.spark svg'))).toBe(true);
+    expect(within(cards[0]).getByRole('link', { name: 'Chauffer… · Chauffe temporaire · Salon' })).toHaveAttribute('href', '/?sheet=salon&boost=1');
     expect(container.querySelector('.bill')).toHaveTextContent(`Octobre, jusqu’au 12`);
     expect(container.querySelector('.bill')).toHaveTextContent(`≈ 194,80 € fin du mois`);
     expect(container.querySelector('.bill')).toHaveTextContent(`septembre : 118,40 €`);
@@ -485,18 +485,21 @@ describe('Maison on desktop', () => {
     expect(fiche).toHaveTextContent('selon la météo');
   });
 
-  it('a running boost: the tile in heat with its end; a window open shows on its tile', async () => {
+  it('a running boost: the card says it in heat with its end, no second « Chauffer… »; a window open shows on its card', async () => {
     const boost = { id: 'b1', kind: 'boost', room_id: 'salon', radiator_ids: ['a', 'b'], temperature: 22, ends_at: Date.parse('2026-10-13T18:42:00Z') / 1000, restoring: false };
     load(
       [room('salon', 'Salon', ['a', 'b']), room('ch1', 'Chambre 1', ['c'], { window_open: true })],
       [rad('a', 'salon', { working_rate: 60 }), rad('b', 'salon'), rad('c', 'ch1', { window_open: true })],
       [boost]
     );
-    render(Tableau);
+    const { container } = render(Tableau);
     await settle();
-    expect(screen.getByRole('link', { name: /^Chauffe temporaire · jusqu’à 20:42 · Salon$/ })).toBeInTheDocument();
-    // An open window is the room's state (bad), not a tile of its own.
-    expect(within(screen.getByRole('region', { name: 'Chambre 1' })).getByText('Fenêtre ouverte')).toBeInTheDocument();
+    const [salon, ch1] = [...container.querySelectorAll('.rooms article.rt')] as HTMLElement[];
+    expect(salon.querySelector('.s')).toHaveTextContent('Chauffe temporaire · 22,0 °C jusqu’à 20:42');
+    expect(salon.querySelector('.lead')).toHaveClass('warm');
+    expect(within(salon).queryByRole('link', { name: /^Chauffer…/ })).toBeNull();
+    // An open window is the room's state (bad).
+    expect(within(ch1).getByText('Fenêtre ouverte')).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: /^Chambre 1 · / })).toBeNull();
   });
 
@@ -515,20 +518,18 @@ describe('Maison on desktop', () => {
     await settle();
     expect(screen.getByRole('heading', { name: 'Energy and grid' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Today’s schedule' })).toBeInTheDocument();
-    expect(screen.getByRole('group', { name: 'Summary' })).toHaveTextContent('Climate');
-    expect(screen.getByRole('heading', { name: 'Rooms' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /^Radiators · .* · Living room$|^Radiators · .* · Salon$/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Rooms' }).parentElement).toHaveTextContent('19.1–19.6° · 1 heating · 1 offline');
+    expect(screen.getByRole('region', { name: 'Now' })).toHaveTextContent('Grid Nothing to report');
+    expect(screen.getByRole('link', { name: 'Heat now… · Boost · Salon' })).toBeInTheDocument();
   });
 
   it('the house root reads « Maison » in French and “Home” in English, whatever the backend calls it', async () => {
     load([room('root', 'Ma maison', ['a'], { is_root: true })], [rad('a', 'root')]);
     render(Tableau);
     await settle();
-    expect(screen.getByRole('region', { name: 'Maison' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /^Maison,/ })).toBeInTheDocument();
     applyLocale('en');
     flushSync();
-    expect(screen.getByRole('region', { name: 'Home' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /^Home,/ })).toBeInTheDocument();
   });
 });
@@ -554,25 +555,23 @@ describe('a tile and its commands', () => {
   it('some radiators offline: the tile reads the ones that answer and says how many are offline', async () => {
     media.desktop.matches = true;
     load([room('salon', 'Salon', ['a', 'b'], { temperature: 18 })], [rad('a', 'salon', { temperature: 21 }), rad('b', 'salon', { temperature: 15, reachable: false })]);
-    render(Tableau);
+    const { container } = render(Tableau);
     await settle();
     expect(screen.getByRole('link', { name: /^Salon, 21,0\s°C, .*1 radiateur sur 2 hors ligne$/ })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /^Radiateurs · .*1 radiateur sur 2 hors ligne · Salon$/ })).toBeInTheDocument();
+    expect(container.querySelector('.rt .s')).toHaveTextContent(/1 radiateur sur 2 hors ligne$/);
   });
 });
 
 describe('Maison: the outdoor temperature (Plan 14)', () => {
-  it('shows the Dehors chip last in the row (it may answer late: CLS), with its Fiche: model, publié, attribution link', async () => {
+  it('« Dehors » ends the date’s line (it may answer late: CLS), with its Fiche: model, publié, attribution link', async () => {
     media.desktop.matches = true;
     standard();
     weather.apply(VIEW);
     render(Tableau);
     await settle();
-    const chips = screen.getAllByRole('group', { name: 'Résumés' })[0];
-    const chip = within(chips).getByRole('button', { name: `Dehors 4,2${NB}°C, détails` });
-    const pills = [...chips.querySelectorAll('.cat')];
-    expect(pills.indexOf(chip)).toBe(pills.length - 1);
-    expect(pills[0]).toHaveTextContent('Climat');
+    const chip = screen.getByRole('button', { name: `Dehors 4,2${NB}°C, détails` });
+    expect(chip.closest('.sub')!.lastElementChild).toContainElement(chip);
+    expect(chip.closest('.sub')!.firstElementChild).toHaveClass('date');
     await fireEvent.click(chip);
     const card = await screen.findByRole('dialog', { name: 'Température extérieure' });
     expect(within(card).getByText('Météo-France AROME HD via Open-Meteo')).toBeInTheDocument();
@@ -581,41 +580,29 @@ describe('Maison: the outdoor temperature (Plan 14)', () => {
     expect(within(card).getByRole('link', { name: /Open-Meteo/ })).toHaveAttribute('href', 'https://open-meteo.com/');
   });
 
-  it('school holidays: a « Vacances » chip, last of all and never orange, only while a holiday programme runs; it leads to Programme', async () => {
+  it('school holidays: said in « Programme d’aujourd’hui » where it moves nothing, never orange, only while a holiday programme runs', async () => {
     media.desktop.matches = true;
     standard();
-    weather.apply(VIEW);
     const noel = { name: 'Vacances de Noël', start: '2026-12-19', end: '2027-01-04' };
     holidays.apply({ enabled: true, current: null, next: noel, switched: [], programmed: ['a'] });
     render(Tableau);
     await settle();
-    const chips = screen.getAllByRole('group', { name: 'Résumés' })[0];
-    expect(within(chips).queryByText('Vacances')).toBeNull(); // a zone alone shows nothing
+    const day = screen.getByRole('region', { name: 'Programme d’aujourd’hui' });
+    expect(day).not.toHaveTextContent('Vacances'); // a zone alone shows nothing
     holidays.apply({ enabled: true, current: noel, next: null, switched: [], programmed: ['a'] });
     flushSync();
-    expect(within(chips).queryByText('Vacances')).toBeNull(); // a holiday, but no radiator follows a holiday programme
+    expect(day).not.toHaveTextContent('Vacances'); // a holiday, but no radiator follows a holiday programme
     holidays.apply({ enabled: true, current: noel, next: null, switched: ['a'], programmed: ['a'] });
     flushSync();
-    const chip = within(chips).getByRole('link', { name: /^Vacances\s+programme vacances jusqu’au 3 janv\.$/ });
-    expect(chip).toHaveAttribute('href', '/schedule');
-    expect(chip).not.toHaveClass('heat');
-    const pills = [...chips.querySelectorAll('.cat')];
-    expect(pills.indexOf(chip)).toBe(pills.length - 1);
-    expect(pills.at(-2)).toHaveTextContent('Dehors');
+    // In the title's row (desktop): it comes and goes with the server's event and moves no row, nor what is under the card.
+    expect(day.querySelector('.head .hol')).toHaveTextContent('Vacances · programme vacances jusqu’au 3 janv.');
+    expect(within(day).getByRole('link', { name: 'Programme' })).toHaveAttribute('href', '/schedule');
     holidays.apply({ enabled: true, current: null, next: null, switched: [], programmed: ['a'] });
     flushSync();
-    expect(within(chips).queryByText('Vacances')).toBeNull();
+    expect(day).not.toHaveTextContent('Vacances');
   });
 
-  it('hides the chip without weather (no empty widget) and keeps three skeleton chips', async () => {
-    const { container, unmount } = render(Tableau);
-    expect(container.querySelectorAll('.sk-chips > *')).toHaveLength(3);
-    unmount();
-    weather.apply(VIEW);
-    const sk = render(Tableau);
-    expect(sk.container.querySelectorAll('.sk-chips > *')).toHaveLength(4);
-    sk.unmount();
-    weather.apply(null);
+  it('no « Dehors » without weather (nothing empty in its place)', async () => {
     standard();
     render(Tableau);
     await settle();
@@ -700,7 +687,7 @@ describe('Maison: the bill across a month end (CODE §1)', () => {
   const jan = { ...report, last_day: null, from: '2026-12-01', to: '2027-02-01',
     period: { ...report.period, from: '2027-01-01', to: '2027-02-01', eur: 0.31, energy_eur: 0, subscription_eur: 0.31 },
     buckets: [{ key: '2026-12', eur: 42, kwh: 120 }], projection: null };
-  const shown = (c: HTMLElement) => seen(c.querySelector('.phone-energy')) + ' ' + seen(c.querySelector('.chips'));
+  const shown = (c: HTMLElement) => seen(c.querySelector('.phone-energy')) + ' ' + seen(c.querySelector('.head'));
 
   it('December’s €42 never appears under January: delayed, failed, then recovered without navigating', async () => {
     const T0 = Date.parse('2026-12-31T22:50:00Z');

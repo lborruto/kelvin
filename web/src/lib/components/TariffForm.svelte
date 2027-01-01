@@ -389,7 +389,8 @@
     padding: 10px 12px;
     border: 1px solid var(--line);
     border-radius: var(--radius);
-    background: var(--s1);
+    background: var(--sheen) var(--s1);
+    box-shadow: var(--card-edge);
     font-size: 13px;
   }
   .contract p {

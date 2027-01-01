@@ -440,7 +440,8 @@
   .why span {
     padding: 1px 4px;
     border-radius: 4px;
-    background: var(--s1);
+    background: var(--sheen) var(--s1);
+    box-shadow: var(--card-edge);
   }
   /* Comfort blocks (heat at 78 %; the selected one full, with an ink edge and its two handles). */
   .blk {
@@ -453,7 +454,7 @@
     padding: 5px 6px 0;
     overflow: hidden;
     border-radius: 8px;
-    background: color-mix(in srgb, var(--heat) 78%, var(--s1));
+    background: color-mix(in srgb, var(--heat) 93%, var(--s1));
     color: var(--heat-ink);
     font-size: 11.5px;
     line-height: 1.25;
@@ -518,7 +519,8 @@
     outline-offset: -3px;
   }
   .locked .blk {
-    background: color-mix(in srgb, var(--heat) 45%, var(--s1));
+    background: transparent;
+    box-shadow: inset 0 0 0 1.5px var(--heat);
     color: var(--tx);
   }
   .pending .blk {

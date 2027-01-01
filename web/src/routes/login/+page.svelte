@@ -316,7 +316,8 @@
     padding: 10px 12px;
     border: 1px solid var(--line);
     border-radius: var(--radius);
-    background: var(--s1);
+    background: var(--sheen) var(--s1);
+    box-shadow: var(--card-edge);
   }
   .server {
     display: grid;
@@ -401,7 +402,8 @@
     padding: 12px 14px;
     border: 1px solid var(--field);
     border-radius: var(--radius);
-    background: var(--s1);
+    background: var(--sheen) var(--s1);
+    box-shadow: var(--card-edge);
     animation: kv-fade-in var(--t-state) ease;
   }
   .claim-title {

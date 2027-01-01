@@ -494,11 +494,21 @@
       grid-column: 1 / -1;
       padding: 16px 18px;
       border-radius: var(--r-widget);
-      background: var(--s1);
+      background: var(--sheen) var(--s1);
+      box-shadow: var(--card-edge);
+    }
+    /* « Détails » closes the card as on the other cards: a rule above it, level with the card's foot. */
+    .answer:has(:global(.hero-more)) {
+      padding-bottom: 6px;
+    }
+    .answer :global(.hero-more) {
+      margin-top: 0;
+      border-top: 1px solid var(--line);
     }
     .keys {
       grid-column: 1 / -1;
-      background: var(--s1);
+      background: var(--sheen) var(--s1);
+      box-shadow: var(--card-edge);
       border-radius: var(--r-widget);
     }
   }
@@ -527,7 +537,8 @@
       height: 82px;
       padding: 10px 10px 10px 12px;
       border-radius: var(--r-tile);
-      background: var(--s1);
+      background: var(--sheen) var(--s1);
+      box-shadow: var(--card-edge);
       transition: transform var(--t-press) var(--ease-out);
     }
     .keys a:active {

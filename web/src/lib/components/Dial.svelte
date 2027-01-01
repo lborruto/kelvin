@@ -24,10 +24,11 @@
 </script>
 
 <!-- The room sheet's dial (round 2, mockups-v2 screen 1): ONE focal object for the setpoint. A 270° arc open at the
-     bottom: the track in s2, the target filled from the scale's start (ink; heat while the room heats), a white knob
-     at the target, the room's measured temperature a small dot just inside the arc (never the heat colour, never a
-     second big number: the caller says it in words under the figure). The figure in the middle is the target (Nest,
-     Home Assistant's default: the dial sets it, so it is the one that changes under the finger).
+     bottom: a fine track in s2, a white knob at the target, and between the two a line that says how far the room is:
+     ink up to what the room has reached, pale for what is left to the target, in heat while the room heats (orange is
+     the part still to gain). The room's measured temperature is marked on the arc itself, never as a second big
+     number: the caller says it in words. The figure in the middle is the target (Nest, Home Assistant's default: the
+     dial sets it, so it is the one that changes under the finger).
      The arc is a slider (role, ←/→/↑/↓ 0,5 °C, PageUp/PageDown 1 °C, Home/End, aria-valuetext in words). A finger
      drags the knob along the arc (`touch-action: none` on the ring only: the centre and the corners still scroll
      the sheet); a tap elsewhere on the ring steps 0,5 °C towards it on release (never a jump); the gap at the bottom does nothing;
@@ -35,8 +36,9 @@
      the figure says the snapped value. −/+ in the arc's open gap step 0,5 °C on the release (a scroll starting on
      them changes nothing), hold to repeat. Both share one `SendDraft`: one send 1,5 s after the last touch,
      dashed until the radiator reports it, flushed when the sheet closes.
-     Heat lives inside: a glow behind the figure breathes while the room heats (rings leaving it), still under
-     reduced motion; an absence is a still cool tint. -->
+     While the room heats, a light climbs the orange part from the reading to the target, then rests: it says the
+     radiators are working and which way the room is going. Gone under reduced motion and while a finger holds the
+     knob. An absence draws the line in the cool tint. -->
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
   import { fmtTemp, fmtTempShort } from '#lib/format.js';
@@ -117,7 +119,7 @@
     ? null
     : new SendDraft({ value: () => value, pending: () => pending, debounceMs: () => debounceMs, send: (v) => onchange?.(v) });
   let d = $derived(draft ?? own!);
-  // Entering or leaving a preview hands the arc's colour over quickly (the heat aura keeps its slow --t-focal).
+  // Entering or leaving a preview hands the arc's colour over quickly (a room starting to heat keeps the slow --t-focal).
   let quick = $state(false);
   let lastPreview = untrack(() => preview);
   $effect(() => {
@@ -357,17 +359,21 @@
   const ARC = 'M 20.302 79.698 A 42 42 0 1 1 79.698 79.698';
   let fT = $derived(raw ?? frac(shown));
   let fM = $derived(frac(measured));
-  // The reading's dot within one knob radius (4,6 of 100) of the knob, along the arc: it would sit half under the
-  // knob and read as a glitch, so it fades out there (the reading is still said under the figure).
+  /** What the room has reached: up to its reading, never past the target (the whole line when no reading is known). */
+  let fR = $derived(measured == null ? fT : Math.min(fM, fT));
+  // The reading's mark within reach of the knob (their two radii, along the arc) would sit half under it and read as a
+  // glitch, so it fades out there (the reading is still said in words).
   let underKnob = $derived(
-    measured != null && shown != null && !word && readout == null && Math.abs(fM - fT) * ((SWEEP_DEG * Math.PI) / 180) * 42 < 4.6 * 1.18
+    measured != null && shown != null && !word && readout == null && Math.abs(fM - fT) * ((SWEEP_DEG * Math.PI) / 180) * 42 < 4.2 + 2.5
   );
+  /** The climbing light's length along the arc; a gap too short for it to travel has none. */
+  const CLIMB_DEG = 9;
+  let climbs = $derived(heating && measured != null && !dragging && !preview && !dim && (fT - fM) * SWEEP_DEG > CLIMB_DEG * 1.6);
 </script>
 
 <div class="dial" class:fitted={!!fit} class:dim class:paused class:dragging class:snapping class:heating class:away class:pending={pending || unsent} class:steppers class:boost={boost || preview} class:quick
   role={steppers ? 'group' : undefined} aria-label={steppers ? label : undefined} style:--size="{size}px" style:--fit={fit}>
   <div class="face">
-    <span class="glow" aria-hidden="true"><i></i><i></i><i></i></span>
     <div bind:this={ring} class="ring" role="slider" tabindex="0" aria-label={label} aria-valuemin={min} aria-valuemax={max}
       aria-valuenow={shown ?? undefined} aria-valuetext={valueText(shown)} aria-disabled={inert}
       onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={cancel} onlostpointercapture={cancel}
@@ -375,15 +381,19 @@
       <svg viewBox="0 0 100 100" aria-hidden="true">
         <path class="track" d={ARC} />
         {#if shown != null && !word && readout == null}
-          <path class="value" d={ARC} pathLength="100" style:stroke-dashoffset={100 - fT * 100} />
+          <path class="rest" d={ARC} pathLength="100" style:stroke-dashoffset={100 - fT * 100} />
+          <path class="value" d={ARC} pathLength="100" style:stroke-dashoffset={100 - fR * 100} />
+          {#if climbs}
+            <g class="climb" style:--from="{fM * SWEEP_DEG}deg" style:--to="{fT * SWEEP_DEG - CLIMB_DEG}deg"><path d={ARC} pathLength="270" stroke-dasharray="{CLIMB_DEG} 540" /></g>
+          {/if}
         {/if}
         {#if measured != null}
-          <g class="rot meas" class:hidden={underKnob} style:transform="rotate({fM * SWEEP_DEG}deg)"><circle cx="25.251" cy="74.749" r="1.7" /></g>
+          <g class="rot meas" class:hidden={underKnob} style:transform="rotate({fM * SWEEP_DEG}deg)"><circle cx="20.302" cy="79.698" r="2.5" /></g>
         {/if}
         {#if shown != null && !word && readout == null}
           <g class="rot knob" style:transform="rotate({fT * SWEEP_DEG}deg)">
             <circle class="halo" cx="20.302" cy="79.698" r="7" />
-            <circle bind:this={cap} class="cap" cx="20.302" cy="79.698" r="4.6" />
+            <circle bind:this={cap} class="cap" cx="20.302" cy="79.698" r="4.2" />
           </g>
         {/if}
       </svg>
@@ -458,22 +468,62 @@
   }
   path {
     fill: none;
-    stroke-width: 4.4;
+    stroke-width: 2.8;
     stroke-linecap: round;
   }
   .track {
     stroke: var(--s2);
   }
-  .value {
-    stroke: var(--tx);
+  .value,
+  .rest {
+    --line-c: var(--tx);
+    stroke: var(--line-c);
     stroke-dasharray: 100 200;
     transition:
       stroke var(--t-focal) var(--ease-out),
       opacity var(--t-state) ease;
   }
-  .heating .value,
-  .boost .value {
+  /* What is left to the target: pale ink; heat while the radiators work on it (full strength: pale heat is a brown).
+     What the room already has then steps back, so the orange part is what the eye reads. */
+  .rest {
+    stroke: color-mix(in srgb, var(--line-c) 32%, var(--s2));
+  }
+  :is(.heating, .boost) .rest {
     stroke: var(--heat);
+  }
+  :is(.heating, .boost) .value {
+    --line-c: color-mix(in srgb, var(--tx) 58%, var(--s2));
+  }
+  .away .value {
+    --line-c: var(--cool);
+  }
+  /* The light on its way to the target: transform and opacity only, then a rest before the next one. */
+  .climb {
+    transform-box: view-box;
+    transform-origin: 50px 50px;
+    opacity: 0;
+    animation: dial-climb 3.2s var(--ease-in-out, ease-in-out) infinite;
+  }
+  .climb path {
+    stroke: #ffe3c4;
+    stroke-width: 2.8;
+  }
+  @keyframes dial-climb {
+    0% {
+      transform: rotate(var(--from));
+      opacity: 0;
+    }
+    18% {
+      opacity: 0.85;
+    }
+    48% {
+      opacity: 0.85;
+    }
+    66%,
+    100% {
+      transform: rotate(var(--to));
+      opacity: 0;
+    }
   }
   .rot {
     transform-box: view-box;
@@ -481,31 +531,35 @@
   }
   /* A value stepped from elsewhere (−/+, keys, the radiator's answer) glides along the arc; a held knob follows the
      finger with no easing and snaps on release. */
-  .dial:not(.dragging, .snapping) .value,
-  .dial:not(.dragging, .snapping) .rot {
+  .dial:not(.dragging, .snapping) :is(.value, .rest, .rot) {
     transition:
       stroke-dashoffset var(--t-move) var(--ease-out),
       transform var(--t-move) var(--ease-out),
       stroke var(--t-focal) var(--ease-out),
       opacity var(--t-state) ease;
   }
-  .dial.quick:not(.dragging, .snapping) .value {
+  .dial.quick:not(.dragging, .snapping) :is(.value, .rest) {
     transition:
       stroke-dashoffset var(--t-move) var(--ease-out),
       stroke var(--t-move) ease,
       opacity var(--t-state) ease;
   }
-  .snapping .value,
-  .snapping .rot {
+  .snapping :is(.value, .rest, .rot) {
     transition:
       stroke-dashoffset var(--t-snap) linear,
       transform var(--t-snap) linear;
   }
-  /* The room's reading: a small dot just inside the arc, so it never sits on the fill or under the knob. */
+  /* The room's reading: a mark on the arc, cut out of it by a ring of the surface it lies on. */
   .meas circle {
     fill: var(--tx);
-    opacity: 0.7;
-    transition: opacity var(--t-state) ease;
+    stroke: var(--dial-bg, var(--s1));
+    stroke-width: 1.5;
+    transition:
+      opacity var(--t-state) ease,
+      fill var(--t-focal) var(--ease-out);
+  }
+  .heating .meas circle {
+    fill: var(--heat);
   }
   .meas.hidden circle {
     opacity: 0;
@@ -535,33 +589,37 @@
   .paused .ring {
     opacity: 0.45;
   }
-  .dim .value {
-    stroke: var(--mu);
+  .dim:not(.away) :is(.value, .rest) {
+    --line-c: var(--mu);
   }
   .core {
     position: absolute;
     z-index: 2;
-    /* The disc inside the ring, its content lifted a little: −/+ sit under it, in the arc's open gap. */
-    inset: 14% 15% 27%;
+    /* The disc inside the ring: −/+ sit under it, in the arc's open gap. */
+    inset: 18.5%;
     display: grid;
-    align-content: center;
+    /* The figure stays at the exact centre whatever stands above and below it. */
+    grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
     justify-items: center;
-    gap: 2px;
+    row-gap: 2px;
     border-radius: 50%;
     text-align: center;
   }
   .top {
+    grid-row: 1;
+    align-self: end;
     color: var(--mu);
-    font-size: 13px;
-    line-height: 18px;
+    font-size: 14px;
+    line-height: 20px;
   }
   .big {
+    grid-row: 2;
     position: relative;
     display: inline-block;
     padding-bottom: 2px;
-    font-size: clamp(40px, 22cqi, 64px);
-    font-weight: 600;
-    letter-spacing: -0.03em;
+    font-size: clamp(40px, 24cqi, 84px);
+    font-weight: 500;
+    letter-spacing: -0.05em;
     line-height: 1;
     white-space: nowrap;
     --edge-rest: transparent;
@@ -575,11 +633,13 @@
     color: var(--mu);
   }
   .under {
+    grid-row: 3;
+    align-self: start;
     max-width: 100%;
-    margin-top: 6px;
+    margin-top: 4px;
     color: var(--mu);
-    font-size: 13px;
-    line-height: 18px;
+    font-size: 14px;
+    line-height: 20px;
     text-wrap: balance;
   }
   /* −/+ side by side in the arc's open gap: raised discs (44 to 56 px with the dial), the press acknowledged at
@@ -590,7 +650,7 @@
   .step {
     position: absolute;
     z-index: 3;
-    top: calc(84% - var(--step) / 2);
+    top: calc(min(88%, 100% - var(--step) / 2) - var(--step) / 2);
     display: grid;
     place-items: center;
     width: var(--step);
@@ -612,10 +672,10 @@
       transform var(--t-state) var(--ease-out);
   }
   .dec {
-    right: calc(50% + 5cqi);
+    right: calc(50% + 6cqi);
   }
   .inc {
-    left: calc(50% + 5cqi);
+    left: calc(50% + 6cqi);
   }
   @media (hover: hover) {
     .step:hover:not([aria-disabled='true']) {
@@ -639,86 +699,11 @@
     cursor: default;
     box-shadow: none;
   }
-  /* Heat inside the dial: a glow behind the figure breathing (kv-ember) and three rings leaving it, while the room
-     heats; an absence: a still cool tint. Opacity and scale only, on one isolated layer; it fades with the state. */
-  .glow {
-    position: absolute;
-    z-index: 0;
-    inset: 12%;
-    border-radius: 50%;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity var(--t-focal) var(--ease-out);
-  }
-  .glow::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: 50%;
-    background: radial-gradient(
-      closest-side,
-      color-mix(in srgb, var(--heat) 30%, transparent),
-      color-mix(in srgb, var(--heat) 12%, transparent) 55%,
-      transparent
-    );
-  }
-  .glow i {
-    position: absolute;
-    inset: 18%;
-    border-radius: 50%;
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--heat) 45%, transparent);
-    opacity: 0;
-  }
-  .heating .glow,
-  .away .glow {
-    opacity: 1;
-  }
-  .heating .glow::before {
-    animation: kv-ember 4.8s ease-in-out infinite;
-  }
-  .heating .glow i {
-    animation: dial-ring 4.8s cubic-bezier(0.2, 0.6, 0.35, 1) infinite;
-  }
-  .heating .glow i:nth-child(2) {
-    animation-delay: 1.6s;
-  }
-  .heating .glow i:nth-child(3) {
-    animation-delay: 3.2s;
-  }
-  @keyframes dial-ring {
-    0% {
-      opacity: 0;
-      transform: scale(0.55);
-    }
-    20% {
-      opacity: 0.55;
-    }
-    100% {
-      opacity: 0;
-      transform: scale(1.3);
-    }
-  }
-  .away:not(.heating) .glow::before {
-    background: radial-gradient(closest-side, color-mix(in srgb, var(--cool) 16%, transparent), transparent);
-  }
   @media (prefers-reduced-motion: reduce) {
-    .heating .glow::before {
+    .climb {
       animation: none;
     }
-    .heating .glow i {
-      animation: none;
-      opacity: 0.25;
-      transform: scale(0.8);
-    }
-    .heating .glow i:nth-child(2) {
-      opacity: 0.14;
-      transform: scale(1.1);
-    }
-    .heating .glow i:nth-child(3) {
-      opacity: 0;
-    }
-    .dial .value,
-    .dial .rot {
+    .dial :is(.value, .rest, .rot) {
       transition: opacity var(--t-state) ease !important;
     }
     .dragging .knob .cap,

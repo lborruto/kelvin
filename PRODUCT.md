@@ -45,7 +45,7 @@ Built around each installation's own devices: rooms and radiators come from its 
 
 Name: **Kelvin** (repo `kelvin`). Short, technical, unit-of-temperature. UI copy in French and English; French by default.
 Modern, intuitive at first glance, detailed when needed; it must look and feel like a real professional app with polished animation.
-Visual direction: **« Tableau »** (`DESIGN.md`). It is a dark, Apple-Home-like dashboard of the house, in one dark theme: rooms as tiles with their −/+, the energy and the tariff of the moment beside them.
+Visual direction: **« Tableau »** (`DESIGN.md`). It is a dark, Apple-Home-like dashboard of the house, in one dark theme: one card per room with its −/+, the energy and the tariff of the moment beside them.
 
 ## Truthfulness
 
