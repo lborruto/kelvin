@@ -87,7 +87,8 @@
     gap: 10px 12px;
     padding: 12px 16px;
     border-radius: var(--r-widget);
-    background: var(--s1);
+    background: var(--sheen) var(--s1);
+    box-shadow: var(--card-edge);
   }
   .card.away {
     background: color-mix(in srgb, var(--cool) 9%, var(--s1));
@@ -103,9 +104,13 @@
     background: color-mix(in srgb, var(--cool) 18%, var(--s2));
     color: var(--cool);
   }
+  /* A boost: the lit flame on a graphite disc, as on a heating room's card. */
   .pm.boost {
-    background: var(--heat);
-    color: var(--heat-ink);
+    background: var(--s2);
+    color: var(--heat);
+  }
+  .pm.boost > :global(svg) {
+    fill: currentColor;
   }
   .tx {
     display: grid;
@@ -122,6 +127,14 @@
   .ghost {
     background: none;
     box-shadow: inset 0 0 0 1px var(--line);
+  }
+  /* On the absence's blue, graphite reads as brown: its buttons are a lighter step of the card itself. */
+  .away .btn {
+    background: color-mix(in srgb, var(--cool) 18%, var(--s2));
+  }
+  .away .ghost {
+    background: none;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cool) 32%, transparent);
   }
   b {
     font-weight: 600;

@@ -22,7 +22,6 @@ export const ARGS: Record<string, unknown[]> = {
   'houseActions.confirmOffRooms': [['Salon', 'Chambre 1']],
   'houseActions.confirmProgramRooms': [['Salon', 'Chambre 1']],
   'houseActions.confirmOffline': [['Chambre 2']],
-  'maison.climateHeating': ['19,1–19,6°', 1],
   'maison.roomsSummary': [1, 1, false],
   'maison.ecowatt': [1],
   'maison.billDays': [16, 31],
@@ -137,7 +136,7 @@ export const SAME = new Set<string>([
   // Maison (Tableau): a date and a time, a range, arrows to a time, « Total », « Tempo Bleu », « ≈ 3,40 € »
   // Maison's alert summary: « +2 » (the other alerts)
   'maison.alertsMore', 'maison.alertShort.ecowatt',
-  'maison.dateLine', 'maison.climateRange', 'maison.nextAt', 'maison.arrowAt', 'maison.arrowLevel', 'maison.billTotal', 'maison.tempo',
+  'maison.dateLine', 'maison.climateRange', 'maison.arrowLevel', 'maison.billTotal', 'maison.tempo',
   'maison.yesterdayEur',
   // Batch 13: « ≈ 1,70 kW » and « Total » read the same in both languages
   'room.livePower', 'room.livePowerTotal',
@@ -294,7 +293,7 @@ const SCANNER_BLIND = new Set([
   'daysAbbr.sunday', 'daysLetter.monday', 'daysLetter.tuesday', 'daysLetter.wednesday', 'daysLetter.thursday',
   'daysLetter.friday', 'daysLetter.sunday', 'program.bubbleEnd', 'program.lockedShort.unrecognised', 'program.onlyDay', 'program.scopeOne',
   // Maison and the room sheet (Tableau): short French words and figures the scanner reads as neutral.
-  'maison.climate', 'maison.boostLaunch', 'maison.paused', 'maison.alerts', 'maison.ecowatt', 'maison.progLastKnown',
+  'maison.paused', 'maison.alerts', 'maison.ecowatt', 'maison.heat', 'room.heatLeft', 'maison.progLastKnown',
   'energyUi.ecowatt', 'energyUi.analysis', 'energyUi.qualityMeta',
   // Maison (UX batch 8): short French words the scanner reads as neutral.
   'tariff.historyMeta', 'linky.show', 'linky.hide',

@@ -19,7 +19,7 @@ const ZONE = 'Europe/Paris';
 export const clockFr = (ms: number) =>
   new Intl.DateTimeFormat('fr-FR', { timeZone: ZONE, hour: '2-digit', minute: '2-digit' }).format(new Date(ms));
 export const dayShortFr = (ms: number) =>
-  new Intl.DateTimeFormat('fr-FR', { timeZone: ZONE, day: 'numeric', month: 'short' }).format(new Date(ms));
+  new Intl.DateTimeFormat('fr-FR', { timeZone: ZONE, day: 'numeric', month: 'short' }).format(new Date(ms)).replace(/^1 /, '1er ');
 
 /**
  * Freeze the browser's Date at the outage's own instant (so it began « today ») and return the

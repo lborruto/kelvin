@@ -1,7 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 // The Tableau control scale (spec §1, DESIGN « Buttons »): pill buttons 40 px (.btn-sm 34, .btn-lg 52), round
-// icon buttons 36 (.btn-icon-lg 40), fields 36, segments 32, steppers 44 (sm 38, lg 56); every hit area 44 px.
+// icon buttons 36 (.btn-icon-lg 40), fields 36, segments 32, steppers 44 (sm 38, lg 56); a room card's action beside its
+// −/+ is as tall as the −/+ (44); every hit area 44 px.
 
 async function settled(page: Page) {
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
@@ -25,6 +26,7 @@ async function heights(page: Page) {
       // Segmented (the kit) is 32; ModeSwitch keeps its 36 px well until the room sheet batch.
       if (el.matches('.seg button')) return el.closest('[data-kit="segmented"]') ? 32 : 36;
       if (!c.contains('btn')) return 36;
+      if (el.closest('.rt .act')) return 44;
       if (c.contains('btn-icon')) return c.contains('btn-icon-lg') ? 40 : 36;
       return c.contains('btn-lg') ? 52 : c.contains('btn-sm') ? 34 : 40;
     };

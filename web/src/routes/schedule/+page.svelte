@@ -1028,7 +1028,8 @@
     margin: 10px 0 0;
     padding: 12px 14px;
     border-radius: var(--r-group);
-    background: var(--s1);
+    background: var(--sheen) var(--s1);
+    box-shadow: var(--card-edge);
     font-size: 13px;
     color: var(--mu);
   }
@@ -1157,7 +1158,8 @@
     padding: 6px 12px 6px 14px;
     border: 0;
     border-radius: var(--r-group);
-    background: var(--s1);
+    background: var(--sheen) var(--s1);
+    box-shadow: var(--card-edge);
     color: var(--tx);
     font: inherit;
     font-size: 14px;
@@ -1241,7 +1243,8 @@
     gap: 14px 18px;
     max-width: 720px;
     padding: 18px;
-    background: var(--s1);
+    background: var(--sheen) var(--s1);
+    box-shadow: var(--card-edge);
     border-radius: var(--r-widget);
   }
   .hol-empty .glyph {
@@ -1324,7 +1327,8 @@
   }
   .calw {
     padding: 10px 14px;
-    background: var(--s1);
+    background: var(--sheen) var(--s1);
+    box-shadow: var(--card-edge);
     border-radius: var(--r-widget);
     min-width: 0;
   }

@@ -56,7 +56,11 @@
   let parts = $derived(p.kwh != null ? fmtKwhParts(p.kwh, split ? [p.hc_kwh, p.hp_kwh] : []) : null);
   // The bar's proportions only (the words are the matched kWh): off-peak over off-peak + peak.
   let hcShare = $derived(split && (p.hc_kwh as number) + (p.hp_kwh as number) > 0 ? (p.hc_kwh as number) / ((p.hc_kwh as number) + (p.hp_kwh as number)) : null);
-  let range = $derived(spanLabel(dataSpan(p, last)));
+  let range = $derived.by(() => {
+    const span = dataSpan(p, last);
+    // One measured day in a longer period (the 2nd of a month) is named; a day on its own already is, by the navigator.
+    return spanLabel(span) || (span.to < p.to ? m.roomsEnergy.day(fmtDateLong(span.from)) : '');
+  });
   let rangeLine = $derived.by(() => {
     if (kind === 'rad') return m.energyUi.radRange(range || fmtDateLong(p.from));
     const kwh = kind === 'eur' && parts ? parts.total : null;
@@ -494,11 +498,21 @@
       grid-column: 1 / -1;
       padding: 16px 18px;
       border-radius: var(--r-widget);
-      background: var(--s1);
+      background: var(--sheen) var(--s1);
+      box-shadow: var(--card-edge);
+    }
+    /* « Détails » closes the card as on the other cards: a rule above it, level with the card's foot. */
+    .answer:has(:global(.hero-more)) {
+      padding-bottom: 6px;
+    }
+    .answer :global(.hero-more) {
+      margin-top: 0;
+      border-top: 1px solid var(--line);
     }
     .keys {
       grid-column: 1 / -1;
-      background: var(--s1);
+      background: var(--sheen) var(--s1);
+      box-shadow: var(--card-edge);
       border-radius: var(--r-widget);
     }
   }
@@ -527,7 +541,8 @@
       height: 82px;
       padding: 10px 10px 10px 12px;
       border-radius: var(--r-tile);
-      background: var(--s1);
+      background: var(--sheen) var(--s1);
+      box-shadow: var(--card-edge);
       transition: transform var(--t-press) var(--ease-out);
     }
     .keys a:active {

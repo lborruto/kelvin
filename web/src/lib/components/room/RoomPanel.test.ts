@@ -729,10 +729,13 @@ describe('RoomPanel: the outdoor line (Plan 14)', () => {
     vi.mocked(api.weatherHourly).mockResolvedValue({ step: 3600, points: [{ ts: h - 7200, t: 5.1, model: 'arome_hd' }, { ts: h - 3600, t: 5.6, model: 'arome_hd' }] });
     weather.apply(VIEW);
     const { container } = render(RoomPanel, { roomId: 'salon' });
-    await vi.waitFor(() => expect(container.querySelector('.legend')).toHaveTextContent('Dehors'));
-    expect(api.weatherHourly).toHaveBeenCalledTimes(1);
     const legend = container.querySelector('.legend') as HTMLElement;
-    expect(legend.querySelector('.sw.outdoor')).not.toBeNull();
+    // On their way, the hours' entry holds its place unseen; then the real one takes it.
+    expect(legend.querySelector('.waits')).toHaveAttribute('aria-hidden', 'true');
+    await vi.waitFor(() => expect(legend.querySelector('.sw.outdoor')).not.toBeNull());
+    expect(legend).toHaveTextContent('Dehors');
+    expect(legend.querySelector('.waits')).toBeNull();
+    expect(api.weatherHourly).toHaveBeenCalledTimes(1);
     expect(within(legend).getByRole('link', { name: 'Open-Meteo' })).toHaveAttribute('href', 'https://open-meteo.com/');
     expect(container.querySelector('.lane path.outdoor')!.getAttribute('d')).toMatch(/^M/);
   });

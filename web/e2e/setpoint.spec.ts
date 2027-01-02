@@ -233,7 +233,7 @@ test.describe('Maison tile on a phone', () => {
     const ctl = tile.getByRole('group', { name: /Confort/ });
     await expect(ctl).toBeVisible({ timeout: 20_000 });
     // Éco: the state line says the value and when it applies; the reading is named.
-    await expect(tile.locator('.sw')).toHaveText(/^(Éco|En chauffe) · Confort à \d+,\d° dès (demain )?\d\d:\d\d$/);
+    await expect(tile.locator('.sw')).toHaveText(/^(Éco|En chauffe)\s· Confort à \d+,\d° dès (demain )?\d\d:\d\d$/);
     await expect(tile.locator('.rc')).toHaveText('dans la pièce');
     const before = num(await ctl.getByRole('status').textContent());
     const earlier = await seen(page);

@@ -375,7 +375,9 @@ test('the manifest has a stable id; theme-color and the version follow the app',
   expect(colours).toEqual(['#050506']);
 });
 
-test('from a scrolled Maison, today’s programme link lands at the top of Programme (only room links keep the scroll)', async ({ page }) => {
+test('from a scrolled Maison, today’s programme link lands at the top of Programme (only room links keep the scroll)', async ({ page, isMobile }) => {
+  // Maison fits whole in a 900 px window: a lower one has something to scroll.
+  if (!isMobile) await page.setViewportSize({ width: 1440, height: 560 });
   await page.goto('/');
   const link = page.getByRole('region', { name: 'Programme d’aujourd’hui' }).getByRole('link', { name: 'Programme' });
   await link.scrollIntoViewIfNeeded();

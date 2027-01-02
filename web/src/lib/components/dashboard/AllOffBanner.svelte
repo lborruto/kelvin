@@ -35,7 +35,8 @@
     gap: 12px;
     padding: 16px 18px;
     border-radius: var(--r-widget);
-    background: var(--s1);
+    background: var(--sheen) var(--s1);
+    box-shadow: var(--card-edge);
   }
   .w.phone {
     padding: 14px 16px;

@@ -275,7 +275,7 @@ test.describe('Maison without layout shift', () => {
   });
 });
 
-// Maison's grid signals (the Réseau chip, Maintenant, Demain) arrive with the stream's snapshot and the
+// Maison's grid signals (Maintenant, Demain) arrive with the stream's snapshot and the
 // tariff: the tableau is drawn once they are in, so nothing moves when they land — under the HC/HP demo
 // (an EcoWatt signal) and under Tempo (the day's colour as well), fonts loaded, blocked or late, fr and en.
 // The phone header's actions share the title's row whatever the font (HouseActions `menu`: « Partir… » in words
@@ -335,7 +335,7 @@ test.describe('layout of / with the grid signals', () => {
             });
             await page.goto('/');
             await settled(page);
-            await expect(page.locator('.chips')).toBeVisible();
+            await expect(page.getByRole('region', { name: lang === 'fr' ? 'Maintenant' : 'Now' })).toBeVisible();
             if (tariff === 'tempo') await expect(page.locator('main .dot').first()).toBeAttached(); // the TempoDot of « Maintenant »
             await page.waitForTimeout(800);
             expect.soft(await shifts(page), `/ (${tariff}, ${lang}, fonts ${fonts}) at ${width} px`).toBeLessThan(0.05);

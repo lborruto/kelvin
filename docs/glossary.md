@@ -12,7 +12,7 @@ English is en-GB: 24 h clock, `13 October 2026`, metric units, €. A new term g
 | Garder l’écran allumé | Keep screen on | The wall display's Screen Wake Lock option |
 | Pièces / Pièce | Rooms / Room | The sidebar's « PIÈCES » section and the Maison tableau's « Pièces » area (no longer a nav item or a page title since Tableau) |
 | Sans pièce | No room | Énergie, unassigned radiators |
-| Vacances scolaires | School holidays | Réglages › Vacances scolaires (`/home/holidays`), the Maison chip « Vacances » → “Holidays”. A holiday's own name (« Vacances de Noël ») is data from the official calendar: shown as it is in both languages |
+| Vacances scolaires | School holidays | Réglages › Vacances scolaires (`/home/holidays`), the line « Vacances » → “Holidays” under Maison's « Programme d’aujourd’hui ». A holiday's own name (« Vacances de Noël ») is data from the official calendar: shown as it is in both languages |
 | Zone scolaire | School zone | « Zone A », « Zone B », « Zone C », « Corse » and the overseas zones are data, never translated; « Aucune » → “None”; « Académies » → “Académies” (the French school districts keep their name) |
 | Programme habituel / Habituel | Usual schedule / Usual | The week a room follows outside the school holidays; the tab « Habituel » |
 | Programme vacances / Vacances | Holiday schedule / Holidays | The week a room follows during the school holidays; the tab « Vacances ». « Créer à partir du programme habituel » → “Create from the usual schedule”; « Supprimer le programme vacances » → “Delete the holiday schedule” |
@@ -67,7 +67,9 @@ English is en-GB: 24 h clock, `13 October 2026`, metric units, €. A new term g
 | Depuis l’installation | Since installation | |
 | Maison (nav, page) | Home | The tableau (dashboard) at `/` since Tableau (decision 1). « Aller au tableau Maison » → “Go to Home” |
 | Partir… | Go away… | The sidebar and Maison button that opens the Absence sheet |
-| Climat / Réseau / Résumés (Maison) | Climate / Grid / Summary | The Maison summary chips; « 19,1–19,6° · 1 en chauffe » → “19.1–19.6° · 1 heating”, « Rien à signaler » → “Nothing to report” |
+| Réseau (Maison) | Grid | The last line of « Maintenant »: « Rien à signaler » → “Nothing to report”. Beside « Pièces »: « 19,1–19,6° · 1 en chauffe » → “19.1–19.6° · 1 heating” |
+| Chauffer… | Heat now… | The button on each room card of Maison: it opens the room sheet on the Chauffe temporaire form |
+| encore 0,8° (Dial) | 0.8° to go | Under « En chauffe » in the room sheet's dial: from the reading to the target |
 | Tout est éteint | Everything is off | Maison banner after Tout éteindre; the rooms summary « tout éteint » → “everything off” |
 | Énergie et réseau | Energy and grid | Maison's energy column |
 | Programme d’aujourd’hui | Today’s schedule | Maison widget: one day bar per room; « en pause » → “paused”, « dernier connu » → “last known” |
@@ -167,7 +169,7 @@ English is en-GB: 24 h clock, `13 October 2026`, metric units, €. A new term g
 | Budget mensuel | Monthly budget |
 | Rythme | Pace |
 | Degré-jour (DJU) | Degree day (HDD) |
-| Dehors | Outside | The outdoor temperature: the Maison chip « Dehors 4,2 °C » → “Outside 4.2 °C”, the chart legend |
+| Dehors | Outside | The outdoor temperature: beside Maison's date « Dehors 4,2 °C » → “Outside 4.2 °C”, the chart legend |
 | Température extérieure | Outdoor temperature | The weather Fiche's title; Énergie's outdoor line and its legend switch |
 | Météo (Réglages) | Weather | The Réglages page and card; « Météo désactivée » → “Weather off” |
 | Ressenti | Feels like | Apparent temperature |

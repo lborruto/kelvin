@@ -3,16 +3,20 @@
      the now marker. HC/HP: « Heures pleines · jusqu’à 22:00, puis creuses à 0,2000 € ». Tempo (only when the
      price row in force is Tempo): the day's colour in the header, tomorrow's colour and prices under the band;
      a price whose Tempo colour is unknown reads « — » with its reason. Base: « Prix unique 0,2516 €/kWh »,
-     no band. No tariff: one line and « Renseigner le tarif ». Pure view of `#lib/maintenant.js`. -->
+     no band. No tariff: one line and « Renseigner le tarif ». Last line, always there: what the grid asks today
+     (« Réseau »: an EcoWatt orange or red with its hours, else « Rien à signaler »; tomorrow's is « Demain »'s), so a
+     signal that arrives changes its words and no height. Pure view of `#lib/maintenant.js` and `#lib/dashboard.js`. -->
 <script lang="ts">
   import type { GridView, Tariff } from '#lib/api/types.js';
-  import { fmtKwhPrice, fmtPrice, fmtTime } from '#lib/format.js';
+  import { gridToday, gridTodayText } from '#lib/dashboard.js';
+  import { fmtKwhPrice, fmtPrice, fmtTime, parisTodayIso } from '#lib/format.js';
   import { m } from '#lib/i18n/index.js';
   import { hcText, maintenant } from '#lib/maintenant.js';
   import { ROUTES } from '#lib/paths.js';
   import { provenance } from '#lib/provenance.js';
   import { parisMinuteOfDay } from '#lib/time.js';
   import Fig from './Fig.svelte';
+  import Icon from './Icon.svelte';
   import Swatch from './Swatch.svelte';
   import TariffBand from './TariffBand.svelte';
   import TempoDot from './TempoDot.svelte';
@@ -30,6 +34,7 @@
   let n = $derived(maintenant(tariff, grid, now));
   let periodName = (p: 'hc' | 'hp') => (p === 'hc' ? m.now.hc : m.now.hp);
   let prov = $derived(provenance('tariff', {}, now));
+  let signal = $derived(gridToday(grid, parisTodayIso(now)));
 </script>
 
 <Widget title={m.now.title} {level} {span}>
@@ -72,6 +77,8 @@
       </p>
     {/if}
   {/if}
+  <p class="net"><span class="k">{m.maison.grid}</span>{' '}<span class="v" class:on={!!signal}>{#if signal}<Icon
+          name="alert" size={14} />{/if}{gridTodayText(signal)}</span></p>
 </Widget>
 
 <style>
@@ -136,6 +143,31 @@
   }
   b {
     font-weight: 600;
+  }
+  .net {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+    font-size: 13px;
+    line-height: 1.35;
+  }
+  .net .k,
+  .net .v {
+    color: var(--mu);
+  }
+  .net .v {
+    text-align: right;
+  }
+  .net .v.on {
+    color: var(--tx);
+    font-weight: 600;
+  }
+  .net .v > :global(svg) {
+    margin-right: 6px;
+    vertical-align: -2px;
   }
   @media (min-width: 1024px) {
     .name {

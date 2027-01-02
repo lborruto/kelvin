@@ -60,7 +60,7 @@ School holidays: `settings/HolidaysPanel` (Réglages › Vacances scolaires: the
 the calendar's source), the store `#lib/stores/holidays.svelte.ts` (the snapshot's and SSE's `holidays`:
 which radiators run their holiday programme, which have one) and the words and rules in `#lib/holidays.ts`
 (a period's last day, the line under Programme's « Habituel | Vacances », the first holiday programme made
-from the usual one, Maison's chip). Nothing about holidays shows without a zone.
+from the usual one, Maison's line). Nothing about holidays shows without a zone.
 
 Wall display (« Écran maison », TABLET.md): `dashboard/WallView` (shown instead of `Tableau` on `/` when
 `devicePrefs.wallMode` is on), `RoomTile layout="wall"`, `Stepper size="xl"`, the room order, night hours and
@@ -103,8 +103,8 @@ tablet sizes with touch.
 
 | Screen | Path | What it answers |
 |---|---|---|
-| Maison / Home | `/` | The « Tableau » dashboard: summary chips (climate, the month's €, grid signals), one alert summary line (rows on demand), each room with its reading, state and −/+ (Manuel's setpoint, or Confort in Programme) as soon as the house is in, then the month, the tariff right now, tomorrow and yesterday, each in its own place; today's schedule; offline rooms calm and last; « Partir… » and « Actions maison » in the header |
-| Room | `?sheet=<id>` on any page | The room sheet over the page you are on (Maison's tiles, the sidebar's « Pièces » rows; Back closes it): the room's reading by its name, one dial for the setpoint (the target as the big figure, the reading a dot inside the arc, −/+ in its gap), one status sentence (where a command stands: « Envoi dans un instant », « En attente des radiateurs », « Consigne confirmée »), the modes Arrêt \| Programme \| Manuel, « Chauffer maintenant… »; folded below on a phone: today's chart and energy, the schedule's temperatures, each radiator, this month's kWh and € |
+| Maison / Home | `/` | The « Tableau » dashboard: the date and the outdoor temperature, one alert summary line (rows on demand), one card per room with its reading, state, −/+ (Manuel's setpoint, or Confort in Programme) and « Chauffer… » as soon as the house is in, then the month, the tariff right now, tomorrow and yesterday, each in its own place; today's schedule; offline rooms calm and last; « Partir… » and « Actions maison » in the header |
+| Room | `?sheet=<id>` on any page | The room sheet over the page you are on (Maison's cards, the sidebar's « Pièces » rows; Back closes it): the room's reading by its name, one dial for the setpoint (the target as the big figure, the reading a dot on the arc, −/+ in its gap), one status sentence (where a command stands: « Envoi dans un instant », « En attente des radiateurs », « Consigne confirmée »), the modes Arrêt \| Programme \| Manuel, « Chauffer maintenant… »; folded below on a phone: today's chart and energy, the schedule's temperatures, each radiator, this month's kWh and € |
 | Programme / Schedule | `/schedule` | The week as an agenda (drag with a mouse; on a touch screen a tap selects and scrolling never edits) beside the day being edited; on a phone a strip of days over the selected day, a period edited in its own sheet that says its scope first (« Lun. à ven. · 5 jours », « Lundi seul »); copy to other days, locked days kept and explained; edits are a draft (« Brouillon · 5 jours modifiés ») and nothing is sent before « Envoyer ». With a school zone: « Habituel \| Vacances », the programme Kelvin keeps saved with « Enregistrer » |
 | Énergie / Energy | `/energy` | A board: the period's cost and kWh beside the bars (the half-hour curve first in Day and Week), the off-peak split or the Tempo days, where the energy goes, then the full sections, analysis and data quality |
 | Réglages / Settings | `/home` | Alerts while there are some, one card per section, language and « Détails techniques » (no house actions: they are on Maison) |

@@ -248,6 +248,7 @@ export const fr = {
   room: {
     presenceDetected: 'Présence détectée',
     heatingNow: 'En chauffe',
+    heatLeft: (t: string) => `encore ${t}`,
     target: (t: string) => `consigne ${t}`,
     // Programme during Éco: −/+ sets Confort, said with the value and when it applies (audit 2026-12-18 §2.1).
     comfortFrom: (temp: string, time: string | null, tomorrow = false) =>
@@ -1742,38 +1743,23 @@ export const fr = {
     loadFailed: 'Kelvin ne répond pas',
     loadFailedHint: 'Impossible de charger la maison. Réessayez dans un instant.',
     dateLine: (date: string, time: string) => `${date} · ${time}`,
-    chips: 'Résumés',
-    climate: 'Climat',
     climateRange: (lo: string, hi: string) => `${lo}–${hi}`,
-    climateHeating: (range: string, n: number) => (n ? `${range} · ${int(n)} en chauffe` : range),
-    climateAllOff: (range: string) => `${range} · tout éteint`,
     grid: 'Réseau',
-    gridEcowatt: (level: number, tomorrow: boolean) => `EcoWatt ${level >= 3 ? 'rouge' : 'orange'} ${tomorrow ? 'demain' : 'aujourd’hui'}`,
-    gridEcowattHours: (level: number, hours: string) => `EcoWatt ${level >= 3 ? 'rouge' : 'orange'} aujourd’hui · ${hours}`,
     tempoPending: (at: string | null) => (at ? `couleur pas encore publiée (vers ${at})` : 'couleur pas encore publiée'),
-    gridTempo: (colour: string) => `Tempo ${colour} demain`,
     gridCalm: 'Rien à signaler',
     away: 'Absence',
     awayUntil: (t: string) => `jusqu’à ${t}`,
     awayUntilReturn: 'jusqu’à votre retour',
     roomsSummary: (heating: number, offline: number, allOff: boolean) =>
-      [allOff ? 'tout éteint' : heating ? `${int(heating)} en chauffe` : 'aucune en chauffe', offline ? `${int(offline)} hors ligne` : null]
+      [allOff ? 'tout éteint' : heating ? `${int(heating)} en chauffe` : '0 en chauffe', offline ? `${int(offline)} hors ligne` : null]
         .filter(Boolean)
         .join(' · '),
     energyHead: 'Énergie et réseau',
     energyLink: 'Énergie',
     offNote: 'La pièce ne chauffe pas.',
-    offNoteShort: 'Ne chauffe pas',
-    nextAt: (level: string, time: string) => `${level} → ${time}`,
-    arrowAt: (time: string) => `→ ${time}`,
     arrowLevel: (level: string, time: string) => `→ ${level} ${time}`,
-    boostLaunch: 'Lancer…',
-    boostUntil: (t: string) => `jusqu’à ${t}`,
+    heat: 'Chauffer…',
     paused: 'en pause',
-    radiators: 'Radiateurs',
-    radiatorsHeating: (n: number) => `${int(n)} en chauffe`,
-    radiatorsOff: (n: number) => `${int(n)} à l’arrêt`,
-    radiatorsIdle: 'aucun en chauffe',
     allOff: 'Tout est éteint',
     allOffOffline: (names: string[], n: number) =>
       n === 1 ? `${names[0]} est hors ligne${NB}: elle ne l’a peut-être pas reçu.` : `${list(names)} sont hors ligne${NB}: elles ne l’ont peut-être pas reçu.`,

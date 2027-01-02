@@ -3,14 +3,12 @@ import { createRawSnippet, flushSync } from 'svelte';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { GridView, Tariff } from '#lib/api/types.js';
 import { applyLocale } from '#lib/i18n/index.js';
-import IconTile from './IconTile.svelte';
 import ListRow from './ListRow.svelte';
 import MaintenantCard from './MaintenantCard.svelte';
 import MiniBars from './MiniBars.svelte';
 import Notice from './Notice.svelte';
 import RoomTile from './RoomTile.svelte';
 import Sheet from './Sheet.svelte';
-import SummaryChip from './SummaryChip.svelte';
 import VSlider, { snapTo, valueAtY } from './VSlider.svelte';
 import Widget from './Widget.svelte';
 
@@ -200,6 +198,15 @@ describe('RoomTile', () => {
     expect(container.querySelector('.t')).toHaveTextContent('19,6°');
     expect(container.querySelector('.ti')).toHaveClass('heat');
     expect(container.querySelector('.ctl')).toHaveClass('above');
+    expect(container.querySelector('.act')).toBeNull();
+  });
+  it('the action sits beside the −/+, or beside the note of a room that is off; above the link too', () => {
+    const { container, unmount } = render(RoomTile, { ...base, control: text('−/+'), action: text('Chauffer…') });
+    expect(container.querySelector('.row')).toHaveTextContent('−/+ Chauffer…');
+    expect(container.querySelector('.act')).toHaveClass('above');
+    unmount();
+    const off = render(RoomTile, { ...base, variant: 'off', note: 'La pièce ne chauffe pas.', action: text('Chauffer…') });
+    expect(off.container.querySelector('.row')).toHaveTextContent('La pièce ne chauffe pas. Chauffer…');
   });
   it('off, absence and read-only never render a control, even if one is passed; offline neither', () => {
     for (const variant of ['off', 'absence', 'readonly', 'offline'] as const) {
@@ -224,41 +231,6 @@ describe('RoomTile', () => {
 });
 
 describe('small pieces', () => {
-  it('SummaryChip: label and value separate; a link or a button; a skeleton keeps its size', () => {
-    const { container, unmount } = render(SummaryChip, { icon: 'flame', label: 'Climat', value: '19,1–19,6°', href: '/' });
-    expect(screen.getByRole('link')).toHaveTextContent('Climat 19,1–19,6°');
-    unmount();
-    render(SummaryChip, { icon: 'away', label: 'Absence', value: 'Partir…', onclick: () => {} });
-    expect(screen.getByRole('button', { name: /Absence/ })).toHaveTextContent('Absence');
-    const sk = render(SummaryChip, { icon: 'away', label: 'x', skeleton: true, width: 120 });
-    expect(sk.container.querySelector('.skeleton')).toHaveStyle({ width: '120px', height: '46px' });
-    expect(container).toBeTruthy();
-  });
-  it('SummaryChip with a Fiche: one button styled as the pill, named « label value, détails », pinned on click', async () => {
-    const fiche = { title: 'Température extérieure', rows: [{ label: 'Maintenant', value: '4,2\u00a0°C' }], link: { label: 'Open-Meteo', href: 'https://open-meteo.com/' } };
-    const { container } = render(SummaryChip, { icon: 'weather', label: 'Dehors', value: '4,2\u00a0°C', fiche });
-    const buttons = screen.getAllByRole('button');
-    expect(buttons).toHaveLength(1);
-    const chip = buttons[0];
-    expect(chip).toHaveAccessibleName('Dehors 4,2\u00a0°C, détails');
-    expect(chip).toHaveClass('fig', 'cat');
-    expect(chip.querySelector('b')).toHaveTextContent('Dehors');
-    expect(container.querySelector('a')).toBeNull();
-    await fireEvent.click(chip);
-    expect(chip).toHaveAttribute('aria-expanded', 'true');
-    expect(document.body).toHaveTextContent('Température extérieure');
-    expect(screen.getByRole('link', { name: 'Open-Meteo', hidden: true })).toHaveAttribute('href', 'https://open-meteo.com/');
-  });
-
-  it('IconTile: heat disc only with tone heat; inert keeps focus (aria-disabled) and ignores clicks', async () => {
-    const onclick = vi.fn();
-    const { container } = render(IconTile, { icon: 'bolt', title: 'Chauffe temp.', sub: 'Lancer…', onclick, inert: true });
-    const b = screen.getByRole('button', { name: /Chauffe temp/ });
-    expect(b).toHaveAttribute('aria-disabled', 'true');
-    await fireEvent.click(b);
-    expect(onclick).not.toHaveBeenCalled();
-    expect(container.querySelector('.ti')).not.toHaveClass('heat');
-  });
   it('ListRow: a link with a chevron; a disclosure row with aria-expanded', () => {
     render(ListRow, { label: 'Tarif', sub: 'Heures creuses / pleines', href: '/home/tariff' });
     expect(screen.getByRole('link', { name: /Tarif/ })).toHaveAttribute('href', '/home/tariff');

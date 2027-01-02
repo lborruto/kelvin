@@ -253,7 +253,7 @@ depends on.
   chosen by width or user agent; it replaces Maison's tableau on `/` only and always shows « Quitter l’écran
   maison ». Its rooms keep this device's order (`#lib/wall` `wallOrder`), never re-sorted by state. Writes need
   current data: on the wall view −/+ are inert while `house.live` is false (reconnecting, waking from sleep until the
-  fresh snapshot), never queued. No aura or other loop runs on it, so it draws nothing at rest (`e2e/wall.spec.ts`
+  fresh snapshot), never queued. No flame, light or other loop runs on it, so it draws nothing at rest (`e2e/wall.spec.ts`
   checks with rooms heating). It shows no energy, €, history, account, address or place name, and a session that
   ends there lands on the neutral `/login?expired=1`. The wake lock (`#lib/wakeLock.svelte`, `keepAwake`, off by
   default) is feature-detected, taken only while visible and wanted, taken again on return, released on exit and at
@@ -366,7 +366,7 @@ depends on.
   (`#lib/format.js`, `#lib/media.svelte.js`); `page.url` is read-only. Playwright uses `channel: 'chromium'`.
 - **UI rules** (details in DESIGN.md): motion uses the tokens in `app.css` and `#lib/motion`
   (`dur()` returns 0 under reduced motion — pass it to every Svelte transition); what moves and why is DESIGN « Motion »:
-  only the heat aura loops, selection marks slide (`thumb`), figures roll (`Tick`), data marks arrive once and within
+  only a heating room loops (its card's flame sways, a light climbs the dial's orange part to the target; never a filled orange disc, halo, rings or waves), selection marks slide (`thumb`), figures roll (`Tick`), data marks arrive once and within
   520 ms (e2e waits for no finite animation), nothing eases while a pointer drags; an e2e reading the DOM right after
   a change polls, since a leaving node stays for its 150 ms fade (the old period label, Programme's old day header, a skeleton handing over; a `Tick` figure is
   one text node at rest, its rolling cells `aria-hidden`); Énergie's board describes one resolved report (a view
@@ -383,8 +383,8 @@ depends on.
   before data, never placeholder values; no horizontal scroll from 320 px and CLS < 0.05
   (e2e checks both). What the server pushes after a screen's first frame never moves it: Maison's alert summary is
   one line that always exists, whose words follow the server in place (rows on demand in a card over the page), its
-  energy parts hold their place with skeletons, and its summary chips are one line where a chip that may answer late
-  holds a skeleton or goes last (DESIGN « Maison »). Maison draws its rooms as soon as the house is in: nothing else
+  energy parts hold their place with skeletons, and what may answer late (« Dehors », « Vacances ») ends a line or a
+  card that is there anyway (DESIGN « Maison »). Maison draws its rooms as soon as the house is in: nothing else
   (alerts, tariff, bill) is waited for, and only a missing house shows the whole-page error. Buttons use the global `.btn-*` classes. Svelte 5 transitions on an element
   that a parent mounts inside its own `{#if}` (ChartInspector) need `|global`, or they never play.
   `--tempo-*` tokens are used only by `TempoDot` (DESIGN « Tempo day chip »); `--hc` / `--hp` (Tariff
@@ -395,7 +395,9 @@ depends on.
   the `.btn` `::before`); short values are sized by the `--w-*` widths, never stretched.
   **Tableau (binding):** one dark theme (no light theme, no « Thème », no
   `prefers-color-scheme` path); « Maison » is the dashboard at `/` and « Réglages » is `/home` (URLs unchanged);
-  orange (`--heat`) only for heating, comfort blocks and a running chauffe temporaire; Tempo colours only when
+  orange (`--heat`) only for heating, comfort blocks and a running chauffe temporaire, at full strength (a faint or
+  wide orange fade over black reads as brown: paused is `--idle`, nothing glows), on neutral graphite surfaces
+  with no warm tint (cards are `--sheen` over s1 with `--card-edge`); Tempo colours only when
   the price row in force is Tempo; −/+ is the primary setpoint control and in Programme always changes Confort (during
   Éco: « Confort à 21,0 °C dès 17:30 »; `#lib/setpoint` `primarySetpoint`); a room's control says where its command
   stands in place (`#lib/send` `commandStage`: « Envoi dans un instant », « En attente du radiateur », « Consigne
@@ -416,7 +418,7 @@ depends on.
   programme) live on Maison (and « Partir… » in the sidebar on the other routes), never on Réglages; Maison has one
   absence entry (« Partir… », then the « En ce moment » card while one runs), and both house commands confirm with
   the rooms they change. **Kit:** screens are built from
-  the kit in DESIGN « Kit components » (Stepper, RoomTile, IconTile, SummaryChip, Widget, Sheet, GroupedList /
+  the kit in DESIGN « Kit components » (Stepper, RoomTile `card` | `wall`, Widget, Sheet, GroupedList /
   ListRow (every grouped list; rows richer than a ListRow stay the caller's `.li`), Notice, Segmented `track` | `chips`, DayBar, MiniBars / MiniSpark, TariffBand, Skeleton); a screen that
   needs more extends a kit component additively (optional props, defaults keep the old behaviour) and never forks
   a copy (one `DayBar`: read-only on Maison and the room sheet, editable in Programme's day editor). Réglages

@@ -72,45 +72,41 @@
     <style>
       /* First paint before the app loads (faded out by the root layout over the app's own skeletons): the page
          ground and ghosts in the places of what comes, by the shape of the route (data-shape, set below): Maison's
-         title bar, chips and two-column tiles, or a title and blocks; the tab bar (phone) or the sidebar (desktop).
+         title bar, alert line and room cards, or a title and blocks; the tab bar (phone) or the sidebar (desktop).
          Never a word or a value. A fixed overlay, so its leaving moves nothing. */
       #kv-shell { position: fixed; inset: 0; z-index: 100; overflow: hidden; background: #0b0b0d; color: #f5f5f7;
         font: 400 15px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif; padding: 12px 16px; }
-      #kv-shell .g i, #kv-shell .g b { display: block; flex: none; background: #1b1b1f; }
+      #kv-shell .g i, #kv-shell .g b { display: block; flex: none; background: #1b1b1d; }
       #kv-shell .hd { display: flex; align-items: center; gap: 8px; height: 40px; margin-top: 2px; }
       #kv-shell .t { width: 108px; height: 28px; margin-right: auto; border-radius: 8px; }
       #kv-shell .a { width: 98px; height: 40px; border-radius: 99px; }
       #kv-shell .o { width: 36px; height: 36px; border-radius: 50%; }
       #kv-shell .ln { width: 150px; height: 13px; margin-top: 8px; border-radius: 6px; }
-      #kv-shell .cr { display: flex; gap: 10px; margin-top: 15px; }
-      #kv-shell .cr i { width: 124px; height: 46px; border-radius: 99px; }
-      #kv-shell .cr i + i { width: 130px; }
-      #kv-shell .cr i + i + i { width: 196px; }
-      #kv-shell .lb { width: 90px; height: 22px; margin-top: 18px; border-radius: 6px; }
-      #kv-shell .tl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
-      #kv-shell .tl i { height: 150px; border-radius: 20px; }
-      #kv-shell .rw { height: 64px; margin-top: 10px; border-radius: 20px; }
-      #kv-shell .mx .lb + .w, #kv-shell .rw + .lb { margin-top: 10px; }
-      #kv-shell .w { height: 170px; border-radius: 22px; }
-      #kv-shell .k1 { height: 330px; margin-top: 33px; border-radius: 22px; }
-      #kv-shell .k2 { height: 236px; margin-top: 14px; border-radius: 22px; }
+      #kv-shell .al { height: 44px; margin-top: 19px; border-radius: 22px; }
+      #kv-shell .lb { width: 90px; height: 22px; margin-top: 20px; border-radius: 6px; }
+      #kv-shell .tl { display: grid; gap: 10px; margin-top: 12px; }
+      #kv-shell .tl i { height: 142px; border-radius: 24px; }
+      #kv-shell .rw { height: 75px; margin-top: 10px; border-radius: 24px; }
+      #kv-shell .mx .lb + .w { margin-top: 12px; }
+      #kv-shell .w { height: 219px; border-radius: 24px; }
+      #kv-shell .k1 { height: 330px; margin-top: 33px; border-radius: 24px; }
+      #kv-shell .k2 { height: 236px; margin-top: 14px; border-radius: 24px; }
       #kv-shell .g .sd { display: none; }
-      #kv-shell .g .tb { position: fixed; inset: auto 0 0; height: calc(63px + env(safe-area-inset-bottom)); background: #111113;
-        border-top: 1px solid #26262b; }
+      #kv-shell .g .tb { position: fixed; inset: auto 12px max(12px, calc(env(safe-area-inset-bottom) - 8px)); height: 62px;
+        max-width: 460px; margin: 0 auto; border-radius: 99px; }
       #kv-shell:not([data-shape='maison']) .g :is(.a, .o, .mx), #kv-shell[data-shape='maison'] .gn,
         #kv-shell[data-shape='bare'] .g, #kv-shell.late .g { display: none; }
       @media (min-width: 1024px) {
         #kv-shell { padding: 28px 32px 0 252px; }
         #kv-shell .g :is(.tb, .rw, .w), #kv-shell .g .rw + .lb { display: none; }
         #kv-shell .g .sd { display: block; position: fixed; inset: 0 auto 0 0; width: 220px; background: #111113;
-          border-right: 1px solid #26262b; }
+          border-right: 1px solid #29292c; }
         #kv-shell .hd { height: 35px; margin-top: 0; }
         #kv-shell .t { width: 120px; height: 26px; }
         #kv-shell .ln { margin-top: 7px; }
-        #kv-shell .cr { margin-top: 20px; }
-        #kv-shell .lb { width: 152px; }
-        #kv-shell .tl { grid-template-columns: 254px 254px; gap: 18px; }
-        #kv-shell .tl i { height: 232px; border-radius: 22px; }
+        #kv-shell .al { margin-top: 24px; }
+        #kv-shell .tl { grid-template-columns: 1fr 1fr; gap: 18px; max-width: 762px; }
+        #kv-shell .tl i { height: 204px; }
         #kv-shell .k1, #kv-shell .k2 { max-width: 810px; }
         #kv-shell .k1 { margin-top: 41px; }
         #kv-shell .k2 { margin-top: 16px; }
@@ -121,7 +117,7 @@
       #kv-shell .off { display: none; margin: 18px 0 0; max-width: 420px; font-weight: 400; font-size: 13px; }
       #kv-shell.late .off { display: block; }
       #kv-shell .off button { margin-top: 12px; min-height: 40px; padding: 0 15px; border: 0;
-        border-radius: 99px; background: #2a2a2f; color: inherit; font: 500 14px system-ui, sans-serif; cursor: pointer; }
+        border-radius: 99px; background: #2a2a2d; color: inherit; font: 500 14px system-ui, sans-serif; cursor: pointer; }
       html:not([lang='en']) #kv-shell [lang='en'], html[lang='en'] #kv-shell [lang='fr'] { display: none; }
     </style>
     %sveltekit.head%
@@ -132,7 +128,7 @@
         <i class="sd"></i><i class="tb"></i>
         <div class="hd"><b class="t"></b><b class="a"></b><b class="o"></b></div>
         <b class="ln"></b>
-        <div class="mx"><div class="cr"><i></i><i></i><i></i></div>
+        <div class="mx"><b class="al"></b>
           <b class="lb"></b><div class="tl"><i></i><i></i></div><i class="rw"></i><b class="lb"></b><i class="w"></i></div>
         <div class="gn"><i class="k1"></i><i class="k2"></i></div>
       </div>

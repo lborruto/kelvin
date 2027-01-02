@@ -467,15 +467,14 @@
     width: 100%;
     overflow: visible;
   }
-  /* Comfort periods: a warm wash with a firmer top edge, so the plan reads on the card. */
+  /* Comfort periods: a neutral wash under an edge in heat (an orange wash this faint reads as brown). */
   .band {
-    fill: var(--warm);
-    opacity: 0.16;
+    fill: var(--tx);
+    opacity: 0.07;
   }
   .band-edge {
-    stroke: var(--warm);
-    stroke-width: 1;
-    opacity: 0.4;
+    stroke: var(--heat);
+    stroke-width: 2;
   }
   .setpoint {
     fill: none;

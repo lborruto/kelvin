@@ -301,7 +301,7 @@
     justify-content: center;
     overflow: hidden;
     border-radius: min(8px, calc(var(--bar-h) / 5));
-    background: color-mix(in srgb, var(--heat) 80%, var(--in));
+    background: color-mix(in srgb, var(--heat) 93%, var(--in));
     cursor: grab;
     /* A finger moving along the bar drags the block; one moving up or down scrolls the page (the browser then
        cancels the pointer and the day goes back as it was). */
@@ -349,14 +349,16 @@
     bottom: 0;
   }
   .ghost .block {
-    background: color-mix(in srgb, var(--heat) 38%, var(--in));
+    background: var(--idle);
   }
   .block.active {
     overflow: visible;
     box-shadow: 0 0 0 2px var(--tx);
   }
+  /* Comfort that Kelvin cannot edit: its outline in heat, nothing to grab. */
   .locked .block {
-    background: color-mix(in srgb, var(--heat) 45%, var(--in));
+    background: transparent;
+    box-shadow: inset 0 0 0 1.5px var(--heat);
     cursor: default;
   }
   .pending .block {
@@ -366,11 +368,13 @@
     box-shadow: none;
     cursor: default;
   }
-  /* Times in a block: heat ink on the block (≥ 5:1), above the now marker so a marker never cuts them. */
+  /* Times in a block: heat ink on the block (≥ 5:1), on a patch of the block's own colour above the now marker, which
+     passes behind them: a marker never cuts them. */
   .times {
     position: relative;
     z-index: 2;
     padding: 0 3px;
+    background: inherit;
     font-size: 11px;
     font-weight: 600;
     color: var(--heat-ink);

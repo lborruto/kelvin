@@ -8,7 +8,6 @@
   import Fig from '#lib/components/Fig.svelte';
   import GroupedList from '#lib/components/GroupedList.svelte';
   import Icon from '#lib/components/Icon.svelte';
-  import IconTile from '#lib/components/IconTile.svelte';
   import ListRow from '#lib/components/ListRow.svelte';
   import MaintenantCard from '#lib/components/MaintenantCard.svelte';
   import Menu from '#lib/components/Menu.svelte';
@@ -21,7 +20,6 @@
   import Sheet from '#lib/components/Sheet.svelte';
   import Skeleton from '#lib/components/Skeleton.svelte';
   import Stepper from '#lib/components/Stepper.svelte';
-  import SummaryChip from '#lib/components/SummaryChip.svelte';
   import Swatch from '#lib/components/Swatch.svelte';
   import TempoDot from '#lib/components/TempoDot.svelte';
   import Toggle from '#lib/components/Toggle.svelte';
@@ -106,65 +104,26 @@
   </div>
   <div class="narrow"><button type="button" class="btn btn-primary btn-lg btn-block"><Icon name="away" size={18} />{m.away.go}</button></div>
 
-  <h2 class="areah"><span>SummaryChip</span></h2>
-  <div class="chip-row">
-    <SummaryChip icon="flame" label="Climat" value="19,1–19,6° · 1 en chauffe" href="/" /><!-- i18n-ignore: demo chip -->
-    <SummaryChip icon="euro" label="Octobre" value="100,22 €" href="/energy" /><!-- i18n-ignore: demo chip -->
-    <SummaryChip icon="alert" label="Réseau" value="EcoWatt orange demain" /><!-- i18n-ignore: demo chip -->
-    <SummaryChip icon="away" label="Absence" value={m.nav.away} onclick={() => {}} /><!-- i18n-ignore: demo chip -->
-    <SummaryChip icon="away" label="Absence" value="jusqu’à dim. 18:00" tone="cool" /><!-- i18n-ignore: demo chip -->
-    <!-- Plan 14: a chip with its Fiche (the outdoor temperature): hover or click opens the exact values. -->
-    <SummaryChip icon="weather" label={m.weather.chip} value={fmtTemp(4.2)}
-      fiche={{ title: m.weather.ficheTitle, rows: [{ label: m.weather.now, value: fmtTemp(4.2) }], notes: [m.weather.notStation],
-        provenance: provenance('weather', { at: NOW - 25 * 60_000, model: 'arome_hd' }, NOW), link: { label: m.weather.attributionShort, href: 'https://open-meteo.com/' } }} />
-    <SummaryChip icon="flame" label="" skeleton width={150} />
-  </div>
-
-  <h2 class="areah"><span>RoomTile · tile (phone)</span></h2>
-  <div class="tiles">
-    <RoomTile name={salon} href={ROUTES.room('p-salon')} ariaLabel={salon} reading={19.6} heating lead={m.room.heatingNow} tone="warm" rest="→ 23:00">
-      {#snippet control()}<Stepper size="sm" block caption={m.level.comfort} label={m.level.comfort} value={comfort} min={12} max={28}
-          onchange={(v) => (comfort = v)} />{/snippet}
+  <h2 class="areah"><span>RoomTile</span></h2>
+  <div class="cards">
+    <RoomTile name={salon} href={ROUTES.room('p-salon')} ariaLabel={salon} reading={19.6} heating lead={m.room.heatingNow} tone="warm"
+      rest={m.status.comfortUntil('23:00')} readingCaption={m.roomSheet.inRoom}>
+      {#snippet control()}<Stepper block caption={m.level.comfort} label={m.level.comfort} value={comfort} min={12} max={28} onchange={(v) => (comfort = v)} />{/snippet}
+      {#snippet action()}<button type="button" class="btn"><Icon name="flame" size={16} />{m.maison.heat}</button>{/snippet}
+      {#snippet spark()}<MiniSpark points={temp} {setpoint} {bands} start={START} end={END} now={NOW} />{/snippet}
     </RoomTile>
-    <RoomTile name={ch1} href={ROUTES.room('p-ch1')} ariaLabel={ch1} reading={19.1} lead={m.mode.manual} rest="19,5 °C" pending>
-      {#snippet control()}<Stepper size="sm" block caption={m.mode.manual} label={m.mode.manual} value={manual} min={7} max={28} pending
+    <RoomTile name={ch1} href={ROUTES.room('p-ch1')} ariaLabel={ch1} reading={19.1} lead={m.mode.manual} rest="19,5 °C" pending readingCaption={m.roomSheet.inRoom}>
+      {#snippet control()}<Stepper block caption={m.mode.manual} label={m.mode.manual} value={manual} min={7} max={28} pending
           onchange={(v) => (manual = v)} />{/snippet}
-    </RoomTile>
-    <RoomTile name={salon} href={ROUTES.room('p-salon')} ariaLabel={salon} reading={19.4} variant="off" lead={m.mode.off} note="Ne chauffe pas" /><!-- i18n-ignore: demo note -->
-    <RoomTile name={ch1} href={ROUTES.room('p-ch1')} ariaLabel={ch1} reading={19.0} variant="absence" lead={m.status.away} tone="cool" rest="12,0 °C"
-      note="jusqu’à dim. 18:00" /><!-- i18n-ignore: demo note -->
-    <RoomTile name={ch2} href="/rooms/p-ch2" ariaLabel={ch2} reading={null} variant="offline" lead={m.status.offlineSince('04:07')} hint={m.status.offlineHint(1)}
-      class="span2" />
-    <RoomTile name="Salle de bain" href="/rooms/x" ariaLabel="Salle de bain" reading={21.2} variant="readonly" lead={m.support.readonly} chip={m.support.readonly} /><!-- i18n-ignore: demo room name -->
-    <RoomTile name={salon} href={ROUTES.room('p-salon')} ariaLabel={salon} reading={19.6} heating lead={m.room.heatingNow} tone="warm" rest="→ 23:00">
-      {#snippet control()}<Stepper size="sm" block caption={m.level.comfort} label={m.level.comfort} value={20} min={12} max={28} disabled onchange={() => {}} />{/snippet}
       {#snippet tag()}<PendingTag pending={sending} onretry={() => {}} ondismiss={() => {}} />{/snippet}
     </RoomTile>
-  </div>
-
-  <h2 class="areah"><span>RoomTile · widget (desktop) · IconTile</span></h2>
-  <div class="cols">
-    <div class="col">
-      <RoomTile layout="widget" name={salon} href={ROUTES.room('p-salon')} ariaLabel={salon} reading={19.6} heating lead={m.room.heatingNow} tone="warm"
-        rest={m.status.comfortUntil('23:00')}>
-        {#snippet control()}<Stepper block caption={m.level.comfort} label={m.level.comfort} value={comfort} min={12} max={28} onchange={(v) => (comfort = v)} />{/snippet}
-        {#snippet spark()}<MiniSpark points={temp} {setpoint} {bands} start={START} end={END} now={NOW} />{/snippet}
-      </RoomTile>
-      <div class="two">
-        <IconTile layout="stack" icon="bolt" title={m.kit.boostShort} sub="Lancer…" onclick={() => {}} /><!-- i18n-ignore: demo sub -->
-        <IconTile layout="stack" icon="cal" title={m.mode.program} sub="→ Éco 23:00" href="/schedule" /><!-- i18n-ignore: demo sub -->
-      </div>
-      <IconTile icon="rad" tone="heat" title={m.inspector.radiators} sub="2 en chauffe · baie 19,7° · entrée 19,5°" /><!-- i18n-ignore: demo sub -->
-    </div>
-    <div class="col">
-      <RoomTile layout="widget" name={ch1} href={ROUTES.room('p-ch1')} ariaLabel={ch1} reading={19.1} variant="off" lead={m.mode.off} note="La pièce ne chauffe pas." /><!-- i18n-ignore: demo note -->
-      <IconTile icon="window" title={m.room.windowOpen} sub="—" />
-      <IconTile icon="bolt" title={m.kit.boostShort} sub="—" inert onclick={() => {}} />
-    </div>
-    <div class="col">
-      <RoomTile layout="widget" name={ch2} href="/rooms/p-ch2" ariaLabel={ch2} reading={null} variant="offline" lead={m.status.offlineSince('04:07')}
-        hint={m.status.offlineHint(1)} />
-    </div>
+    <RoomTile name={salon} href={ROUTES.room('p-salon')} ariaLabel={salon} reading={19.4} variant="off" lead={m.mode.off} note={m.maison.offNote}>
+      {#snippet action()}<button type="button" class="btn"><Icon name="flame" size={16} />{m.maison.heat}</button>{/snippet}
+    </RoomTile>
+    <RoomTile name={ch1} href={ROUTES.room('p-ch1')} ariaLabel={ch1} reading={19.0} variant="absence" lead={m.status.away} tone="cool" rest="12,0 °C"
+      note="jusqu’à dim. 18:00" /><!-- i18n-ignore: demo note -->
+    <RoomTile name="Salle de bain" href="/rooms/x" ariaLabel="Salle de bain" reading={21.2} variant="readonly" lead={m.support.readonly} chip={m.support.readonly} /><!-- i18n-ignore: demo room name -->
+    <RoomTile name={ch2} href="/rooms/p-ch2" ariaLabel={ch2} reading={null} variant="offline" lead={m.status.offlineSince('04:07')} hint={m.status.offlineHint(1)} />
   </div>
 
   <h2 class="areah"><span>Stepper · VSlider · Segmented · Toggle</span></h2>
@@ -316,14 +275,10 @@
   .narrow {
     max-width: 360px;
   }
-  .tiles {
+  .cards {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
     gap: 10px;
-    max-width: 420px;
-  }
-  .tiles :global(.span2) {
-    grid-column: span 2;
   }
   .cols {
     display: grid;

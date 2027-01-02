@@ -195,7 +195,8 @@
   .w {
     padding: 16px 20px;
     border-radius: var(--r-widget);
-    background: var(--s1);
+    background: var(--sheen) var(--s1);
+    box-shadow: var(--card-edge);
     min-width: 0;
   }
   .form {

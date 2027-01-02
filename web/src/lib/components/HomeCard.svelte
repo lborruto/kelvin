@@ -63,7 +63,8 @@
     min-height: 150px;
     padding: 18px 20px;
     border-radius: var(--r-widget);
-    background: var(--s1);
+    background: var(--sheen) var(--s1);
+    box-shadow: var(--card-edge);
     min-width: 0;
     transition: background-color var(--t-state) ease;
   }
@@ -209,6 +210,7 @@
       padding: 0;
       border-radius: 0;
       background: none;
+      box-shadow: none;
     }
     .hcard:hover,
     .hcard:active {

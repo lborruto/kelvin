@@ -10,8 +10,8 @@ test('weather off, on, off', async ({ page }) => {
   test.setTimeout(90_000);
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await expect(page.locator('.cat').first()).toBeVisible();
-  await expect(page.getByText('Dehors', { exact: true })).toHaveCount(0); // off: no chip, no empty widget
+  await expect(page.locator('article.rt').first()).toBeVisible();
+  await expect(page.getByText('Dehors', { exact: true })).toHaveCount(0); // off: no figure, no empty place
   await page.goto('/home');
   await expect(page.getByRole('link', { name: /^Météo\b.*Désactivée/ })).toBeVisible();
 
@@ -26,7 +26,7 @@ test('weather off, on, off', async ({ page }) => {
   await expect(page.getByRole('link', { name: /Open-Meteo\.com/ }).first()).toHaveAttribute('href', 'https://open-meteo.com/');
 
   await page.goto('/');
-  const chip = page.getByRole('button', { name: /^Dehors -?\d+,\d\s?°C, détails$/ });
+  const chip = page.getByRole('button', { name: /^Dehors [-−]?\d+,\d\s?°C, détails$/ });
   await expect(chip).toBeVisible({ timeout: 30_000 }); // the forecast job ran on request
   await chip.click();
   await expect(page.getByText('Température extérieure').filter({ visible: true }).first()).toBeVisible();
@@ -52,7 +52,7 @@ test('weather off, on, off', async ({ page }) => {
   await sheet.getByRole('button', { name: 'Supprimer' }).click();
   await expect(page.getByRole('combobox', { name: 'Rechercher une commune' })).toBeVisible();
   await page.goto('/');
-  await expect(page.locator('.cat').first()).toBeVisible();
+  await expect(page.locator('article.rt').first()).toBeVisible();
   await expect(page.getByText('Dehors', { exact: true })).toHaveCount(0);
 });
 
@@ -66,7 +66,7 @@ test('weather off shows nothing of « Météo et coût »', async ({ page }) => 
   await expect(page.getByRole('button', { name: 'Température extérieure' })).toHaveCount(0);
   await expect(page.locator('path.t-line, text.tl')).toHaveCount(0);
   await page.goto('/');
-  await expect(page.locator('.cat').first()).toBeVisible();
+  await expect(page.locator('article.rt').first()).toBeVisible();
   await expect(page.getByText(/de chauffage$/)).toHaveCount(0);
   await expect(page.getByText(/pas de chauffage prévu/)).toHaveCount(0);
   await page.goto('/rooms/p-sejour');

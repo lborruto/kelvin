@@ -121,9 +121,8 @@ test.describe('CLS when an alert arrives after the first frame', () => {
 });
 
 // « Dehors » (Plan 14) arriving after the first frame: the snapshot had no weather (a place saved meanwhile, from
-// another device), then the SSE `weather` event brings the chip with its reading. The chip is last in the row, so
-// its arrival moves no other chip; the row is one line, so it never changes the page's height. (Right after Climat,
-// it pushed the month and Réseau sideways.)
+// another device), then the SSE `weather` event brings its reading. It ends the date's line, which is one line with
+// or without it, so its arrival moves nothing.
 test.describe('CLS when the weather reading arrives after the first frame', () => {
   test.skip(({ isMobile }) => isMobile, 'explicit widths');
   test.use({ serviceWorkers: 'block' });
@@ -161,21 +160,21 @@ test.describe('CLS when the weather reading arrives after the first frame', () =
           }, LATE_MS)
       });
       await expect(page.getByRole('button', { name: /^Dehors 4,2\s?°C, détails$/ }).first()).toBeAttached();
-      // ≈ 0 here; right after Climat it measured 0.0017–0.0041 (320 → 1440 px).
       expect(cls, `/ at ${width} px, the weather reading after the first frame`).toBeLessThan(0.001);
     });
   }
 });
 
 // « Vacances » (school holidays) arriving after the first frame: a holiday begins at midnight and the radiators take
-// their holiday programme a minute later, so the chip comes with an SSE `holidays` event on an open page. It is the
-// last chip of the one-line row (after « Dehors »): its arrival moves nothing.
+// their holiday programme a minute later, so the line comes with an SSE `holidays` event on an open page. On a
+// phone it is the last line of « Programme d’aujourd’hui », the page's last card; on a desktop it sits in the card's title
+// row (the energy cards are under that card from 1024 to 1411 px): its arrival moves nothing.
 test.describe('CLS when a holiday programme starts after the first frame', () => {
   test.skip(({ isMobile }) => isMobile, 'explicit widths');
   test.use({ serviceWorkers: 'block' });
   const LATE_MS = 1200;
   for (const width of [320, 390, 1024, 1440]) {
-    test(`/ at ${width} px · a late holiday chip moves nothing`, async ({ page }) => {
+    test(`/ at ${width} px · a late holiday line moves nothing`, async ({ page }) => {
       test.setTimeout(60_000);
       await page.setViewportSize({ width, height: 900 });
       const cls = await measureCls(page, '/', {
@@ -183,7 +182,7 @@ test.describe('CLS when a holiday programme starts after the first frame', () =>
         windowMs: LATE_MS + 1800,
         routes: (p) =>
           p.addInitScript((late) => {
-            // A made-up holiday around today, whatever the date: the chip's wording is not what is measured.
+            // A made-up holiday around today, whatever the date: its wording is not what is measured.
             const iso = (d: Date) => d.toISOString().slice(0, 10);
             const day = 86_400_000;
             const running = {
@@ -204,8 +203,8 @@ test.describe('CLS when a holiday programme starts after the first frame', () =>
             window.EventSource = Late;
           }, LATE_MS)
       });
-      await expect(page.getByRole('link', { name: /^Vacances\s+programme vacances jusqu’au / }).first()).toBeAttached();
-      expect(cls, `/ at ${width} px, the holiday chip after the first frame`).toBeLessThan(0.001);
+      await expect(page.getByRole('region', { name: 'Programme d’aujourd’hui' })).toContainText(/Vacances\s·\s?programme vacances jusqu’au /);
+      expect(cls, `/ at ${width} px, the holiday line after the first frame`).toBeLessThan(0.001);
     });
   }
 });

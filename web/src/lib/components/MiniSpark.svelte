@@ -74,9 +74,10 @@
     height: 100%;
     overflow: visible;
   }
+  /* The comfort periods: a neutral wash (an orange one this faint reads as brown). */
   .band {
-    fill: var(--heat);
-    fill-opacity: 0.09;
+    fill: var(--tx);
+    fill-opacity: 0.06;
   }
   .sp {
     fill: none;

@@ -80,10 +80,9 @@ test.describe('key flows in English', () => {
     await page.goto('/');
     expect(await page.evaluate(() => document.documentElement.lang)).toBe('en');
     await expect(page.getByRole('heading', { name: 'Home', level: 1 })).toBeVisible();
-    await expect(page.getByRole('group', { name: 'Summary' })).toContainText('Climate');
-    // Phone: the rooms' summary line; desktop: the offline rooms' column.
-    if (isMobile) await expect(page.getByText(/^(none|\d+) heating · 1 offline$/)).toBeVisible();
-    else await expect(page.getByRole('heading', { name: 'Offline · 1' })).toBeVisible();
+    // Beside “Rooms”: the range of their temperatures, how many heat, how many are offline.
+    await expect(page.getByRole('region', { name: 'Rooms' })).toContainText(/\d+\.\d.*° · (none|\d+) heating · 1 offline/);
+    if (!isMobile) await expect(page.getByRole('heading', { name: 'Offline · 1' })).toBeVisible();
     await expect(page).toHaveTitle('Home · Kelvin');
   });
 
@@ -166,7 +165,7 @@ test.describe('key flows in English', () => {
   test('Weather in English: the Outside chip on Home and the Weather settings page', async ({ page }) => {
     // The main simulator (the Sauter house) has its demo place: the chip shows once the forecast job ran.
     await page.goto('/');
-    await expect(page.getByRole('button', { name: /^Outside -?\d+\.\d\s?°C, details$/ })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('button', { name: /^Outside [-−]?\d+\.\d\s?°C, details$/ })).toBeVisible({ timeout: 30_000 });
     await page.goto('/home/weather');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Weather');
   });

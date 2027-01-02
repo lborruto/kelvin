@@ -288,7 +288,7 @@
     min-height: 58px;
     padding: 9px 12px 9px 14px;
     border: 0;
-    background: color-mix(in srgb, var(--heat) 88%, var(--s1));
+    background: color-mix(in srgb, var(--heat) 94%, var(--s1));
     box-shadow: var(--shadow-raised);
     color: var(--heat-ink);
     cursor: pointer;

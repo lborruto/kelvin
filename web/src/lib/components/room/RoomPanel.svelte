@@ -2,8 +2,8 @@
      one mode control, one primary button; everything else folded.
      Phone (`sheet`): the name and the status sentence (« Programme · Éco jusqu’à 06:15 », dashed until confirmed) with ×;
      the notices (offline, read-only, window); the Dial: the target as the big figure (what the dial sets), the room's
-     reading a dot on the arc and said in words by the name (« Salon · 20,8 °C dans la pièce »), the heat
-     glow inside while the room heats, −/+ under the arc's ends; ONE line of consequence (« Confort à 21,0 °C dès
+     reading a dot on the arc and said in words by the name (« Salon · 20,8 °C dans la pièce »), the
+     part still to gain in heat while the room heats, −/+ under the arc's ends; ONE line of consequence (« Confort à 21,0 °C dès
      06:15 » during Éco, « Pas de consigne à l’arrêt »…); the mode switch (Arrêt |
      Programme | Manuel); the one primary button « Chauffer maintenant… » (it unfolds its choice: temperature,
      duration, consequence, Lancer; a boost running turns it into its card with the time left and Arrêter); then
@@ -229,7 +229,7 @@
         : room.mode === 'manual' && room.target != null
           ? m.strip.setpoint(fmtTemp(room.target))
           : null;
-    return m.room.lastKnown(d ? `${modeLabel(room.mode)} · ${d}` : modeLabel(room.mode));
+    return m.room.lastKnown(d ? `${modeLabel(room.mode)}\u00a0· ${d}` : modeLabel(room.mode));
   });
 
   // The chart reads any moment (hover, tap, ←/→): each radiator by name when the room has several, the running
@@ -248,7 +248,9 @@
     };
   });
 
-  // The legend lists only what the chart draws.
+  // The legend lists only what the chart draws. While the outdoor hours are on their way their entry holds its place,
+  // unseen, so a legend on two lines doesn't push what is under it when they land.
+  let outdoorWaits = $derived(weather.on && !outdoorPoints.length && (!outdoorEntry || outdoorEntry.status === 'loading'));
   let legend = $derived.by(() => {
     if (!room) return [];
     const out: { k: string; label: string }[] = [];
@@ -372,6 +374,13 @@
   const valueText = (v: number | null) =>
     v == null ? (mode === 'off' ? m.mode.off : fmtTemp(null)) : reading != null ? m.roomSheet.valueText(fmtTemp(v), fmtTemp(reading)) : fmtTemp(v);
   // ONE line of consequence under the dial: when a change applies, or why there is nothing to change.
+  // While the room heats, how far the target on the dial is (« encore 0,3° »). Not in Éco: the dial then shows the
+  // Confort that comes next, which is not what the radiators are heating to.
+  let toGo = $derived.by(() => {
+    const target = p ? (draft.local ?? p.value) : shownTarget;
+    if (!heating || preview || p?.waiting || reading == null || target == null || target - reading < 0.05) return null;
+    return m.room.heatLeft(fmtTempShort(target - reading));
+  });
   let consequence = $derived(
     preview
       ? boostThen
@@ -413,6 +422,14 @@
     boostForm?.focus({ preventScroll: true });
     boostForm?.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
   }
+  // Opened from Maison's « Chauffer… »: on a short phone the form ends below the sheet's edge, so the sheet starts
+  // scrolled by what it takes to show « Lancer » whole (nothing on a taller one).
+  let arriving = untrack(() => boostFirst);
+  $effect(() => {
+    if (!arriving || !boostForm) return;
+    arriving = false;
+    requestAnimationFrame(() => boostForm?.scrollIntoView({ block: 'nearest' }));
+  });
   async function closeBoost() {
     boostOpen = false;
     await tick();
@@ -563,7 +580,7 @@
 <!-- Under the figure: the room's reading in words (with « En chauffe » in heat while it heats). `.head .fig` stays
      the hook e2e uses to open the reading's Fiche. The primary button is named with the glossary term first. -->
 {#snippet inRoom()}
-  <span class="hold">{#if heating}<span class="warm hl" transition:fade={{ duration: dur(T.state) }}><span class="dot" aria-hidden="true"></span>{m.room.heatingNow}</span>{/if}</span>
+  <span class="hold">{#if heating}<span class="warm hl" transition:fade={{ duration: dur(T.state) }}><span class="lit"><Icon name="flame" size={16} />{m.room.heatingNow}</span>{#if toGo}<small class="num">{toGo}</small>{/if}</span>{/if}</span>
 {/snippet}
 {#snippet top()}{#key figTop}<span class="ftop" in:fade={{ duration: dur(T.state) }}>{figTop}</span>{/key}{/snippet}
 
@@ -663,7 +680,7 @@
         </div>
       </section>
     {:else}
-      <button type="button" class="btn btn-primary btn-lg btn-block heatnow" bind:this={boostBtn} aria-label="{m.boost.title}{' · '}{m.roomSheet.heatNow}" aria-expanded="false" aria-controls="{uid}-boost"
+      <button type="button" class="btn btn-lg btn-block heatnow" bind:this={boostBtn} aria-label="{m.boost.title}{' · '}{m.roomSheet.heatNow}" aria-expanded="false" aria-controls="{uid}-boost"
         aria-disabled={paused} onclick={openBoost} in:rise={{ y: 6 }} out:fade={{ duration: dur(T.exit) }} onoutrostart={leaving} onoutroend={left} onintrostart={back}><Icon name="flame" size={18} />{m.roomSheet.heatNow}</button>
     {/if}
     </div>
@@ -686,10 +703,12 @@
         <!-- Always there (one line held): the legend's words arrive with the history, below it nothing moves. -->
         <p class="legend">
           {#each legend as l (l.k)}<span class="key"><span class="sw {l.k}" aria-hidden="true"></span>{l.label}</span>{/each}
+          {#if outdoorWaits}<span class="waits" aria-hidden="true"><span class="sw"></span>{m.strip.legendOutdoor}</span>{/if}
           {#if mode !== 'program' && rc.program > 0}<span>{m.maison.paused}</span>{/if}
           {#if legend.some((l) => l.k === 'window' || l.k === 'presence')}<span class="muted">{m.strip.sampled}</span>{/if}
           <!-- The licence asks for the source next to the data it serves. -->
-          {#if legend.some((l) => l.k === 'outdoor')}<span>· <a class="attr" href={ATTRIBUTION_URL} target="_blank" rel="noopener noreferrer">Open-Meteo</a></span>{/if}
+          {#if legend.some((l) => l.k === 'outdoor')}<span>· <a class="attr" href={ATTRIBUTION_URL} target="_blank" rel="noopener noreferrer">Open-Meteo</a></span>
+          {:else if outdoorWaits}<span class="waits" aria-hidden="true">· Open-Meteo</span>{/if}
         </p>
       {#if !readonly}<div class="figs"><RoomFigures {roomId} days={RANGES[range].days} {now} rangeLabel={m.range[range]} {duty} /></div>{/if}
     </div>
@@ -775,9 +794,11 @@
     <!-- Phone: the folded view fills the sheet (`.fold`, as tall as the scroller shows). Its upper part (head, notices,
          the dial centred in the room left, the sentence, the modes) ends where the primary button and the details row
          begin, so those sit in the thumb zone, and what changes above them (a sentence, « Envoi… ») is absorbed around
-         the dial: the modes never move; the primary zone grows downwards. The details come after the fold. -->
+         the dial: the modes never move. The boost form (138 px) is taller than the button and the row it replaces: the
+         upper part gives it the difference, so « Lancer » stands whole in the sheet, opened here or straight from
+         Maison's « Chauffer… ». The details come after the fold. -->
     <div class="panel sheet" use:fillScroller
-      style:--tail="calc({(rc.boost > 0 && !offline && !readonly ? 52 : 0) + (offline || readonly ? 0 : 44)}px + {(rc.boost > 0 && !offline && !readonly ? 1 : 0) + (offline || readonly ? 0 : 1)} * var(--g))">
+      style:--tail={preview ? 'calc(138px + var(--g))' : `calc(${(rc.boost > 0 && !offline && !readonly ? 52 : 0) + (offline || readonly ? 0 : 44)}px + ${(rc.boost > 0 && !offline && !readonly ? 1 : 0) + (offline || readonly ? 0 : 1)} * var(--g))`}>
       <div class="fold" class:fill={!readonly && !offline}>
         <div class="upper">
           {@render head()}
@@ -841,9 +862,11 @@
     padding: 24px 0;
   }
   .panel {
+    --dial-bg: var(--modal);
     isolation: isolate;
   }
   .panel.sheet {
+    --dial-bg: var(--sheet);
     /* The folded view's gaps and what the dial leaves for the rest (see `fit`). */
     --g: 14px;
     --rest-h: 196px;
@@ -895,6 +918,12 @@
   }
   .fold.fill .upper {
     min-height: calc(var(--fold-h, calc(100dvh - 116px - env(safe-area-inset-bottom, 0px))) - var(--tail));
+    transition: min-height var(--t-morph) var(--ease-out);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .fold.fill .upper {
+      transition: none;
+    }
   }
   /* The dial and its sentence, as one group, centred in the room the upper part has left. */
   .sheet .focal {
@@ -1000,7 +1029,6 @@
   /* Under the dial's figure: « En chauffe » while the room heats, its line held so the figure never moves. */
   .hold {
     display: block;
-    min-height: 18px;
   }
   /* The boost form's plan (room, duration, end), next to Lancer. */
   .plan {
@@ -1070,20 +1098,33 @@
     min-height: 20px;
     max-width: calc(100vw - 48px);
   }
-  /* « En chauffe » under the figure: a small heat dot that breathes with the glow. */
-  .dot {
-    display: inline-block;
-    width: 7px;
-    height: 7px;
-    margin: 0 6px 1px 0;
-    border-radius: 50%;
-    background: var(--heat);
-    vertical-align: middle;
-    animation: kv-ember 4.8s ease-in-out infinite;
-  }
-  /* « En chauffe » on its own line above the reading: two short lines read better than one that wraps. */
+  /* « En chauffe » under the figure with its flame, then how far the target is. */
   .hl {
     display: block;
+    font-weight: 600;
+  }
+  .lit {
+    white-space: nowrap;
+  }
+  .lit :global(svg) {
+    margin-right: 5px;
+    fill: currentColor;
+    vertical-align: -2px;
+  }
+  .hl small {
+    color: var(--mu);
+    font-size: inherit;
+    font-weight: 400;
+    white-space: nowrap;
+  }
+  .hl small::before {
+    content: ' · ';
+  }
+  /* A small dial (a short phone) has one line under the figure: the two temperatures are on the sheet already. */
+  @container (max-width: 259px) {
+    .hl small {
+      display: none;
+    }
   }
   .focal {
     display: grid;
@@ -1193,8 +1234,11 @@
     width: 36px;
     height: 36px;
     border-radius: 50%;
-    background: var(--heat);
-    color: var(--heat-ink);
+    background: var(--s2);
+    color: var(--heat);
+  }
+  .hd-ic > :global(svg) {
+    fill: currentColor;
   }
   .bt {
     flex: 1;
@@ -1293,7 +1337,11 @@
     color: var(--fa);
     font-size: 12px;
   }
-  .key {
+  .waits {
+    visibility: hidden;
+  }
+  .key,
+  .waits {
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -1328,9 +1376,9 @@
     border-radius: 0;
   }
   .sw.comfort {
-    width: 9px;
-    height: 9px;
-    background: var(--heat);
+    width: 10px;
+    height: 10px;
+    background: linear-gradient(var(--heat) 2px, color-mix(in srgb, var(--tx) 16%, transparent) 2px);
   }
   .sw.window {
     background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--mu) 45%, transparent) 0 1.5px, transparent 1.5px 4px);

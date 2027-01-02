@@ -53,8 +53,8 @@ describe('spec colour values', () => {
       mu: t['--mu'], heat: t['--heat'], cool: t['--cool'], hc: t['--hc'], hp: t['--hp'], bad: t['--bad'], ok: t['--ok'],
       s3c: t['--s3c'], bleu: t['--tempo-bleu'], blanc: t['--tempo-blanc'], rouge: t['--tempo-rouge'], faMark: t['--fa-mark']
     }).toEqual({
-      ground: '#050506', bg: '#0b0b0d', s1: '#1b1b1f', s2: '#2a2a2f', s3: '#35353b', in: '#08080a', line: '#26262b',
-      field: '#76767e', side: '#111113', sheet: '#1c1c1f', modal: '#151518', pop: '#232328', tx: '#f5f5f7',
+      ground: '#050506', bg: '#0b0b0d', s1: '#1b1b1d', s2: '#2a2a2d', s3: '#363639', in: '#08080a', line: '#29292c',
+      field: '#76767e', side: '#111113', sheet: '#1a1a1c', modal: '#161617', pop: '#232326', tx: '#f5f5f7',
       mu: '#a1a1a8', heat: '#ff9346', cool: '#7ab8ff', hc: '#a9d3ff', hp: '#3f6fd4', bad: '#ff6961', ok: '#4cd28a',
       s3c: '#c9c9d1', bleu: '#4f7dff', blanc: '#f5f5f7', rouge: '#ff5a5a', faMark: '#6c6c74'
     });
@@ -149,7 +149,7 @@ describe('series', () => {
 describe('scale', () => {
   it('radii follow the spec', () => {
     expect([t['--r-pill'], t['--r-sheet'], t['--r-widget'], t['--r-tile'], t['--r-pop'], t['--r-group'], t['--r-menu'], t['--r-input'], t['--r-seg'], t['--r-chip']]).toEqual(
-      ['99px', '28px', '22px', '20px', '18px', '16px', '14px', '12px', '10px', '6px']
+      ['99px', '28px', '24px', '24px', '18px', '18px', '14px', '12px', '12px', '6px']
     );
   });
   it('buttons are 40 / 34 / 52; fields and segments 36 with a 44 px hit area', () => {
