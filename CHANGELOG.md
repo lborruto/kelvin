@@ -3,6 +3,25 @@
 What changes from one release to the next, in plain words. Versions follow
 [Semantic Versioning](https://semver.org/); the image for each one is tagged with its number.
 
+## 0.9.0
+
+- **A calmer look.** Surfaces are neutral grey on near-black, and orange appears only where there
+  is heat: a room heating, Confort periods, a running « Chauffe temporaire ».
+- **A finer dial.** The room's own temperature is marked on a thinner arc, and the orange part is
+  what is left to gain. A light climbs it while the radiators work, and the room's card shows a
+  lit flame.
+- **A lighter Maison.** One card per room with its temperature, − and +, and « Chauffer… ». The
+  small summary tiles are gone and everything they said has its place:
+  - outside temperature: beside the date;
+  - temperature range, rooms heating and offline: beside « Pièces »;
+  - the month's cost: its own card under « Énergie et réseau » (« Énergie » on a phone);
+  - the grid: « Maintenant » for today, « Demain » for tomorrow;
+  - school holidays: in « Programme d’aujourd’hui ».
+- **Nothing jumps.** A late « Vacances » line no longer moves the energy cards, and the mark of
+  the current time no longer cuts the hours written in a day bar.
+- **Énergie names the day.** On the 2nd of a month, the cost says which day it covers.
+- Everything stays still if your device asks for reduced motion, and on the wall display.
+
 ## 0.8.1
 
 - **The month's bill never shows under the wrong month.** At the turn of a month the old
