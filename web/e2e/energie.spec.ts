@@ -39,9 +39,11 @@ function rounded(cell: string, digits: number): string {
   return new Intl.NumberFormat('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false }).format(v);
 }
 const decimals = (s: string) => (s.includes('.') ? s.split('.')[1].length : 0);
-/** « 2026-10-14 » → « 14 octobre 2026 », as the page's long dates. */
+/** « 2026-10-14 » → « 14 octobre 2026 », « 2026-10-01 » → « 1er octobre 2026 », as the page's long dates. */
 const longDate = (iso: string) =>
-  new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`));
+  new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+    .format(new Date(`${iso}T12:00:00Z`))
+    .replace(/^1 /, '1er ');
 /** The previous month: complete in the simulator, every bar has data and every day is over. */
 async function previousMonth(page: Page) {
   const label = page.locator('#period-label');
@@ -616,9 +618,12 @@ test.describe('Énergie Tableau board', () => {
     await expect(page.getByRole('button', { name: 'Exporter (CSV)' })).toHaveCount(0);
     // The Chauffage key figure opens the rooms and lands on them, again after « Replier la liste ».
     const where = page.locator('#energy-where');
+    const heating = page.locator('.hero .keys a[href="#energy-where"]');
+    // In the first days of a month no day is fully measured yet and its slot is empty: the month before has the figure.
+    if ((await heating.count()) === 0) await previousMonth(page);
     for (let i = 0; i < 2; i++) {
       await page.evaluate(() => scrollTo(0, 0));
-      await page.locator('.hero .keys a[href="#energy-where"]').click();
+      await heating.click();
       await expect(where).toBeVisible();
       await expect(where).toBeInViewport();
       await page.getByRole('button', { name: 'Replier la liste' }).click();
@@ -920,8 +925,12 @@ test.describe('Énergie: period changes and failures', () => {
     // On the 1st the latest month is last month, complete: nothing to mark.
     test.skip((await edge.count()) === 0 && new Date().getDate() <= 2, 'the latest month is complete today');
     await expect(edge).toHaveCount(1);
-    await expect(chart.locator('.edge-t').first()).toHaveText(/^jusqu’au \d{1,2}\/\d{1,2}$/);
     await expect(chart.locator('svg desc')).toHaveText(/^Mesuré jusqu’au \d{1,2}\/\d{1,2}, les jours suivants sont à venir$/);
+    // Early in a month the words have no room left of the rule and are left out; from its middle on they always fit.
+    const words = chart.locator('.edge-t:not(.ahead)');
+    const day = Number((await chart.locator('svg desc').textContent())!.match(/(\d{1,2})\//)![1]);
+    if (day >= 15) await expect(words).toHaveCount(1);
+    for (const w of await words.allTextContents()) expect(w).toMatch(/^jusqu’au \d{1,2}\/\d{1,2}$/);
   });
 
   test('phone: the cost and the days it covers lead, the details fold, the first chart starts on the first screen', async ({ page }) => {

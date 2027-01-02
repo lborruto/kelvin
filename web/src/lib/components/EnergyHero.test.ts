@@ -74,6 +74,21 @@ describe('EnergyHero: « à météo égale » (Plan 15)', () => {
   });
 });
 
+describe('EnergyHero: the days the figure covers', () => {
+  const range = (from: string, to: string, last: string, view: 'day' | 'month') => {
+    const r = report();
+    Object.assign(r.period, { from, to });
+    return render(EnergyHero, { report: r, view, last }).container.querySelector('.range')!.textContent!.replace(/\s/g, ' ');
+  };
+  it('a running month names its measured days, a single one too (the 2nd of a month)', () => {
+    expect(range('2026-11-01', '2026-12-01', '2026-11-12', 'month')).toBe('du 1/11 au 12/11 · 310,4 kWh');
+    expect(range('2026-11-01', '2026-12-01', '2026-11-01', 'month')).toBe('le 1er novembre 2026 · 310,4 kWh');
+  });
+  it('a day on its own is already named by the navigator', () => {
+    expect(range('2026-11-12', '2026-11-13', '2026-11-12', 'day')).toBe('310,4 kWh');
+  });
+});
+
 describe('EnergyHero: the outdoor line holds its height (no CLS)', () => {
   it('with a weather place but no figures for the period yet, an empty line keeps the room', () => {
     weather.apply(VIEW);

@@ -56,7 +56,11 @@
   let parts = $derived(p.kwh != null ? fmtKwhParts(p.kwh, split ? [p.hc_kwh, p.hp_kwh] : []) : null);
   // The bar's proportions only (the words are the matched kWh): off-peak over off-peak + peak.
   let hcShare = $derived(split && (p.hc_kwh as number) + (p.hp_kwh as number) > 0 ? (p.hc_kwh as number) / ((p.hc_kwh as number) + (p.hp_kwh as number)) : null);
-  let range = $derived(spanLabel(dataSpan(p, last)));
+  let range = $derived.by(() => {
+    const span = dataSpan(p, last);
+    // One measured day in a longer period (the 2nd of a month) is named; a day on its own already is, by the navigator.
+    return spanLabel(span) || (span.to < p.to ? m.roomsEnergy.day(fmtDateLong(span.from)) : '');
+  });
   let rangeLine = $derived.by(() => {
     if (kind === 'rad') return m.energyUi.radRange(range || fmtDateLong(p.from));
     const kwh = kind === 'eur' && parts ? parts.total : null;
