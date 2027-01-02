@@ -203,15 +203,6 @@ wheels = [
 ]
 
 [[package]]
-name = "backoff"
-version = "2.2.1"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/47/d7/5bbeb12c44d7c4f2fb5b56abce497eb5ed9f34d85701de869acedd602619/backoff-2.2.1.tar.gz", hash = "sha256:03f829f5bb1923180821643f8753b0502c3b682293992485b0eef2807afa5cba", size = 17001, upload-time = "2022-10-05T19:19:32.061Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/df/73/b6e24bd22e6720ca8ee9a85a0c4a2971af8497d8f3193fa05390cbd46e09/backoff-2.2.1-py3-none-any.whl", hash = "sha256:63579f9a0628e06278f7e47b7d7d5b6ce20dc65c5e96a6f3ca99a6adca0396e8", size = 15148, upload-time = "2022-10-05T19:19:30.546Z" },
-]
-
-[[package]]
 name = "cattrs"
 version = "26.2.1"
 source = { registry = "https://pypi.org/simple" }
@@ -781,7 +772,7 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.27" },
     { name = "mcp", specifier = "==2.3.0" },
     { name = "pydantic-settings", specifier = ">=2.16.3" },
-    { name = "pyoverkiz", specifier = "==2.3.2" },
+    { name = "pyoverkiz", specifier = "==2.3.4" },
     { name = "sse-starlette", specifier = ">=3.7.0" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.54.0" },
 ]
@@ -1227,17 +1218,17 @@ crypto = [
 
 [[package]]
 name = "pyoverkiz"
-version = "2.3.2"
+version = "2.3.4"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiohttp" },
     { name = "attrs" },
-    { name = "backoff" },
     { name = "cattrs" },
+    { name = "python-backoff" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ec/50/d78adad00ddf759d5a1ca3bcacf2d2e79a863c66f6b09b07d267a8cd505e/pyoverkiz-2.3.2.tar.gz", hash = "sha256:8d1f3ca846b35218951bf02e41a768eeb411b991a105fa989fad3437cbf023f9", size = 129638, upload-time = "2026-11-08T23:22:40.157Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ae/73/862cfba60d64c2d498baebbee30122856351853d43a463ab2cb0c9be03a0/pyoverkiz-2.3.4.tar.gz", hash = "sha256:464548ada1874657f9c6bb0ae11957d865e39132dccbe91298b2e6efd4b5bed7", size = 129958, upload-time = "2026-12-09T20:13:22.875Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ba/93/75b267f1f94feb0fd99dc62153fe7762d2d3e4ef14fd2f40d756583426a4/pyoverkiz-2.3.2-py3-none-any.whl", hash = "sha256:246690b685cc8a52490eba7c727963a716896dc946a58773276228f58af86c24", size = 140836, upload-time = "2026-11-08T23:22:37.551Z" },
+    { url = "https://files.pythonhosted.org/packages/99/54/1a645fbbfc186441ebc5784dda6599b4ac169e5ff746ca02351818273902/pyoverkiz-2.3.4-py3-none-any.whl", hash = "sha256:43a0536ea3d0435cd81329a2154fa6cee9f8e6401df92a6de00e37825ca72cba", size = 141150, upload-time = "2026-12-09T20:13:21.476Z" },
 ]
 
 [[package]]
@@ -1279,6 +1270,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/78/b4/439b179d1ff526791eb921115fca8e44e596a13efeda518b9d845a619450/pytest_xdist-3.8.0.tar.gz", hash = "sha256:7e578125ec9bc6050861aa93f2d59f1d8d085595d6551c2c90b6f4fad8d3a9f1", size = 88069, upload-time = "2025-07-01T13:30:59.346Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/ca/31/d4e37e9e550c2b92a9cbc2e4d0b7420a27224968580b5a447f420847c975/pytest_xdist-3.8.0-py3-none-any.whl", hash = "sha256:202ca578cfeb7370784a8c33d6d05bc6e13b4f25b5053c30a152269fd10f0b88", size = 46396, upload-time = "2025-07-01T13:30:56.632Z" },
+]
+
+[[package]]
+name = "python-backoff"
+version = "3.1.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/5f/a7/83dd5d5a73761967393891e3e220c43d098ce6fce80955d989d168857668/python_backoff-3.1.0.tar.gz", hash = "sha256:8a74617947d14118cf0eb4c08b0e1282862b12755c6ead0b5305bec7ab6460b3", size = 44538, upload-time = "2026-11-10T03:38:57.352Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/f7/2c/f071d2845ebb5b18b25d37873d0e7f34b12ef72518bc962c5bbf99abe48a/python_backoff-3.1.0-py3-none-any.whl", hash = "sha256:dd1344ba5e9d7d38fbc4ca20b1cd121971f43cedfadd60681f6bbf00804ed185", size = 20156, upload-time = "2026-11-10T03:38:56.09Z" },
 ]
 
 [[package]]
